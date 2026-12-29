@@ -2,9 +2,11 @@
 
 pub mod conduction;
 pub mod drainage;
+pub mod night;
 pub mod surface;
 mod terrain;
 
+pub use night::{Hour, Night, Snapshot, physics};
 pub use terrain::Terrain;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
