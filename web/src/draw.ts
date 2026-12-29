@@ -107,8 +107,9 @@ export function drawSide(
   g.lineTo(px, py - 46);
   g.fill();
   g.font = "600 14px system-ui, sans-serif";
-  g.textAlign = px > w - 120 ? "right" : "left";
-  g.fillText(labels.parcel, px + (px > w - 120 ? -6 : 18), py - 50);
+  const flip = px + 18 + g.measureText(labels.parcel).width > w;
+  g.textAlign = flip ? "right" : "left";
+  g.fillText(labels.parcel, px + (flip ? -6 : 18), py - 50);
   return Math.max(1, Math.round(perM / (w / ((n - 1) * tr.step_m))));
 }
 
