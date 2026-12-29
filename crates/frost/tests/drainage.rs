@@ -188,3 +188,43 @@ fn cold_air_ends_up_in_the_hollow() {
         assert!((e - w).abs() < 1e-6 && (e - s).abs() < 1e-6 && (s - t).abs() < 1e-6);
     }
 }
+
+/// A uniform layer on an inclined plane reaches the speed where drag balances gravity:
+/// `sqrt(g' h S / Cd)`. Returns computed over exact speed, mid slope.
+fn plane_speed_ratio(slope: f64, h: f64, dx: f64) -> f64 {
+    let n = 600;
+    let drag = 0.02;
+    let z = (0..n)
+        .map(|i| (slope * dx * (n - i) as f64) as f32)
+        .collect();
+    let terrain = Terrain::new(n, 1, dx, z).unwrap();
+    let mut layer = Layer::new(&terrain, Boundary::Open);
+    layer.set_depth(|_| h);
+    let forcing = Forcing { drag, ..still(G) };
+    let exact = (G * h * slope / drag).sqrt();
+    // Long enough to reach terminal speed, short enough that nothing from the ends arrives.
+    let time = (6.0 * h / (2.0 * drag * exact)).min(0.25 * n as f64 * dx / exact);
+    layer.advance(&forcing, time);
+    let at = 2 * n / 3;
+    assert!((layer.depth_m()[at] / h - 1.0).abs() < 0.01);
+    layer.velocity(at).0 / exact
+}
+
+#[test]
+fn thin_air_on_a_slope_keeps_most_of_its_speed() {
+    // Columns: slope, depth, cell size, smallest acceptable ratio.
+    for (slope, h, dx, floor) in [
+        (0.05, 10.0, 60.0, 0.85),
+        (0.2, 10.0, 60.0, 0.7),
+        (0.2, 3.0, 60.0, 0.85),
+        (0.2, 3.0, 200.0, 0.8),
+        (0.2, 3.0, 5.0, 0.85),
+    ] {
+        let ratio = plane_speed_ratio(slope, h, dx);
+        println!("slope {slope} h {h} dx {dx}: {ratio:.3}");
+        assert!(
+            ratio > floor && ratio < 1.05,
+            "slope {slope} h {h} dx {dx}: {ratio}"
+        );
+    }
+}

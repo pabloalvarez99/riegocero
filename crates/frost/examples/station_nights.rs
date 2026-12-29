@@ -84,7 +84,10 @@ fn main() -> Result<()> {
         .collect::<std::io::Result<_>>()?;
     pending.retain(|p| p.join("forecast.csv").exists());
     pending.sort();
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    // Never more than five: the machines this runs on are shared.
+    let threads = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(5);
     let queue = Mutex::new(pending);
     std::thread::scope(|scope| {
         for _ in 0..threads {
