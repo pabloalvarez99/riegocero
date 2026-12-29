@@ -35,14 +35,17 @@ pub struct Et0 {
 
 /// Low, central and high stand-ins for a missing input.
 ///
-/// Wind: FAO-56 gives 2 m/s as the temporary estimate, and calls 1 to 3 m/s
-/// light to moderate (chapter 3 and table 15).
-const WIND: [f64; 3] = [1.0, 2.0, 3.0];
-/// Dew point as an offset below the daily minimum: 0 for watered sites, 2 to 3
-/// degrees for arid ones (chapter 6, "minimum data").
-const DEW_BELOW_TMIN: [f64; 3] = [0.0, 1.0, 3.0];
-/// Hargreaves radiation coefficient: 0.16 inland, 0.19 coastal (equation 50).
-const KRS: [f64; 3] = [0.16, 0.16, 0.19];
+/// FAO-56 suggests 2 m/s of wind, a dew point at the daily minimum (2 to 3
+/// degrees under it in arid places) and a Hargreaves coefficient of 0.16 inland
+/// or 0.19 on the coast. Ranges that narrow held the full-data result on fewer
+/// than half of the station days in the Limari valley, so these were widened to
+/// what was measured there (`examples/station_et0.rs`, fitted on TLH, RPL and
+/// INIA66, checked on three others).
+const WIND: [f64; 3] = [0.5, 1.5, 2.5];
+/// Degrees of dew point under the daily minimum temperature.
+const DEW_BELOW_TMIN: [f64; 3] = [-2.5, 1.5, 8.0];
+/// Hargreaves radiation coefficient (equation 50).
+const KRS: [f64; 3] = [0.11, 0.16, 0.18];
 
 /// Saturation vapour pressure, kPa (equation 11).
 pub(crate) fn saturation_kpa(t: f64) -> f64 {

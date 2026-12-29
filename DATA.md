@@ -44,3 +44,14 @@ Required attributions:
 - `scripts/fetch_daily.py`: daily station values used to measure `water`.
 - `scripts/make_scene.py TLH 2026-06-29 talhuen`: the replay scene in `web/public/data/talhuen`,
   and a copy with observations outside the repository.
+
+## Measured: `water` on station days
+
+`cargo run --release -p riegocero-water --example station_et0 -- data`
+(after `scripts/fetch_daily.py`), 10,408 station days, 2022-2026, six Limarí stations.
+
+- Our ET0 minus the one CEAZA-Met computes: mean absolute difference 0.08 mm/day.
+- On the three stations not used to set the ranges, the range given for a missing input held the
+  full-data value on 82% of days (no radiation), 88% (no wind), 91% (no humidity) and 95%
+  (temperature only). The typical error of the central value with temperature only is 0.52 mm/day.
+- This measures missing inputs, not the error of the FAO-56 method or of forecast weather.
