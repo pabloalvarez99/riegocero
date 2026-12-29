@@ -34,7 +34,7 @@ En las dos hileras, junto a un gotero, a **30 y 60 cm** (papa, tomate u otra de 
 - Franco arcilloso y arcilla: queda firme, deja los dedos bien untados de barro y saca una cinta con facilidad.
 - No sabes tu suelo: queda firme y deja la mano mojada (en arena, el contorno).
 
-Salvo en arena, haz saltar la bola en la palma: si se rompe en 1 a 3 saltos es débil. Débil, desarmada o con dudas es **seca**. **Si la tierra está seca, riega, diga lo que diga la tarjeta.** Tapa el hoyo y la próxima vez cava al lado.
+Salvo en arena, haz saltar la bola en la palma: si se rompe en 1 a 3 saltos es débil. Débil, desarmada o con dudas es **seca**. **Si la tierra está seca, riega, diga lo que diga la tarjeta.** Mira también cualquier día en que la tarjeta diga no regar o menos que lo de siempre. Tapa el hoyo y la próxima vez cava al lado.
 
 ## Cuándo detenerla
 
