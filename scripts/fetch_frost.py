@@ -75,7 +75,7 @@ def stations():
     return found
 
 
-def fetch_station(station):
+def fetch_station(station, wanted):
     code = station["code"]
     sensors = {}
     for row in ceaza(f"{code}/sensors.csv", fn="GetListaSensores", e_cod=code):
@@ -87,9 +87,14 @@ def fetch_station(station):
             sensors[key] = dict(code=sensor, height=float(height))
     station["sensors"] = sensors
     for key, sensor in sensors.items():
+        if key not in wanted:
+            continue
         for year in YEARS:
-            list(ceaza(f"{code}/{key}-{year}.csv", fn="GetSerieSensor", s_cod=sensor["code"],
-                       fecha_inicio=f"{year}-{SEASON[0]}", fecha_fin=f"{year}-{SEASON[1]}", interv="hora"))
+            # Only the JSON answer is complete: the CSV one stops after a day of hourly values.
+            query = urllib.parse.urlencode(dict(
+                p_cod="ceazamet", fn="GetSerieSensor", s_cod=sensor["code"], tipo_resp="json",
+                fecha_inicio=f"{year}-{SEASON[0]}", fecha_fin=f"{year}-{SEASON[1]}"))
+            get(f"{CEAZA}?{query}", ROOT / "ceaza" / code / f"{key}-{year}.json")
 
 
 def fetch_forecast(station):
@@ -103,7 +108,7 @@ def fetch_forecast(station):
 
 
 def fetch_dem():
-    for lat in (31, 32):
+    for lat in (30, 31, 32):
         for lon in (71, 72):
             name = f"Copernicus_DSM_COG_10_S{lat:02d}_00_W{lon:03d}_00_DEM"
             get(f"{DEM}/{name}/{name}.tif", ROOT / "dem" / f"S{lat:02d}W{lon:03d}.tif")
@@ -113,11 +118,14 @@ def main():
     found = stations()
     print(len(found), "stations", flush=True)
     fetch_dem()
-    for i, station in enumerate(found):
-        fetch_station(station)
-        fetch_forecast(station)
-        print(i + 1, station["code"], station["name"], sorted(station["sensors"]), flush=True)
-    (ROOT / "stations.json").write_text(json.dumps(found, ensure_ascii=False, indent=1))
+    # Air temperature and forecasts first: they are all the frost verification needs.
+    for wanted in (["ta"], ["rh", "wind", "rs", "soil0.1", "soil0.5"]):
+        for i, station in enumerate(found):
+            fetch_station(station, wanted)
+            if "ta" in wanted:
+                fetch_forecast(station)
+            print(i + 1, station["code"], station["name"], wanted, flush=True)
+        (ROOT / "stations.json").write_text(json.dumps(found, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
