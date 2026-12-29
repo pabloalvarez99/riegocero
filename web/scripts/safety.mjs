@@ -343,6 +343,15 @@ try {
   await run(`(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value;c.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await run(press);
   if ((await run(asked1)) !== "quick-crop") failures.push(`the second question: ${await run(asked1)}`);
+  // The first question has one way to choose, the whole list under it, and its button in sight.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await send("Emulation.setDeviceMetricsOverride", { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+  await open();
+  await until("!!document.querySelector('#quick-search') && !!document.querySelector('.today .minutes')", "the first screen");
+  const fold = await run("(()=>{scrollTo(0,0);const b=[...document.querySelectorAll('.quick button')].find((x) => x.textContent === 'Siguiente').getBoundingClientRect();return [Math.round(b.bottom), innerHeight, document.querySelectorAll('.matches button').length, document.querySelector('#quick-comuna').checkVisibility()]})()");
+  checked++;
+  if (!(fold[0] <= fold[1] && fold[2] > 300 && !fold[3])) failures.push(`the first question (button's bottom, height, comunas, select shown): ${fold}`);
+  await send("Emulation.clearDeviceMetricsOverride");
   // Typing three letters offers the comuna, and tapping it goes on to the next question.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();

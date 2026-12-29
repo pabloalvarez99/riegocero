@@ -87,6 +87,7 @@ const TEXT = {
     lead: "Sin dibujar nada. Tus respuestas quedan en este teléfono; a Open-Meteo solo va la ubicación de tu comuna, redondeada.",
     comuna: "Comuna",
     search: "Escribe 3 letras de tu comuna",
+    pickOne: "Toca tu comuna en la lista.",
     none: "Ninguna comuna se escribe así. Revisa o elígela en la lista.",
     drippers: "Goteros por planta",
     litres: "Litros por hora de cada gotero",
@@ -105,6 +106,7 @@ const TEXT = {
     lead: "Nothing to draw. Your answers stay on this phone; Open-Meteo only gets your comuna's position, rounded.",
     comuna: "Comuna",
     search: "Type 3 letters of your comuna",
+    pickOne: "Tap your comuna in the list.",
     none: "No comuna is spelt like that. Check it or pick it from the list.",
     drippers: "Drippers per plant",
     litres: "Litres per hour of each dripper",
@@ -121,7 +123,7 @@ const TEXT = {
 };
 
 /** What has been answered and not sent: the page is drawn again when a forecast arrives. */
-let unsent: { step: number; values: string[] } | null = null;
+let unsent: { step: number; values: string[]; typed: string } | null = null;
 /** The first idea already worked out, kept across redraws: whom it is for and what it says. */
 let idea: { key: string; lines: string[] } | null = null;
 
@@ -136,7 +138,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   const lead = document.createElement("p");
   lead.className = "soft";
   lead.textContent = words.lead;
-  f.append(head, lead);
+  f.append(head);
 
   const field = <C extends HTMLInputElement | HTMLSelectElement>(name: string, label: string, control: C): C => {
     control.id = `quick-${name}`;
@@ -210,11 +212,9 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   const control = (i: number) => questions[i]!.querySelector<HTMLInputElement | HTMLSelectElement>("input, select")!;
   let step = unsent?.step ?? 0;
   unsent?.values.forEach((v, i) => v && (control(i).value = v));
-  const keep = () => (unsent = { step, values: questions.map((_, i) => control(i).value) });
+  const keep = () => (unsent = { step, values: questions.map((_, i) => control(i).value), typed: typed.value });
   const show = () => {
     questions.forEach((q, i) => (q.hidden = i !== step));
-    const bar = f.querySelector<HTMLElement>(".search");
-    if (bar) bar.hidden = step !== 0;
     count.textContent = `${step + 1} / ${questions.length}`;
     back.hidden = step === 0;
     next.hidden = step === questions.length - 1;
@@ -249,8 +249,15 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     look();
     control(step).focus();
   };
+  /** The comuna's own list is not shown, so the form says what is missing itself. */
+  const missingComuna = () => {
+    if (step !== 0 || comuna.value !== "") return false;
+    status.textContent = words.pickOne;
+    typed.focus();
+    return true;
+  };
   const forward = () => {
-    if (!control(step).reportValidity()) return;
+    if (missingComuna() || !control(step).reportValidity()) return;
     if (step < questions.length - 1) go(step + 1);
   };
   next.addEventListener("click", forward);
@@ -259,37 +266,47 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   back.addEventListener("click", () => go(step - 1));
   f.noValidate = true;
   f.querySelector(".field")!.before(count);
-  // Typing three letters finds the comuna; the whole list stays under it.
-  const search = document.createElement("div");
-  search.className = "search";
+  // One way to choose the comuna: type three letters, or tap it in the whole list under them.
+  // The select only holds the answer.
+  const names = comunas.map((c) => c[0]);
   const typed = document.createElement("input");
   Object.assign(typed, { id: "quick-search", type: "search", autocomplete: "off", enterKeyHint: "search" });
-  const searchLabel = document.createElement("label");
+  comuna.hidden = true;
+  const searchLabel = questions[0]!.querySelector("label")!;
   searchLabel.htmlFor = typed.id;
   searchLabel.textContent = words.search;
   const matches = document.createElement("div");
   matches.className = "matches";
   matches.setAttribute("aria-live", "polite");
-  search.append(searchLabel, typed, matches);
-  questions[0]!.before(search);
-  const names = comunas.map((c) => c[0]);
+  questions[0]!.append(typed, matches);
+  const choice = (i: number) => {
+    const b = button("button", `${comunaName(comunas[i]![0])} · ${comunas[i]![1]}`);
+    b.setAttribute("aria-pressed", String(comuna.value === String(i)));
+    b.addEventListener("click", () => pick(i));
+    return b;
+  };
+  const list = () => {
+    if (typed.value.trim().length < 3 || comuna.value !== "") {
+      matches.replaceChildren(...comunas.map((_, i) => choice(i)));
+      return;
+    }
+    const found = findNames(names, typed.value);
+    matches.replaceChildren(...found.map(choice));
+    if (!found.length) matches.textContent = words.none;
+  };
   const pick = (i: number) => {
     comuna.value = String(i);
-    typed.value = "";
-    matches.replaceChildren();
+    typed.value = comunaName(comunas[i]![0]);
+    status.textContent = "";
+    list();
     keep();
     forward();
   };
+  // Other letters mean the comuna chosen before may not be the one meant.
   typed.addEventListener("input", () => {
-    const found = findNames(names, typed.value);
-    matches.replaceChildren(
-      ...found.map((i) => {
-        const b = button("button", `${comunaName(comunas[i]![0])} · ${comunas[i]![1]}`);
-        b.addEventListener("click", () => pick(i));
-        return b;
-      }),
-    );
-    if (!found.length && typed.value.trim().length >= 3) matches.textContent = words.none;
+    comuna.value = "";
+    list();
+    keep();
   });
   typed.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
@@ -298,7 +315,10 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     if (chosen !== null) pick(chosen);
     else matches.querySelector("button")?.focus();
   });
-  f.append(next, submit, back, first, status);
+  typed.value = unsent?.typed || (comuna.value === "" ? "" : comunaName(comunas[Number(comuna.value)]![0]));
+  list();
+  // What happens to the answers goes under the buttons, which have to fit on a small screen.
+  f.append(next, submit, back, first, status, lead);
   show();
   look();
   f.addEventListener("submit", (e) => {
@@ -306,7 +326,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     // The Enter key on an early question moves on to the next one.
     const missing = questions.findIndex((_, i) => !control(i).checkValidity());
     if (missing >= 0) {
-      if (missing === step) control(step).reportValidity();
+      if (missing === step) void (missingComuna() || control(step).reportValidity());
       else forward();
       return;
     }
