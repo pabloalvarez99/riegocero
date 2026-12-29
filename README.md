@@ -1,6 +1,6 @@
-# riegocero
+[English version](README.en.md)
 
-*[Read in English](README.en.md)*
+# riegocero
 
 Cuánto regar hoy un huerto con goteo, sin comprar sensores.
 

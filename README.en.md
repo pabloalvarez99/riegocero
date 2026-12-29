@@ -1,6 +1,6 @@
-# riegocero
+[Versión en español](README.md)
 
-*[Léelo en español](README.md)*
+# riegocero
 
 How long to run the drip irrigation today, without buying sensors.
 
