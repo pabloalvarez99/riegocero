@@ -82,3 +82,21 @@ export function mayWait(ledger: Ledger, today: string): boolean {
   const last = told[told.length - 1];
   return last !== undefined && last.did !== null;
 }
+
+/**
+ * The rain that counts since a watering `days` ago, up to yesterday, from the weather there was.
+ * `known` is false when a day of those is missing: it is then taken as none, and has to be said.
+ */
+export function rainSince(past: PastDay[], today: string, days: number): { mm: number; known: boolean } {
+  let mm = 0;
+  let found = 0;
+  let date = today;
+  for (let i = 1; i < days; i++) {
+    date = new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const rain = past.find((d) => d.date === date)?.rain_mm;
+    if (rain === undefined || rain === null) continue;
+    found++;
+    mm += effectiveRain(rain);
+  }
+  return { mm, known: found === Math.max(0, days - 1) };
+}
