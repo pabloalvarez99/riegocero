@@ -193,3 +193,34 @@ fn hydrostatic_water_does_not_move() {
         assert!((a - b).abs() < 1e-6, "{a} {b}");
     }
 }
+
+fn balance(column: &Column, before: f64) -> f64 {
+    let t = column.totals();
+    column.water_m() - before - (t.surface - t.drainage - t.uptake)
+}
+
+#[test]
+fn water_is_conserved_through_rain_drought_roots_and_drainage() {
+    let roots = Roots {
+        depth_m: 0.8,
+        wet_stop: -0.1,
+        wet_full: -0.25,
+        dry_full: -4.0,
+        dry_stop: -80.0,
+    };
+    for texture in [Texture::Sand, Texture::Loam, Texture::Clay] {
+        let mut column =
+            Column::new(Curve::texture(texture), 1.5, 60, -3.0, Bottom::FreeDrainage).unwrap();
+        let before = column.water_m();
+        for day in 0..30 {
+            let weather = Weather {
+                surface_flux: if day % 10 == 0 { 0.03 } else { -0.001 },
+                transpiration: 0.005,
+            };
+            column.advance(weather, Some(roots), 1.0, 0.1).unwrap();
+        }
+        let error = balance(&column, before);
+        assert!(error.abs() < 1e-6, "{texture:?}: {error}");
+        assert!(column.totals().uptake > 0.02, "{texture:?}");
+    }
+}
