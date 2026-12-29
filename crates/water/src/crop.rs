@@ -209,6 +209,58 @@ pub const CROPS: &[Crop] = &[
     crop("potato", "Potato", [0.50, 1.15, 0.75], 0.6, 0.4, 0.35).within(1.00, 1.10),
     crop("tomato", "Tomato", [0.60, 1.15, 0.80], 0.6, 0.7, 0.40).within(1.00, 1.10),
     crop("lettuce", "Lettuce", [0.70, 1.00, 0.95], 0.3, 0.3, 0.30),
+    // Common on small irrigated farms (docs/crop-candidates.md has the counts). Table 12, pp. 110
+    // and 111; table 22, pp. 163 and 164.
+    crop(
+        "maize",
+        "Maize, Field (grain)",
+        [0.30, 1.20, 0.60],
+        2.0,
+        1.0,
+        0.55,
+    )
+    .within(1.00, 1.10),
+    crop(
+        "sweet_corn",
+        "Maize, Sweet",
+        [0.30, 1.15, 1.05],
+        1.5,
+        0.8,
+        0.50,
+    ),
+    crop(
+        "dry_bean",
+        "Beans, dry and Pulses",
+        [0.40, 1.15, 0.35],
+        0.4,
+        0.6,
+        0.45,
+    ),
+    crop(
+        "green_bean",
+        "Beans, green",
+        [0.50, 1.05, 0.90],
+        0.4,
+        0.5,
+        0.45,
+    ),
+    crop("onion", "Onions, dry", [0.70, 1.05, 0.75], 0.4, 0.3, 0.30),
+    crop(
+        "squash",
+        "Pumpkin, Winter Squash",
+        [0.50, 1.00, 0.80],
+        0.4,
+        1.0,
+        0.35,
+    ),
+    crop(
+        "zucchini",
+        "Squash, Zucchini",
+        [0.50, 0.95, 0.75],
+        0.3,
+        0.6,
+        0.50,
+    ),
 ];
 
 impl Crop {

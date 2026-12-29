@@ -57,7 +57,7 @@ mid-season value, which sets the water of the summer, is taken as follows.
 |---|---|---|
 | Avocado | 0.75 (0.65 June to October), not corrected for the weather | [INIA, Ferreyra and Sellés](http://avocadosource.com/Journals/INIA/INIA_Palta_FERREYRA_PAPER.pdf), Serie Actas INIA 41, adult orchards of Quillota and La Ligua |
 | Every other crop listed by the CNR | FAO-56, corrected for the day, then kept within the CNR range | [Rango de valores de Kc, concursos Ley 18.450](https://www.cnr.gob.cl/?mdocs-file=7846), Comisión Nacional de Riego |
-| Lettuce | FAO-56 | No Chilean value found |
+| Lettuce, beans, onion, squash, zucchini | FAO-56 | No CNR value; [crop candidates](docs/crop-candidates.md) |
 
 The CNR ranges are what it accepts in irrigation designs, not measurements. For table grapes the
 floor of 1.00 agrees with INIA's figure for December (Sellés and Ferreyra, *Criterios para
