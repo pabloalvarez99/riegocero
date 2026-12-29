@@ -575,6 +575,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
     if (now.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, now.gross_mm.low)}–${num(lang, now.gross_mm.high)}` })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
+    // Only the farmer's own parcel has a form to ask again with.
+    if (kind === "today" && now.partial) box.append(el("p", tr("askTomorrow")));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));
