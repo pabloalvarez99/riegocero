@@ -3,7 +3,7 @@
   "rust:riegocero-frost": 24,
   "rust:riegocero-satellite": 5,
   "rust:riegocero-soil": 8,
-  "rust:riegocero-water": 63,
+  "rust:riegocero-water": 64,
   "rust:terreno-cog": 6,
   "rust:terreno-height": 4,
   "rust:terreno-tiles": 3,
