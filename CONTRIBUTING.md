@@ -14,7 +14,7 @@ Thank you for helping improve riegocero. Every change is judged against one ques
 
 ## Build and test with one command
 
-Run the exact script that GitHub Actions runs on every push and pull request:
+Run every check with one script:
 
 ```sh
 ./ci.sh
