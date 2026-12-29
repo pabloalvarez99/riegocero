@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boceto: riego por turnos (no es la app; cifras de ejemplo)</title>
+<style>
+  /* For the sun: black on white, nothing grey, nothing under 18px, choices 56px tall. */
+  body { margin: 0; background: #fff; color: #000; font: 18px/1.35 system-ui, sans-serif; }
+  section { box-sizing: border-box; width: 360px; min-height: 640px; padding: 16px; border-bottom: 8px solid #000; }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  .answer { font-size: 36px; line-height: 1.1; margin: 0 0 8px; border: 4px solid #000; padding: 8px; }
+  button { display: block; width: 100%; min-height: 56px; margin: 8px 0; padding: 8px 12px; font-family: inherit; font-size: 19px; font-weight: 700; line-height: 1.25; text-align: left; background: #fff; color: #000; border: 2.5px solid #000; border-radius: 4px; }
+  .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .days button { margin: 0; text-align: center; font-size: 24px; }
+  h2 { font-size: 20px; margin: 16px 0 4px; border-top: 3px solid #000; padding-top: 8px; }
+  p { margin: 8px 0; }
+  .sun body, body.sun { position: relative; }
+  body.sun::after { content: ""; position: fixed; inset: 0; background: rgba(255, 255, 255, 0.55); pointer-events: none; }
+</style>
+<body>
+<script>if (location.hash === "#sol") document.body.classList.add("sun");</script>
+
+<section id="q1">
+  <p>1 de 4</p><h1>¿Qué tienes sembrado?</h1>
+  <button>Maíz</button><button>Choclo</button><button>Poroto seco</button><button>Poroto verde</button>
+  <button>Cebolla</button><button>Zapallo</button><button>Zapallo italiano</button><button>Otra cosa</button>
+</section>
+
+<section id="q2">
+  <p>2 de 4</p><h1>Moja un poco un puñado de tu tierra y apriétalo. ¿Qué hace?</h1>
+  <button>Casi no hace bola<br>(arenosa)</button>
+  <button>Hace bola y se desarma<br>(franco arenosa)</button>
+  <button>Hace bola y se deja moldear un poco<br>(franca)</button>
+  <button>Hace una cinta entre los dedos<br>(arcillosa)</button>
+  <button>No sé, o no tengo tierra a mano</button>
+</section>
+
+<section id="q3">
+  <p>3 de 4</p><h1>¿Cada cuántos días te toca el agua?</h1>
+  <div class="days"><button>4</button><button>7</button><button>10</button><button>15</button><button>20</button><button>30</button></div>
+  <button>Otro número de días</button>
+  <button>No tiene fecha fija</button>
+  <p>No necesitas saber tu caudal.</p>
+</section>
+
+<section id="q4">
+  <p>4 de 4</p><h1>¿Pasa algo de esto en tu paño?</h1>
+  <button>☐ Está recién sembrado o creciendo</button>
+  <button>☐ Hay tosca o piedra antes de la raíz</button>
+  <button>☐ El agua o la tierra son salinas</button>
+  <button>☐ Está en ladera y el agua corre</button>
+  <button>☐ El turno no alcanza a mojar todo</button>
+  <button>Nada de esto</button>
+</section>
+
+<section id="no">
+  <p>Poroto seco · tierra franca · turno cada 15 días</p>
+  <h1 class="answer">No alcanza</h1>
+  <p><strong>Tu cultivo va a pasar cerca de 5 días con sed, o más</strong>, si el agua llega a tiempo. No dice cuánta cosecha se pierde.</p>
+  <h2>Mañana</h2>
+  <p>Con el agua de tu turno, cuida primero lo que esté en su momento delicado: en poroto, primera hoja de tres, inicio de flor y vainas.</p>
+  <p>Cubre el suelo entre hileras con paja o aserrín y saca las malezas.</p>
+  <p>Esta cuenta no se ha comprobado en terreno en tu zona.</p>
+  <p>Clima de tu comuna, día y hora. Fuentes: FAO-56; INIA Quilamapu 28.</p>
+</section>
+
+<section id="nose">
+  <p>Zapallo · tierra franca · turno cada 10 días</p>
+  <h1 class="answer">No sé</h1>
+  <p>Puede alcanzar o no. <strong>Lo dice la tierra: haz la prueba de la mano.</strong></p>
+  <h2>Mañana</h2>
+  <p>Ahora, y otra vez el día antes del turno: saca un puñado a unos 25 cm, donde están las raíces, en 2 o 3 lugares, y apriétalo.</p>
+  <p><strong>Forma bola, algo plástica:</strong> todavía tiene agua.</p>
+  <p><strong>Se desmorona, apenas se sostiene:</strong> ya toca agua.</p>
+  <p>Esta cuenta no se ha comprobado en terreno en tu zona. La prueba de la mano manda.</p>
+  <p>Clima de tu comuna, día y hora. Fuentes: CNR; INIA.</p>
+</section>
+
+<section id="si">
+  <p>Maíz · tierra arcillosa · turno cada 4 días</p>
+  <h1 class="answer">Debería alcanzar</h1>
+  <p><strong>Solo si el agua llega a tiempo y tu turno moja hasta las raíces.</strong></p>
+  <p>Supone que en tu turno entraron cerca de [X] m³ por hectárea. Si entró menos, te dura menos.</p>
+  <h2>Mañana</h2>
+  <p>3 días después de regar, cava hasta las raíces y mira si está mojado. El día antes del turno, prueba de nuevo con la mano.</p>
+  <p>Si no mojó hasta abajo, esta respuesta no vale.</p>
+  <p>Esta cuenta no se ha comprobado en terreno en tu zona. La prueba de la mano manda.</p>
+  <p>Clima de tu comuna, día y hora. Fuentes: FAO-56; CNR.</p>
+</section>
+</body>
+</html>
