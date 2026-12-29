@@ -41,6 +41,7 @@ for (const rain of RAIN) {
             const past: ledger.PastDay[] = [];
             for (let d = 1; d <= 14; d++) {
               const date = `2026-01-${String(d).padStart(2, "0")}`;
+              // No answer has ever come. If the page asks the engine differently in that case, say so here.
               const req: WaterRequest = {
                 day: { latitude_deg: -30.6, elevation_m: 281, day_of_year, tmin_c: 10, tmax_c: 26, dew_c: 8, wind_ms: 2, wind_height_m: 10, rain_forecast_mm: rain.mm, rain_chance_pct: rain.chance },
                 irrigation: { crop, stage: "mid", soil, days_since_irrigation: 1, rain_mm: 0, ...system },
