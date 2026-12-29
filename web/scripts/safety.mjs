@@ -267,6 +267,8 @@ try {
   };
 
   if (process.argv.includes("--card-attacks")) {
+    // The browser starts on about:blank, which has no storage for the first case to clear.
+    await open();
     const result = await runCardAttacks({
       send, run, until, open,
       interceptForecast: (handler) => { attackForecast = handler; },
