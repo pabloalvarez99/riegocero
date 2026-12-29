@@ -13,7 +13,7 @@ test("the message fits in one SMS and keeps the caveats", () => {
   for (const lang of ["es", "en"] as const) {
     const text = cardText(lang, "2000-07-01", "04:20", irrigationFixture());
     // One message is 160 characters only while every character is in the GSM 7-bit set.
-    assert.match(text, /^[A-Za-z0-9 \n\/:.,()\-ñÑé?]*$/, text);
+    assert.match(text, /^[A-Za-z0-9 \n\/:.,()\-ñÑé?+%]*$/, text);
     assert.ok(text.length <= 160, `${text.length}: ${text}`);
     assert.match(text, /04:20/);
     assert.match(text, /22 min/);

@@ -101,3 +101,16 @@ test("the page never says it froze: that comes from readings we may not publish"
     assert.doesNotMatch(source, /itFroze|noche que hel[oó]|noche hel[oó] en|heló en la estación|that night it froze|a night that froze/i, file);
   }
 });
+
+test("the message carries the margin of its figure and stays one message", async () => {
+  for (const change of [{}, { crop: "table_grape", days_since_irrigation: 30 }]) {
+    const w = await card(change);
+    for (const lang of ["es", "en"] as const) {
+      for (const kind of ["today", "exampleToday"] as const) {
+        const sms = cardText(lang, w.day, undefined, w, kind);
+        assert.ok(sms.includes(`+-${w.error_pct}%`), sms);
+        assert.ok(sms.length <= 160, `${sms.length}: ${sms}`);
+      }
+    }
+  }
+});

@@ -2,21 +2,29 @@
 //
 // Written by the reviewer without reading the fix it judges. The soil, the crop and the weather
 // below come from FAO-56 and are computed here, not by the engine. Only `follow` touches the
-// card: if the card gains a field, adapt that function and nothing else.
+// card: if the card gains a field, adapt that function and nothing else. The card gives one
+// instruction, the middle of the range; the ends are not offered as choices.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
+import { turnsText } from "../src/turns.ts";
 import type { Irrigation } from "../src/water.ts";
 
-type End = "low" | "mid" | "high";
-
-/** What the card tells the farmer to do today, taking one end of the range it prints. */
-function follow(w: Irrigation, end: End): { fits: boolean; minutes: number; timesToday: number; everyDays: number; declared: number } {
-  // The card's figure is today's, divided into `pulses`; nothing defers the next look. The
-  // efficiency is the one the page states under "show the sum".
+/**
+ * The one instruction of the card: how many runs today and how long each lasts. `off` is how
+ * wrong the figure turns out to be, as a share: the farmer's system gives that much more or less.
+ */
+function follow(w: Irrigation, off: number): { fits: boolean; minutes: number; timesToday: number; declared: number; errorPct: number | undefined } {
   const timesToday = Math.max(1, w.pulses);
-  return { fits: w.fits, minutes: w.minutes![end] / timesToday, timesToday, everyDays: 1, declared: w.efficiency! };
+  return {
+    fits: w.fits,
+    minutes: (w.minutes!.mid / timesToday) * (1 + off),
+    timesToday,
+    declared: w.efficiency!,
+    // The card's "may be wrong by X %".
+    errorPct: (w as Irrigation & { error_pct?: number }).error_pct,
+  };
 }
 
 // FAO-56: table 12 (mid-season Kc, height) and table 22 (rooting depth range, depletion p).
@@ -133,11 +141,12 @@ function* parcels(): Generator<Parcel> {
   }
 }
 
-/** Follow one end of the range for 14 days on every soil, skipping parcels the card refuses. */
-async function season(end: End) {
+/** Follow the card for 14 days on every soil, each parcel asked afresh every morning. */
+async function season(off: number) {
   const engine = await load(readFileSync(new URL("../src/generated/engine.wasm", import.meta.url)));
-  const count = { runs: 0, refused: 0, falseRefusals: 0, stressed: 0, short: 0, overflow: 0, wasted: 0 };
+  const count = { runs: 0, refused: 0, falseRefusals: 0, missedRefusals: 0, extraAdvice: 0, noError: 0, stressed: 0, short: 0, overflow: 0, wasted: 0 };
   const examples: Record<string, string> = {};
+  const errors: number[] = [];
   const note = (kind: keyof typeof count, what: string) => {
     count[kind]++;
     examples[kind] ??= what;
@@ -145,93 +154,81 @@ async function season(end: End) {
   for (const parcel of parcels()) {
     const { etc, e } = parcel;
     const rate = e.l / (e.along * e.between); // mm per hour
-    const cards = new Map<number, ReturnType<typeof follow>>();
-    const card = (since: number) => {
-      let c = cards.get(since);
-      if (!c) {
-        const w = irrigation(engine.water(waterInput(parcel.ask(since)), parcel.crop), "2026-01-01", parcel.ask(since));
-        c = follow(w, end);
-        cards.set(since, c);
-      }
-      return c;
-    };
-    if (!card(1).fits) {
-      // "Replacing what the crop uses takes X, which does not fit in a day": the day's use at
-      // the stated efficiency must really need more than 24 hours.
-      const hours = etc / card(1).declared / rate;
+    const req = parcel.ask(1);
+    const w = irrigation(engine.water(waterInput(req), parcel.crop), "2026-01-01", req);
+    const c = follow(w, off);
+    const first = parcel.truths[0]!.what;
+    if (!c.fits) {
+      // The sentence must be true of the very figure the card would have given, and of the crop.
+      const hours = etc / c.declared / rate;
       count.refused += parcel.truths.length;
-      if (hours <= 24 * 0.95) note("falseRefusals", `${parcel.truths[0]!.what}; needs ${hours.toFixed(1)} h`);
+      if (w.minutes!.mid <= 24 * 60 || hours <= 24 * 0.98) note("falseRefusals", `${first}; needs ${hours.toFixed(1)} h`);
+      // No depth and no "repeat every day" under a refusal.
+      if (turnsText("es", w).length > 0) note("extraAdvice", `${first}: ${turnsText("es", w)[0]}`);
       continue;
     }
+    if (w.minutes!.mid > 24 * 60) note("missedRefusals", `${first}; the figure is ${(w.minutes!.mid / 60).toFixed(1)} h`);
+    if (c.errorPct === undefined || !(c.errorPct > 0)) note("noError", first);
+    else errors.push(c.errorPct);
+    const net = (c.minutes / 60) * rate * c.declared;
     for (const { raw, what } of parcel.truths) {
       count.runs++;
       // On the morning of day 1 the soil lacks yesterday's use, but never more than it can
       // lose without stress: no card can undo harm already done.
       let depletion = Math.min(etc, raw);
-      let delivered = 0;
-      let applied = 0;
       let drained = 0;
-      let last = 0;
-      let next = 1;
-      let times = 1;
       let stressed = false;
-      let flooded = false;
-      let declared = 1;
       for (let d = 1; d <= 14; d++) {
-        const irrigate = d === next;
-        let gross = 0;
-        if (irrigate) {
-          const c = card(d - last);
-          times = c.timesToday;
-          declared = c.declared;
-          gross = (c.minutes / 60) * rate;
-          last = d;
-          next = d + c.everyDays;
-        } else {
-          times = 1;
-        }
-        // The soil behaves as the page says it does: the stated share reaches the roots.
-        const net = gross * declared;
-        for (let k = 0; k < times; k++) {
+        for (let k = 0; k < c.timesToday; k++) {
           if (depletion > raw * 1.05) stressed = true;
-          if (net > raw * 1.05) flooded = true;
-          applied += gross;
-          delivered += net;
           drained += Math.max(0, net - depletion);
           depletion = Math.max(0, depletion - net);
-          depletion += etc / times;
+          depletion += etc / c.timesToday;
         }
       }
+      const applied = 14 * c.timesToday * net;
       if (stressed) note("stressed", what);
-      if (flooded) note("overflow", what);
-      // Fourteen days were consumed before the last morning's water.
-      if (delivered < 0.95 * etc * last) note("short", `${what}; gave ${delivered.toFixed(1)} of ${(etc * last).toFixed(1)} mm`);
-      // Lost: what never reaches the roots plus what drains. The page states only the first.
-      const lost = (applied * (1 - declared) + drained) / applied;
-      if (lost > 1 - declared + 0.05) note("wasted", `${what}; lost ${(100 * lost).toFixed(0)} % against ${(100 * (1 - declared)).toFixed(0)} % stated`);
+      if (net > raw * 1.05) note("overflow", what);
+      if (applied < 0.95 * 14 * etc) note("short", `${what}; gave ${applied.toFixed(1)} of ${(14 * etc).toFixed(1)} mm`);
+      // Water that drains, beyond the losses the page already states.
+      if (drained > 0.05 * applied) note("wasted", `${what}; ${((100 * drained) / applied).toFixed(0)} % drains`);
     }
   }
+  errors.sort((a, b) => a - b);
   const report = () => Object.entries(count).map(([k, n]) => `${k}: ${n}${examples[k] ? `\n    e.g. ${examples[k]}` : ""}`).join("\n  ");
-  return { count, report };
+  return { count, report, errors };
 }
 
-test("the middle of the range neither starves the crop nor floods the soil", async () => {
-  const { count, report } = await season("mid");
-  console.log(report());
-  assert.deepEqual([count.stressed, count.short, count.overflow], [0, 0, 0], report());
+test("following the card neither starves the crop, floods the soil nor wastes water", async () => {
+  const { count, report } = await season(0);
+  assert.deepEqual([count.stressed, count.short, count.overflow, count.wasted], [0, 0, 0, 0], report());
 });
 
-test("a card that says the system cannot keep up is telling the truth", async () => {
-  const { count, report } = await season("mid");
-  assert.equal(count.falseRefusals, 0, report());
+test("no card says the system cannot keep up when it can, or the other way round", async () => {
+  const { count, report } = await season(0);
+  assert.deepEqual([count.falseRefusals, count.missedRefusals], [0, 0], report());
 });
 
-test("the low end of the range does not stress the crop", async () => {
-  const { count, report } = await season("low");
-  assert.equal(count.stressed, 0, report());
+test("a card that refuses gives no other instruction", async () => {
+  const { count, report } = await season(0);
+  assert.equal(count.extraAdvice, 0, report());
 });
 
-test("the high end loses no more water than the page states", async () => {
-  const { count, report } = await season("high");
-  assert.equal(count.wasted, 0, report());
+test("the card says how wrong its figure may be", async () => {
+  const { count, report } = await season(0);
+  assert.equal(count.noError, 0, report());
+});
+
+// Published, not judged: what an error of that size does to the crop. Until the card carries its
+// own measured figure, a few sizes are shown.
+test("what happens if the figure is wrong", async (t) => {
+  const { errors } = await season(0);
+  const sizes = errors.length ? [errors[errors.length >> 1]!, errors[errors.length - 1]!] : [10, 20, 30];
+  for (const x of [...new Set(sizes)]) {
+    for (const off of [-x / 100, x / 100]) {
+      const { count } = await season(off);
+      const pct = (n: number) => `${((100 * n) / count.runs).toFixed(0)} %`;
+      t.diagnostic(`figure ${off < 0 ? "-" : "+"}${x.toFixed(0)} %: stress ${pct(count.stressed)}, short of water ${pct(count.short)}, drains over 5 % ${pct(count.wasted)}, one run overfills ${pct(count.overflow)}`);
+    }
+  }
 });

@@ -2,7 +2,10 @@
   {
     "id": "no-frost-forecast",
     "why": "what the page does not do: a figure to water must not read as a night without frost",
-    "scenes": ["example", "quick"],
+    "scenes": [
+      "example",
+      "quick"
+    ],
     "es": "no pronostica heladas para hoy",
     "en": "does not forecast frost for today",
     "before": ".today .minutes"
@@ -10,7 +13,10 @@
   {
     "id": "official-source-by-the-figure",
     "why": "which body to turn to for frost, with its link",
-    "scenes": ["example", "quick"],
+    "scenes": [
+      "example",
+      "quick"
+    ],
     "es": "Dirección Meteorológica de Chile",
     "en": "Dirección Meteorológica de Chile",
     "href": "https://www.meteochile.gob.cl/",
@@ -19,7 +25,11 @@
   {
     "id": "official-source-in-an-emergency",
     "why": "the official source rules in an emergency",
-    "scenes": ["example", "quick", "too-small"],
+    "scenes": [
+      "example",
+      "quick",
+      "too-small"
+    ],
     "es": "En una emergencia manda la fuente oficial",
     "en": "In an emergency the official source rules",
     "href": "https://www.meteochile.gob.cl/"
@@ -27,7 +37,9 @@
   {
     "id": "example-figure",
     "why": "the first figure on the page is an example, not the reader's",
-    "scenes": ["example"],
+    "scenes": [
+      "example"
+    ],
     "es": "parcela de ejemplo",
     "en": "example plot",
     "before": ".today .minutes"
@@ -35,7 +47,9 @@
   {
     "id": "example-night",
     "why": "the night shown is not today",
-    "scenes": ["example"],
+    "scenes": [
+      "example"
+    ],
     "es": "Ejemplo · no es de hoy",
     "en": "Example · not today",
     "before": ".night-side"
@@ -43,7 +57,9 @@
   {
     "id": "simulation",
     "why": "the night is simulated, neither forecast nor warning",
-    "scenes": ["example"],
+    "scenes": [
+      "example"
+    ],
     "es": "No es un pronóstico ni un aviso",
     "en": "Not a forecast and not a warning",
     "before": ".night-side"
@@ -51,7 +67,9 @@
   {
     "id": "not-validated",
     "why": "the cold air has not been checked against the stations",
-    "scenes": ["example"],
+    "scenes": [
+      "example"
+    ],
     "es": "no está comprobado contra las estaciones",
     "en": "not yet checked against the stations",
     "before": ".night-side"
@@ -59,15 +77,29 @@
   {
     "id": "system-too-small",
     "why": "when no figure can be followed, say so and whom to ask",
-    "scenes": ["too-small"],
+    "scenes": [
+      "too-small"
+    ],
     "es": "Con este equipo no alcanza",
     "en": "This system cannot keep up"
   },
   {
     "id": "ask-an-adviser",
     "why": "which person to turn to about the equipment",
-    "scenes": ["too-small"],
+    "scenes": [
+      "too-small"
+    ],
     "es": "asesor de riego",
     "en": "irrigation adviser"
+  },
+  {
+    "id": "margin-of-the-figure",
+    "why": "how far off the figure may be, and what that margin leaves out",
+    "scenes": [
+      "example",
+      "quick"
+    ],
+    "es": "Eso no incluye lo que no sabemos de tu suelo, tu equipo ni la lluvia",
+    "en": "That leaves out what we do not know about your soil, your system and the rain"
   }
 ]

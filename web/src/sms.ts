@@ -30,6 +30,8 @@ export function cardText(lang: Lang, night: string, frost: string | null | undef
       const what = [cropName(lang, w.crop), w.system ? t(lang, `system_${w.system}` as Key).toLowerCase() : ""];
       lines.push(`${what.filter(Boolean).join(", ")}: ${amount}${turnsShort(lang, w)}`.replace(": . ", ": "));
     }
+    // The margin travels with the figure; "±" is not in the SMS alphabet.
+    if (w.fits && w.minutes && w.pulses > 0) lines.push(t(lang, "smsError", { p: w.error_pct }));
     if (w.missing.length) lines.push(t(lang, "smsAssumed"));
   }
   lines.push(t(lang, "smsNotWarning"));

@@ -631,8 +631,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(p);
       const times = startTimes(w.pulses, w.minutes!.mid / w.pulses).map(clock);
       box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
-      // How far off the figure may be, as measured; nothing is said while it is not measured.
-      if (w.error_pct !== undefined) box.append(el("p", tr("mayErr", { p: w.error_pct })));
+      // How far off the figure may be, and what that leaves out.
+      box.append(el("p", tr("mayErr", { p: w.error_pct }), "margin"));
     } else if (w.pulses === 0) {
       box.append(el("p", tr("nothingToday"), "verdict"));
     } else {
