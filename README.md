@@ -1,6 +1,7 @@
 # riegocero
 
-How much to water today, and when it may freeze tonight. No sensors to buy.
+How much to water today. No sensors to buy. Frost timing is being studied and is not offered until it
+beats the usual forecast against station data.
 
 **Status: early development. Nothing here is a forecast or a warning yet.** In an emergency the official
 source rules: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).

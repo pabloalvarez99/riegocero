@@ -42,6 +42,12 @@ No station observation is committed.
 > delegation do not incur any liability for any use of the Copernicus
 > WorldDEM-30
 
+## Hand test for soil texture
+
+The three outcomes in the page's hand test (`web/src/handfeel.ts`) follow the "texture by feel"
+procedure of S. J. Thien (J. Agronomic Education 8, 1979), as taught by USDA NRCS. The words and
+drawings are our own; no data file is redistributed.
+
 ## What was found
 
 - **Stations.** CEAZA-Met covers the Coquimbo region with hourly temperature, humidity, wind,
