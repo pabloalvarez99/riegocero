@@ -2,9 +2,10 @@
 import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { duration, type Irrigation } from "./water.ts";
 
-export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null): string {
+export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null, own = false): string {
   const d = `${night.slice(8, 10)}/${night.slice(5, 7)}`;
-  const lines = [t(lang, "smsExample", { d })];
+  // Either way it names a night in the past, so it cannot pass for today's advice.
+  const lines = [t(lang, own ? "smsOwn" : "smsExample", { d })];
   // `undefined`: frost was not computed, so the message says nothing about it either way.
   if (frost !== undefined) lines.push(frost === null ? t(lang, "smsNoFrost") : t(lang, "smsFrost", { t: frost }));
   if (w) {

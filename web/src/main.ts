@@ -5,6 +5,8 @@ import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./sc
 import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { duration, type Irrigation } from "./water.ts";
+import { newDraft, wizard, type Draft } from "./wizard.ts";
+import { footprint, plotRequest, readPlot, type Plot } from "./plot.ts";
 import { irrigation, type WaterRequest } from "./engine.ts";
 import { parseDem, parseScene } from "./load.ts";
 
@@ -17,6 +19,10 @@ interface Data {
   /** The scene asks for an irrigation figure and the engine could not give one. */
   waterFailed?: boolean;
   invented: boolean;
+  /** The scene's own parcel and request, kept so the farmer's parcel can be swapped in and out. */
+  example?: { parcel: Scene["parcel"]; water: Irrigation | null; day: WaterRequest["day"] };
+  /** The farmer's parcel is on screen. */
+  own?: boolean;
 }
 
 /** Frost probability from which the page names an hour. */
@@ -61,7 +67,38 @@ async function load(): Promise<Data | null> {
       () => (waterFailed = true),
     );
   }
-  return { scene, dem, result: null, water, waterFailed, invented: false };
+  const loaded: Data = { scene, dem, result: null, water, waterFailed, invented: false };
+  if (raw.day) loaded.example = { parcel: scene.parcel, water, day: raw.day };
+  const saved = readPlot(stored(scene), scene.grid);
+  if (saved) await usePlot(loaded, saved).catch(() => {});
+  return loaded;
+}
+
+/** Storage can be blocked; then the parcel lasts for this visit. */
+function stored(scene: Scene): string | null {
+  try {
+    return localStorage.getItem(`plot:${scene.id}`);
+  } catch {
+    return null;
+  }
+}
+
+function store(scene: Scene, plot: Plot | null): void {
+  try {
+    if (plot) localStorage.setItem(`plot:${scene.id}`, JSON.stringify(plot));
+    else localStorage.removeItem(`plot:${scene.id}`);
+  } catch {
+    // Same as above.
+  }
+}
+
+async function usePlot(d: Data, plot: Plot): Promise<void> {
+  const req = plotRequest(plot, d.dem, d.scene.grid, d.example!.day);
+  d.water = await computeWater(d.scene.night, req);
+  const at = footprint(plot.corners, d.dem, d.scene.grid);
+  d.scene = { ...d.scene, parcel: { ...d.scene.parcel, col: at.col, row: at.row } };
+  d.own = true;
+  d.waterFailed = false;
 }
 
 /** The scene committed under public/data/, found when the page is built. */
@@ -88,6 +125,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""):
 }
 
 let stop = () => {};
+let draft: Draft | null = null;
 
 function render(): void {
   stop();
@@ -115,6 +153,38 @@ function render(): void {
     box.querySelector(".buttons")!.before(el("p", from, "soft"));
   }
   app.append(box);
+  if (data.own) box.querySelector(".buttons")!.before(el("p", tr("weatherOf"), "soft"));
+  if (data.example) {
+    const current = data;
+    draft ??= newDraft(scene);
+    const steps = wizard(lang, scene, dem, draft, (plot) => {
+      usePlot(current, plot).then(
+        () => {
+          store(scene, plot);
+          render();
+          app.querySelector<HTMLElement>(".card")?.scrollIntoView();
+        },
+        () => {
+          current.waterFailed = true;
+          render();
+        },
+      );
+    });
+    app.append(steps);
+    if (current.own) {
+      const back = el("button", tr("example_back"));
+      back.type = "button";
+      back.addEventListener("click", () => {
+        store(scene, null);
+        current.scene = { ...current.scene, parcel: current.example!.parcel };
+        current.water = current.example!.water;
+        current.own = false;
+        draft = null;
+        render();
+      });
+      steps.append(back);
+    }
+  }
   if (scene.forecast) {
     app.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
   }
@@ -298,7 +368,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const box = el("section", "", "card");
   box.append(verdict);
   if (w) {
-    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr("example")}`, "soft"));
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr(data?.own ? "yourExample" : "example")}`, "soft"));
     if (w.minutes) {
       const p = el("p", "", "minutes");
       const run = duration(w.minutes);
@@ -330,7 +400,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = cardText(lang, night, frost, w);
+    const text = cardText(lang, night, frost, w, data?.own);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),

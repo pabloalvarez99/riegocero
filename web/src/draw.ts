@@ -1,6 +1,6 @@
 // Canvas drawing of the valley: the side view and the map from above.
 import { coldness } from "./color.ts";
-import type { NightResult, Scene } from "./scene.ts";
+import type { Grid, NightResult, Scene } from "./scene.ts";
 import type { Transect } from "./transect.ts";
 
 interface Ink {
@@ -112,10 +112,10 @@ export function drawSide(
   return Math.max(1, Math.round(perM / (w / ((n - 1) * tr.step_m))));
 }
 
-export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr: Transect, r: NightResult | null, pos: number): void {
-  const [g, w, h] = surface(c);
-  const col = ink(c);
-  const { nx, ny } = scene.grid;
+/** The terrain from above, one pixel per cell: hillshade, 50 m contours and the cold wash. */
+export function shade(el: Element, grid: Grid, dem: Int16Array, r: NightResult | null, pos: number): HTMLCanvasElement {
+  const col = ink(el);
+  const { nx, ny } = grid;
   const cells = nx * ny;
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
   const paper = rgb(col.paper);
@@ -133,7 +133,7 @@ export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr
       // Hillshade with the light from the north-west: slopes facing it lighten, the others darken.
       const east = dem[y * nx + Math.min(x + 1, nx - 1)]! - dem[y * nx + Math.max(x - 1, 0)]!;
       const south = dem[Math.min(y + 1, ny - 1) * nx + x]! - dem[Math.max(y - 1, 0) * nx + x]!;
-      const shade = Math.max(-0.3, Math.min(0.45, ((east + south) / (2 * scene.grid.cell_m)) * 0.9));
+      const shade = Math.max(-0.3, Math.min(0.45, ((east + south) / (2 * grid.cell_m)) * 0.9));
       for (let ch = 0; ch < 3; ch++) {
         const base = paper[ch]! * (1 - a) + cold[ch]! * a;
         // Toward black or white, not toward ink, which is light in the dark palette.
@@ -147,6 +147,14 @@ export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr
   off.width = nx;
   off.height = ny;
   off.getContext("2d")!.putImageData(img, 0, 0);
+  return off;
+}
+
+export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr: Transect, r: NightResult | null, pos: number): void {
+  const [g, w, h] = surface(c);
+  const col = ink(c);
+  const { nx, ny } = scene.grid;
+  const off = shade(c, scene.grid, dem, r, pos);
   g.drawImage(off, 0, 0, w, h);
 
   const at = (cell: number): [number, number] => [(((cell % nx) + 0.5) / nx) * w, ((Math.floor(cell / nx) + 0.5) / ny) * h];

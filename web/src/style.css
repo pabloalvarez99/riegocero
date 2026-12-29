@@ -67,6 +67,15 @@ canvas { display: block; width: 100%; }
 .card p { margin: 0.4rem 0; }
 .minutes span + span { font-size: 1.4rem; }
 .print-only { display: none; }
+header { padding-top: max(0.75rem, env(safe-area-inset-top)); padding-bottom: 0.5rem; }
+.brand { margin-block: 0; }
+.wizard h3 { font: 700 1.05rem var(--serif); margin: 0.75rem 0 0; }
+.draw { height: min(75vw, 24rem); border: 1px solid var(--ink); touch-action: none; cursor: crosshair; }
+.field { margin: 0.75rem 0; }
+.field label { display: block; font-weight: 700; }
+select, input[type="number"] { font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 2px; min-height: 2.75rem; width: 100%; max-width: 24rem; padding: 0 0.5rem; }
+button:disabled { opacity: 0.4; cursor: default; }
+[hidden] { display: none !important; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
 details { margin-top: 1.5rem; }
 dt { font-weight: 700; }
@@ -75,6 +84,6 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 @media print {
   :root { --paper: #fff; --ink: #000; --soft: #222; --frost: #000; }
   body { padding: 0; }
-  header button, .controls, figure, button, .buttons, details, main > h2, .reading { display: none; }
+  header button, .controls, figure, button, .buttons, details, main > h2, .reading, .wizard { display: none; }
   .print-only { display: block; }
 }
