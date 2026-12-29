@@ -72,6 +72,8 @@ const ALERT = 0.3;
 
 /** Chile's weather office: the official word on frost. */
 const OFFICIAL_URL = "https://www.meteochile.gob.cl/";
+/** The weather service's own frost forecast, five days ahead. */
+const FROST_URL = "https://climatologia.meteochile.gob.cl/application/diarioe/vistaMonitordeHeladas";
 
 const app = document.querySelector<HTMLElement>("#app")!;
 const langButton = document.querySelector<HTMLButtonElement>("#lang")!;
@@ -593,8 +595,8 @@ function todaySection(d: Data): HTMLElement {
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
     const verdict = el("p", tr("noFrostToday"), "soft");
-    const office = el("a", "Dirección Meteorológica de Chile");
-    office.href = OFFICIAL_URL;
+    const office = el("a", tr("frostOfficial"));
+    office.href = FROST_URL;
     verdict.append(" ", office, ".");
     if (d.today) {
       const box = card(verdict, d.today.water, d.today.water.day, undefined, mine ? "today" : "exampleToday", d.today.record);
