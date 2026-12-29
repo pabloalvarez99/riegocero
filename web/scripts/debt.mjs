@@ -129,7 +129,7 @@ try {
       if (yes) return;
       await wait(100);
     }
-    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}`);
+    throw new Error(`the page never showed ${what}; it says: ${await run("JSON.stringify({status:[...document.querySelectorAll('.quick [role=status]')].map(e=>e.textContent),bad:[...document.querySelectorAll('.quick input,.quick select')].filter(e=>!e.checkValidity()).map(e=>e.id+'='+e.value),all:[...document.querySelectorAll('.quick input,.quick select')].map(e=>e.id+'='+e.value),ledger:Object.keys(localStorage),card:document.querySelector('.today .card')?.innerText.slice(0,300)})")}`);
   };
   const stored = () => run("localStorage.getItem('ledger:quick')");
   const ledger = async () => JSON.parse((await stored()) ?? "null");
