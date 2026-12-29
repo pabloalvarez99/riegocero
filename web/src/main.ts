@@ -1,6 +1,7 @@
 import "./style.css";
 import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
+import { thirstyDays } from "./thirst.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
 import { saltNote } from "./salt.ts";
@@ -662,6 +663,7 @@ function todaySection(d: Data): HTMLElement {
       forgetLedger(d);
       write("quick", null);
       write("turns", null);
+      write("turns-days", null);
       write("outage", null);
       write(forecastKey(d), null);
       useExample(d)
@@ -698,6 +700,7 @@ function todaySection(d: Data): HTMLElement {
       write(`plot:${scene.id}`, null);
       write(`forecast:${scene.id}`, null);
       write("turns", null);
+      write("turns-days", null);
       write("outage", null);
       draft = null;
       useExample(d)
@@ -872,7 +875,7 @@ function figures(scene: Scene, dem: Int16Array) {
  * Whether water arrives by turns. The dose does not handle it yet, and whoever says yes is told
  * before the figure. The answer stays on the phone.
  */
-function waterTurns(): HTMLElement[] {
+function waterTurns(w: Irrigation): HTMLElement[] {
   const tr = (k: Key) => t(lang, k);
   const said = read("turns");
   const ask = el("div", "", "turns-ask");
@@ -893,7 +896,35 @@ function waterTurns(): HTMLElement[] {
   // Once answered it folds away, still there to be changed.
   const change = el("details");
   change.append(el("summary", `${tr("turnsAsk")} ${tr(said === "yes" ? "turnsYes" : "turnsNo")}`), ask);
-  return said === "yes" ? [el("p", tr("turnsUnhandled"), "verdict frost"), change] : [change];
+  if (said !== "yes") return [change];
+  // One question more: how long between turns, to say how many days of each round go dry.
+  const every = el("form", "", "turns-every");
+  const label = el("label", tr("turnsEvery"));
+  label.htmlFor = "turns-days";
+  const days = el("input");
+  days.id = "turns-days";
+  Object.assign(days, { type: "number", inputMode: "numeric", min: "1", max: "60", step: "1", required: true, value: read("turns-days") ?? "" });
+  const save = el("button", tr("turnsSave"));
+  save.type = "submit";
+  every.append(label, days, save);
+  every.addEventListener("submit", (e) => {
+    e.preventDefault();
+    write("turns-days", days.value);
+    render();
+    app.querySelector<HTMLElement>(".today .card")?.scrollIntoView();
+  });
+  const warning = el("p", turnsWarning(w), "verdict frost");
+  if (read("turns-days") === null) return [warning, every, change];
+  change.append(every);
+  return [warning, change];
+}
+
+/** What someone on turns is told: the card does not handle it, and how dry each round gets. */
+function turnsWarning(w: Irrigation): string {
+  const every = Number(read("turns-days") ?? NaN);
+  const days = Number.isInteger(every) && every >= 1 && every <= 60 ? thirstyDays(every, w) : 0;
+  const unhandled = t(lang, "turnsUnhandled");
+  return days > 0 ? `${unhandled} ${t(lang, days === 1 ? "turnsThirstOne" : "turnsThirst", { x: days, n: every })}` : unhandled;
 }
 
 function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
@@ -905,7 +936,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     // Said before the figure: where the card has not been looked at.
     const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
-    if (kind === "today") box.append(...waterTurns());
+    if (kind === "today") box.append(...waterTurns(w));
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
     if (short) {
@@ -986,7 +1017,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const turns = kind === "today" && read("turns") === "yes" ? `${t(lang, "turnsUnhandled")}\n` : "";
+    const turns = kind === "today" && w && read("turns") === "yes" ? `${turnsWarning(w)}\n` : "";
     const text = turns + cardText(lang, night, frost, w, kind);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
@@ -998,7 +1029,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   buttons.append(print, copy);
   if (kind !== "example") {
     const extra = [
-      kind === "today" && read("turns") === "yes" ? t(lang, "turnsUnhandled") : null,
+      kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
       kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
     ].filter((line): line is string => line !== null);
     const send = el("a", tr("whatsapp"), "as-button");

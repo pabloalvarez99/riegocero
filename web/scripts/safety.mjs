@@ -189,7 +189,9 @@ try {
     turns: async () => {
       await scenes.quick();
       await run("document.querySelector('.today .turns-ask button').click()");
-      await until("!!document.querySelector('.today .card .minutes') && !!document.querySelector('.today details .turns-ask')", "the card of someone on turns");
+      await until("!!document.querySelector('#turns-days')", "the days between turns");
+      await run("(()=>{document.querySelector('#turns-days').value='30';document.querySelector('.turns-every button').click()})()");
+      await until("!!document.querySelector('.today .card .minutes') && !!document.querySelector('.today details .turns-every')", "the card of someone on turns");
     },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");

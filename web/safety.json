@@ -307,5 +307,15 @@
     "es": "la tarjeta todavía no lo calcula bien",
     "en": "the card does not work this out well yet",
     "before": ".today .minutes"
+  },
+  {
+    "id": "turns-thirst",
+    "why": "on long turns the crop goes dry however the turn is filled",
+    "scenes": [
+      "turns"
+    ],
+    "es": "días con sed en cada vuelta, aunque llenes hoy",
+    "en": "days thirsty each round, even if you fill up today",
+    "before": ".today .minutes"
   }
 ]

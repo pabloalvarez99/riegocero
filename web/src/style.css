@@ -133,3 +133,6 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 summary { padding: 0.6rem 0; min-height: 1.5rem; }
 /* A link that is pressed like the buttons beside it. */
 .as-button { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: 0.25rem 1rem; border: 1.5px solid var(--ink); border-radius: 2px; text-decoration: none; }
+.turns-every label { display: block; font-weight: 700; }
+.turns-every input { display: block; margin: 0.25rem 0 0.5rem; }
+.turns-every button { width: 100%; font-weight: 700; }
