@@ -19,10 +19,12 @@ fn night(wind_ms: f64, cloud: f64) -> Night {
             dew_c: -1.0,
             wind_ms,
             cloud,
+            solar_w_m2: 0.0,
         })
         .collect();
     Night {
         terrain: valley(),
+        before: Vec::new(),
         hours,
         reference_elevation_m: 200.0,
     }
@@ -80,4 +82,36 @@ fn frames_are_regular_repeatable_and_bad_input_is_refused() {
     let mut bad = night(1.0, 0.2);
     bad.hours[3].dew_c = f64::NAN;
     assert!(physics(&bad, 1800.0, |_| {}).is_err());
+}
+
+#[test]
+fn a_sunny_day_before_leaves_the_ground_warmer_and_sunrise_ends_the_cooling() {
+    let cold_start = night(1.0, 0.0);
+    let mut sunny = cold_start.clone();
+    sunny.before = (0..48)
+        .map(|h| Hour {
+            solar_w_m2: if (14..23).contains(&(h % 24)) {
+                600.0
+            } else {
+                0.0
+            },
+            ..cold_start.hours[0]
+        })
+        .collect();
+    let soil = |night: &Night| {
+        let mut out = Vec::new();
+        physics(night, 3600.0, |s| out.push((s.soil_10cm_c, s.cooling_k))).unwrap();
+        out
+    };
+    let (without, with) = (soil(&cold_start), soil(&sunny));
+    assert!(with[0].0 > without[0].0 + 2.0, "{with:?}\n{without:?}");
+    assert!(with[8].1 < without[8].1, "{with:?}\n{without:?}");
+    for h in &mut sunny.hours[10..] {
+        h.solar_w_m2 = 500.0;
+    }
+    let risen = soil(&sunny);
+    assert!(
+        risen[9].1 > 1.0 && risen[13].1 < 0.5 * risen[9].1,
+        "{risen:?}"
+    );
 }

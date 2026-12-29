@@ -41,6 +41,23 @@ impl Column {
         self.temperature[0]
     }
 
+    /// Temperature at `depth_m`, linear between layer centres.
+    pub fn at_depth(&self, depth_m: f64) -> f64 {
+        let mut centre = 0.5 * self.dz[0];
+        if depth_m <= centre {
+            return self.temperature[0];
+        }
+        for i in 1..self.dz.len() {
+            let next = centre + 0.5 * (self.dz[i - 1] + self.dz[i]);
+            if depth_m <= next {
+                let w = (depth_m - centre) / (next - centre);
+                return self.temperature[i - 1] * (1.0 - w) + self.temperature[i] * w;
+            }
+            centre = next;
+        }
+        self.temperature[self.dz.len() - 1]
+    }
+
     /// Half thickness of the top layer: the distance from the surface to its centre.
     pub fn top_half_m(&self) -> f64 {
         0.5 * self.dz[0]
@@ -155,5 +172,31 @@ mod tests {
             .map(|i| (-60.0 + f64::from(i % 7) * 5.0) * 300.0)
             .sum();
         assert!((column.heat() - before - added).abs() < 1e-6 * added.abs());
+    }
+
+    /// Carslaw and Jaeger §2.6: under a flux `q cos(w t)` the surface of a semi-infinite solid
+    /// swings by `q / sqrt(w k c)`, an eighth of a period late. This is what makes a few days of
+    /// past weather enough to know the heat in the ground at dusk.
+    #[test]
+    fn a_daily_cycle_of_heat_matches_the_exact_solution() {
+        let (k, c, q) = (1.0, 2.0e6, 200.0);
+        let day = 86_400.0;
+        let omega = std::f64::consts::TAU / day;
+        let mut column = Column::new(0.005, 1.1, 1.0, 0.0, k, c);
+        let dt = 60.0;
+        let (mut high, mut at_high) = (f64::MIN, 0.0);
+        for n in 0..(6.0 * day / dt) as usize {
+            // Backward Euler takes the flux at the end of the step.
+            let t = (n + 1) as f64 * dt;
+            let flux = q * (omega * t).cos();
+            column.step(flux, dt);
+            let surface = column.top() + flux * column.top_half_m() / k;
+            if t > 5.0 * day && surface > high {
+                (high, at_high) = (surface, t % day);
+            }
+        }
+        let exact = q / (omega * k * c).sqrt();
+        assert!((high - exact).abs() < 0.02 * exact, "{high} {exact}");
+        assert!((at_high - day / 8.0).abs() < 900.0, "{at_high}");
     }
 }
