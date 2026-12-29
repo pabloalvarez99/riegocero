@@ -929,6 +929,7 @@ function turnsWarning(w: Irrigation): string {
 }
 
 function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
+  let startLine: string | null = null;
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
@@ -952,7 +953,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       if (!w.wait) {
         const zone = data && kind !== "example" ? zoneOf(data) : zoneAt(-33, -71);
         const times = startTimes(w.pulses, w.minutes!.mid / w.pulses, minutesInDay(w.day, zone)).map((m) => clock(wallMinute(w.day, m, zone)));
-        box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
+        startLine = tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") });
+        box.append(el("p", startLine, "start"));
       }
       // Right beside the figure: whoever waters less and sees healthy plants should not jump.
       const ease = easeUp(lang, w.crop);
@@ -1033,11 +1035,13 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
     w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
   ];
+  // When to open the water goes with how long.
+  const leaving = (text: string) => (startLine ? `${text}\n${startLine}` : text);
   const travels = () => extra.filter((line): line is string => line !== null);
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = shareText(lang, cardText(lang, night, frost, w, kind), travels());
+    const text = shareText(lang, leaving(cardText(lang, night, frost, w, kind)), travels());
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1048,7 +1052,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   buttons.append(print, copy);
   if (kind !== "example") {
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(shareText(lang, cardText(lang, night, frost, w, kind, false), travels()));
+    send.href = whatsappLink(shareText(lang, leaving(cardText(lang, night, frost, w, kind, false)), travels()));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);
