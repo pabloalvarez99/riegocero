@@ -411,3 +411,18 @@ fn codes_and_messages_name_what_they_are_about() {
         "invalid value for tmin_c"
     );
 }
+
+/// Equation 86 keeps the depletion at or under TAW: a shortfall of exactly TAW
+/// (sand, 0.11 of a metre of roots, 110 mm) has not been cut.
+#[test]
+fn a_shortfall_of_exactly_taw_is_not_called_capped() {
+    let mut r = request();
+    r.soil = Some(Soil::Sand);
+    r.recent_etc_mm = Some(10.0);
+    r.owed_mm = Some(100.0);
+    let p = plan(&r).unwrap();
+    assert!(!p.capped);
+    near(p.net_mm.mid, 110.0, 1e-9);
+    r.owed_mm = Some(100.5);
+    assert!(plan(&r).unwrap().capped);
+}
