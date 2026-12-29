@@ -71,6 +71,13 @@ function follow(engine: Engine, crop: string, today: Today, request: Ask) {
 let phone: Ledger = { owed0_mm: 0, log: [] };
 const used = new WeakMap<Past, number>();
 
+/** Mid-season range accepted in Chile (CNR, Ley 18.450); avocado is INIA's figure, uncorrected. */
+const CHILE: Record<string, [number, number]> = {
+  table_grape: [1.0, 1.3], wine_grape: [0.5, 0.6], avocado: [0.75, 0.75], citrus: [0.65, 0.9], olive: [0.5, 0.8], walnut: [0.9, 1.1],
+  almond: [0.95, 1.05], cherry: [1.0, 1.25], peach: [1.0, 1.15], alfalfa: [0.85, 1.0], potato: [1.0, 1.1], tomato: [1.0, 1.1],
+};
+const inChile = (crop: string, kc: number) => Math.min(CHILE[crop]?.[1] ?? kc, Math.max(CHILE[crop]?.[0] ?? kc, kc));
+
 // FAO-56: table 12 (mid-season Kc, height) and table 22 (rooting depth range, depletion p).
 const CROPS: [string, number, number, number, number, number][] = [
   // id, Kc mid, height m, root min m, root max m, p
@@ -120,7 +127,7 @@ const ELEVATION = 281;
 const es = (t: number) => 0.6108 * Math.exp((17.27 * t) / (t + 237.3));
 
 /** Reference and crop evapotranspiration, FAO-56 equations 6 and 62. */
-function demand(w: Weather, kcTable: number, height: number): number {
+function demand(w: Weather, crop: string, kcTable: number, height: number): number {
   const phi = (LATITUDE * Math.PI) / 180;
   const j = w.dayOfYear;
   const dr = 1 + 0.033 * Math.cos((2 * Math.PI * j) / 365);
@@ -137,11 +144,11 @@ function demand(w: Weather, kcTable: number, height: number): number {
   const et0 = (0.408 * slope * (0.77 * w.solar - rnl) + ((gamma * 900) / (mean + 273)) * u2 * ((es(w.tmin) + es(w.tmax)) / 2 - ea)) / (slope + gamma * (1 + 0.34 * u2));
   const rhMin = Math.min(80, Math.max(20, (100 * ea) / es(w.tmax)));
   const kc = kcTable + (0.04 * (Math.min(6, Math.max(1, u2)) - 2) - 0.004 * (rhMin - 45)) * (height / 3) ** 0.3;
-  return Math.max(0, kc * et0);
+  return Math.max(0, inChile(crop, kc) * et0);
 }
 
 /** The weather that makes the crop use `factor` times what the forecast implies. */
-function really(forecast: Weather, factor: number, kc: number, height: number): Weather {
+function really(forecast: Weather, factor: number, crop: string, kc: number, height: number): Weather {
   if (factor === 1) return forecast;
   const bent = (k: number): Weather => ({
     ...forecast,
@@ -149,15 +156,15 @@ function really(forecast: Weather, factor: number, kc: number, height: number): 
     wind10: Math.max(0, forecast.wind10 * (1 + 2.5 * k)),
     solar: Math.max(1, Math.min(34, forecast.solar * (1 + 0.6 * k))),
   });
-  const goal = factor * demand(forecast, kc, height);
+  const goal = factor * demand(forecast, crop, kc, height);
   let [lo, hi] = [-1, 4];
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
-    if (demand(bent(mid), kc, height) < goal) lo = mid;
+    if (demand(bent(mid), crop, kc, height) < goal) lo = mid;
     else hi = mid;
   }
   const w = bent(lo);
-  assert.ok(Math.abs(demand(w, kc, height) / goal - 1) < 0.02, `no weather gives ${factor} of this forecast`);
+  assert.ok(Math.abs(demand(w, crop, kc, height) / goal - 1) < 0.02, `no weather gives ${factor} of this forecast`);
   return w;
 }
 
@@ -245,9 +252,9 @@ async function season(s: Scenario) {
         const dec = 0.409 * Math.sin((2 * Math.PI * dayOfYear) / 365 - 1.39);
         const ws = Math.acos(-Math.tan(phi) * Math.tan(dec));
         forecast.solar = 0.75 * ((24 * 60) / Math.PI) * 0.082 * (1 + 0.033 * Math.cos((2 * Math.PI * dayOfYear) / 365)) * (ws * Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.sin(ws));
-        const truth = really(forecast, s.factor, kc, height);
-        const use = demand(truth, kc, height);
-        const told = demand(forecast, kc, height);
+        const truth = really(forecast, s.factor, crop, kc, height);
+        const use = demand(truth, crop, kc, height);
+        const told = demand(forecast, crop, kc, height);
         for (const [soil, awLow, awHigh] of SOILS) {
           for (const e of EMITTERS) {
             const rate = e.l / (e.along * e.between);

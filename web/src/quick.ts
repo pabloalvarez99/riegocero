@@ -15,7 +15,10 @@ export interface Quick {
   irrigation: WaterRequest["irrigation"];
 }
 
-export const CROPS = ["table_grape", "wine_grape", "avocado", "citrus", "olive", "walnut", "almond", "cherry", "peach", "alfalfa"];
+export const CROPS = [
+  "table_grape", "wine_grape", "avocado", "citrus", "lemon", "olive", "walnut", "almond", "cherry", "peach",
+  "plum", "apricot", "apple", "pear", "kiwi", "blueberry", "alfalfa", "tomato", "potato",
+];
 const STAGES = ["initial", "development", "mid", "late"];
 
 export interface Answers {
