@@ -285,13 +285,14 @@ try {
   await open();
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();
-  await until("!!document.querySelector('.quick .field')", "the first question");
+  // With the example's figure already there, nothing draws the page again under the answers.
+  await until("!!document.querySelector('.quick .field') && !!document.querySelector('.today .minutes')", "the first question");
   const asked1 = "[...document.querySelectorAll('.today .quick .field')].filter((e) => e.checkVisibility()).map((e) => e.querySelector('select, input').id).join()";
   const press = "[...document.querySelectorAll('.quick button')].find((b) => b.textContent === 'Siguiente').click()";
   checked++;
   await run(press);
   if ((await run(asked1)) !== "quick-comuna") failures.push(`one question per screen: ${await run(asked1)}`);
-  await run(`(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value})()`);
+  await run(`(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value;c.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await run(press);
   if ((await run(asked1)) !== "quick-crop") failures.push(`the second question: ${await run(asked1)}`);
   // The message to WhatsApp carries the figure and no place.
