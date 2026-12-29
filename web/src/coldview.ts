@@ -184,6 +184,7 @@ export function coldView(
   night: Promise<Cold>,
   startMin: number,
   parcel: string,
+  onParcel: string,
 ): { element: HTMLElement; stop: () => void } {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const element = el("div", "", "coldview");
@@ -226,7 +227,7 @@ export function coldView(
         const time = clock(startMin + pos * STEP_MIN);
         slider.value = String(pos);
         slider.setAttribute("aria-valuetext", time);
-        now.textContent = tr("overParcel", { t: time, p: parcel.toLowerCase(), d: num(lang, over(pos), 0) });
+        now.textContent = tr("overParcel", { t: time, p: onParcel, d: num(lang, over(pos), 0) });
         const x = side(sideCanvas, scene, cut, cold, pos, parcel);
         stretch.textContent = `${tr("coldWhat", { m: scene.grid.cell_m * COARSEN })} ${tr("stretched", { x })}`;
         sideCanvas.setAttribute("aria-label", `${now.textContent} ${stretch.textContent}`);

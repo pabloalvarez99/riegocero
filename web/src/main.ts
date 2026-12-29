@@ -213,16 +213,16 @@ function render(): void {
     el("p", `${day(scene.night)} · ${scene.name}. ${tr("replay")}`, "soft"),
   );
   if (!result && scene.forecast) {
-    const p = el("p", `${tr("usual", { t: num(lang, scene.forecast.tmin_c) })} ${tr("itFroze")} `);
+    const p = el("p", `${tr("usual", { t: num(lang, scene.forecast.tmin_c) })} ${tr("itFroze", { s: scene.station.name })} (`);
     const a = el("a", "CEAZA-Met");
     a.href = scene.station.url;
-    p.append(a, ".");
+    p.append(a, ").");
     past.append(p);
   }
   app.append(past);
   let view: ReturnType<typeof coldView> | null = null;
   if (!result && data.cold) {
-    view = coldView(lang, scene, dem, data.cold.night, data.cold.startMin, tr(parcelWord()));
+    view = coldView(lang, scene, dem, data.cold.night, data.cold.startMin, tr(parcelWord()), tr(data.own ? "onOwn" : "onExample"));
     past.append(el("h3", tr("theNight")), view.element);
     stop = view.stop;
   }
