@@ -1,9 +1,9 @@
-# Ten things the card must never do to the person who irrigates
+# Eleven things the card must never do to the person who irrigates
 
 Written before the property tests. Each one is to hold for any valid input, not for chosen examples.
 "Water" is the net water the card says to put back today, or its running time.
-**Status:** 1 to 10 and continuity have property tests. 3, 5 and continuity of the dose failed on `b1f5889`
-and hold since the rule that followed. Continuity of the start times still fails (see below).
+**Status:** 1 to 11 and continuity have property tests. 3, 5 and continuity of the dose failed on `b1f5889`
+and hold since the rule that followed. Continuity of the start times still fails, and 11 does not hold after many days away (see below).
 
 | # | Invariant | Old defect that must make it fail |
 |---|---|---|
@@ -17,6 +17,7 @@ and hold since the rule that followed. Continuity of the start times still fails
 | 8 | Every pulse starts and ends within the day, also on 23 h and 25 h days | pulses before the day began or past its end |
 | 9 | The same flow in other units gives the same figure; what is saved reads back unchanged | none known: plant one |
 | 10 | Colder air never gives warmer ground, and a higher frost probability never delays the alarm | none known: plant one |
+| 11 | No sequence of watering, correcting the date, reloading or changing day lowers what is short, save for rain fallen, water counted or soil found wet down to the roots | a typed date erased what was never watered |
 
 ## What failed on `b1f5889`
 
@@ -36,7 +37,17 @@ Start times (`web/src/start.ts`): two pulses on a 23 h day start at 07:00 and 19
 240 minutes, and at 07:00 and 12:15 when each lasts 241. All stay within the day. The test is skipped
 and named in `gate-exceptions.json`.
 
+What is short (11): after more days away than the forecast serves (14), the use of the day of the
+last card is no longer in the answer, and what that card had short of it is forgotten with no rain and
+no water. 5 mm short, twenty days away: nothing is owed. The property keeps the record within those 14
+days; the small case is skipped and named in `gate-exceptions.json`.
+
 ## What the tests allow
+
+Each random test counts the cases in which its check had something to compare, and fails under one in
+twenty. For 11, after days without a card what is short is what the last card had short, since the typed
+date covers the days since. The test drives `history.ts` and `ledger.ts` as the page does; the page's
+own glue in `main.ts` is not under it.
 
 Warmer weather may lower the figure only as far as FAO-56 lowers the daily use (at most 0.2 mm a
 day) and the rain that evaporates. The use can fall because with weak sun and little wind the warmer
