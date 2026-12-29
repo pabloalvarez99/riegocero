@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
 import { cardText } from "../src/sms.ts";
+import { accountLines } from "../src/account.ts";
 import { tooSmall, turnsText } from "../src/turns.ts";
 
 // The test parcel on 2026-12-28, through the real engine.
@@ -51,4 +52,15 @@ test("water that fits at once says nothing", async () => {
   const w = await card({ system: "sprinkler", mm_per_hour: 5, soil: "loam", days_since_irrigation: 2 });
   assert.deepEqual(turnsText("es", w), []);
   assert.equal(tooSmall("es", w), null);
+});
+
+test("the account behind the figure multiplies out", async () => {
+  const w = await card();
+  assert.ok(Math.abs(w.kc * w.et0_mm - w.etc_mm) < 1e-9);
+  assert.ok(Math.abs(w.net_mm / w.efficiency! - w.gross_mm!.mid) < 0.05, `${w.net_mm} ${w.efficiency} ${w.gross_mm!.mid}`);
+  const rate = 4 / (1 * 3);
+  assert.ok(Math.abs((w.gross_mm!.mid / rate) * 60 - w.minutes!.mid) < 1, `${w.minutes!.mid}`);
+  const lines = accountLines("es", w);
+  assert.equal(lines.length, 6);
+  assert.match(lines.at(-1)![1], /horas/);
 });

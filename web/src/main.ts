@@ -4,6 +4,9 @@ import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
 import { cardText, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
+import { account } from "./account.ts";
+import { startTimes } from "./start.ts";
+import { watchDay } from "./freshness.ts";
 import { tooSmall, turnsText } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
@@ -33,6 +36,8 @@ interface Data {
   plot?: Plot;
   /** Irrigation for today, from a forecast asked at `asked`. Replaces the card of the replayed night. */
   today?: { water: Irrigation; asked: Date };
+  /** A figure was on screen and its day ended. */
+  expired?: boolean;
   /** The request for today's forecast is on its way. */
   asking?: boolean;
 }
@@ -212,13 +217,7 @@ function render(): void {
     el("h2", tr("frostNight")),
     el("p", `${day(scene.night)} · ${scene.name}. ${tr("replay")}`, "soft"),
   );
-  if (!result && scene.forecast) {
-    const p = el("p", `${tr("usual", { t: num(lang, scene.forecast.tmin_c) })} ${tr("itFroze", { s: scene.station.name })} (`);
-    const a = el("a", "CEAZA-Met");
-    a.href = scene.station.url;
-    p.append(a, ").");
-    past.append(p);
-  }
+  if (!result && scene.forecast) past.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
   app.append(past);
   let view: ReturnType<typeof coldView> | null = null;
   if (!result && data.cold) {
@@ -237,7 +236,6 @@ function render(): void {
     // Said on the page itself, since there is no card here.
     past.append(el("p", tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) }), "soft"));
   }
-  if (scene.selection_note) past.append(el("p", tr("picked"), "soft"));
   if (view) {
     app.append(...footer(scene), official());
     return;
@@ -405,7 +403,9 @@ function todaySection(d: Data): HTMLElement {
       section.append(box);
     } else {
       const box = el("section", "", "card");
-      box.append(verdict, el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
+      box.append(verdict);
+      if (d.expired) box.append(el("p", tr("expired")));
+      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
       if (!d.own && !d.asking) {
         const again = el("button", tr("askToday"));
         again.type = "button";
@@ -577,6 +577,10 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
     if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
+    if (w.fits && w.minutes && w.pulses > 0) {
+      const times = startTimes(w.pulses, w.minutes.high / w.pulses).map(clock);
+      box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
+    }
     // Only the farmer's own parcel has a form to ask again with.
     if (kind === "today" && w.partial) box.append(el("p", tr("askTomorrow")));
     if (w.missing.length) {
@@ -584,6 +588,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));
     }
   }
+  if (w) box.append(account(lang, w));
   // Printed on paper the card must still say what night it is about.
   box.append(el("p", kind === "example" ? `${tr("night")} ${day(night)}` : day(night), "print-only"));
   const print = el("button", tr("print"));
@@ -644,6 +649,14 @@ load().then(
     data = d;
     render();
     if (d) askExample(d);
+    // A tab left open overnight must not pass yesterday's figure off as today's.
+    watchDay(() => {
+      if (!data) return;
+      data.expired = data.today !== undefined;
+      delete data.today;
+      render();
+      askExample(data);
+    });
   },
   () => app.replaceChildren(el("p", t(lang, "loadError"))),
 );
