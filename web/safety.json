@@ -368,5 +368,14 @@
     "es": "se escapaban cerca de 4 de cada 10 noches con helada y 7 de cada 10 avisos habrían sido falsos",
     "en": "about 4 in 10 frost nights were missed and 7 in 10 warnings would have been false",
     "before": ".past"
+  },
+  {
+    "id": "correction-forgives-nothing",
+    "why": "a corrected date must not erase water that was never given",
+    "scenes": [
+      "corrected"
+    ],
+    "es": "seguimos contando lo que faltaba",
+    "en": "we keep counting what was missing"
   }
 ]
