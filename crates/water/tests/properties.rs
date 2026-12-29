@@ -5,7 +5,9 @@
 //! `known_*` keeps the small cases that once failed.
 
 use proptest::prelude::*;
-use proptest::test_runner::RngSeed;
+use proptest::test_runner::{RngSeed, TestRunner};
+use std::cell::Cell;
+
 use riegocero_water::{CROPS, Crop, Day, Flow, Plan, Request, Soil, Stage, System, plan};
 
 fn config(fast: u32) -> ProptestConfig {
@@ -165,6 +167,39 @@ fn anything() -> impl Strategy<Value = Request> {
         })
 }
 
+/// Runs a property and says, for each of its checks, in how many cases it really had something to
+/// compare. A check that almost never does proves nothing: under one case in twenty it fails.
+fn check<S: Strategy, const N: usize>(
+    test: &str,
+    fast: u32,
+    names: [&str; N],
+    strategy: S,
+    case: impl Fn(S::Value) -> Result<[bool; N], TestCaseError>,
+) {
+    let seen = Cell::new(0u64);
+    let hits: [Cell<u64>; N] = std::array::from_fn(|_| Cell::new(0));
+    let outcome = TestRunner::new(config(fast)).run(&strategy, |value| {
+        let reached = case(value)?;
+        seen.set(seen.get() + 1);
+        for (hit, yes) in hits.iter().zip(reached) {
+            hit.set(hit.get() + u64::from(yes));
+        }
+        Ok(())
+    });
+    if let Err(e) = outcome {
+        panic!("{e}");
+    }
+    for (name, hit) in names.iter().zip(&hits) {
+        println!("REACH {test} {name} {}/{}", hit.get(), seen.get());
+        assert!(
+            hit.get() * 20 >= seen.get(),
+            "{test}: the check of {name} ran in {} of {} cases",
+            hit.get(),
+            seen.get()
+        );
+    }
+}
+
 fn run(r: &Request) -> Plan {
     plan(r).unwrap_or_else(|e| panic!("{e}: {r:?}"))
 }
@@ -180,7 +215,8 @@ fn water(r: &Request) -> f64 {
 /// radiation drops by more than the rest rises. `inv03_the_fall_...` checks one such day against
 /// an independent calculation. Between 17 and 45 S, three million random days gave no fall over
 /// 0.2 mm a day; further south, in winter and high up, it reaches 0.35.
-fn not_cut(before: &Request, after: &Request) -> Result<(), TestCaseError> {
+/// True when the bound asked for anything.
+fn not_cut(before: &Request, after: &Request) -> Result<bool, TestCaseError> {
     let (a, b) = (run(before), run(after));
     let fall = (a.etc_mm.mid - b.etc_mm.mid).max(0.0);
     let days = f64::from(before.days_since_irrigation.max(1));
@@ -199,7 +235,7 @@ fn not_cut(before: &Request, after: &Request) -> Result<(), TestCaseError> {
         a.etc_mm.mid,
         b.etc_mm.mid
     );
-    Ok(())
+    Ok(a.today_mm.mid - fall * days - evaporated > 1e-9)
 }
 
 fn hotter(r: Request, by: f64) -> Request {
@@ -214,41 +250,71 @@ fn hotter(r: Request, by: f64) -> Request {
 
 /// The most the figure may move for 0.1 C, mm.
 const PER_TENTH_OF_A_DEGREE: f64 = 2.0;
-proptest! {
-    #![proptest_config(config(512))]
+/// Both figures compared were not nothing.
+fn some(a: f64, b: f64) -> bool {
+    a > 0.0 || b > 0.0
+}
 
-    #[test]
-    fn inv01_every_possible_input_gives_possible_figures(r in anything()) {
-        let p = run(&r);
-        let mut ranges = vec![p.et0_mm, p.kc, p.etc_mm, p.net_mm, p.raw_mm, p.store_mm, p.today_mm];
-        ranges.extend(p.gross_mm);
-        ranges.extend(p.minutes);
-        for x in ranges {
-            prop_assert!(x.low.is_finite() && x.mid.is_finite() && x.high.is_finite(), "{p:?}");
-            prop_assert!(x.low >= 0.0 && x.low <= x.mid + 1e-6 && x.mid <= x.high + 1e-6, "{x:?} {p:?}");
-        }
-        prop_assert!(p.holds_days.is_finite() && p.holds_days >= 0.0);
-        if let Some(m) = p.minutes.filter(|_| p.fits) {
-            prop_assert!(m.mid <= 1440.0 + 1e-6 && m.high <= 1440.0 + 1e-6, "{m:?}");
-        }
-    }
+#[test]
+fn inv01_every_possible_input_gives_possible_figures() {
+    check(
+        "inv01_possible",
+        512,
+        ["ranges", "minutes"],
+        anything(),
+        |r| {
+            let p = run(&r);
+            let mut ranges = vec![
+                p.et0_mm, p.kc, p.etc_mm, p.net_mm, p.raw_mm, p.store_mm, p.today_mm,
+            ];
+            ranges.extend(p.gross_mm);
+            ranges.extend(p.minutes);
+            for x in ranges {
+                prop_assert!(
+                    x.low.is_finite() && x.mid.is_finite() && x.high.is_finite(),
+                    "{p:?}"
+                );
+                prop_assert!(
+                    x.low >= 0.0 && x.low <= x.mid + 1e-6 && x.mid <= x.high + 1e-6,
+                    "{x:?} {p:?}"
+                );
+            }
+            prop_assert!(p.holds_days.is_finite() && p.holds_days >= 0.0);
+            let timed = p.minutes.filter(|_| p.fits);
+            if let Some(m) = timed {
+                prop_assert!(m.mid <= 1440.0 + 1e-6 && m.high <= 1440.0 + 1e-6, "{m:?}");
+            }
+            Ok([true, timed.is_some()])
+        },
+    );
+}
 
-    #[test]
-    fn inv01_a_number_that_is_not_one_is_refused(r in request(), which in 0..6usize) {
-        let mut bad = r;
-        match which {
-            0 => bad.day.tmin_c = f64::NAN,
-            1 => bad.day.tmax_c = f64::INFINITY,
-            2 => bad.day.latitude_deg = f64::NAN,
-            3 => bad.day.elevation_m = f64::NAN,
-            4 => bad.day.wind_ms = Some(f64::NAN),
-            _ => bad.rain_mm = f64::NAN,
-        }
-        prop_assert!(plan(&bad).is_err(), "{bad:?}");
-    }
+#[test]
+fn inv01_a_number_that_is_not_one_is_refused() {
+    check(
+        "inv01_refused",
+        512,
+        ["refusal"],
+        (request(), 0..6usize),
+        |(r, which)| {
+            let mut bad = r;
+            match which {
+                0 => bad.day.tmin_c = f64::NAN,
+                1 => bad.day.tmax_c = f64::INFINITY,
+                2 => bad.day.latitude_deg = f64::NAN,
+                3 => bad.day.elevation_m = f64::NAN,
+                4 => bad.day.wind_ms = Some(f64::NAN),
+                _ => bad.rain_mm = f64::NAN,
+            }
+            prop_assert!(plan(&bad).is_err(), "{bad:?}");
+            Ok([true])
+        },
+    );
+}
 
-    #[test]
-    fn inv02_a_pulse_fits_the_wetted_roots_and_today_fits_the_root_zone(r in anything()) {
+#[test]
+fn inv02_a_pulse_fits_the_wetted_roots_and_today_fits_the_root_zone() {
+    check("inv02", 512, ["pulse"], anything(), |r| {
         let p = run(&r);
         let used = match (r.owed_mm, r.recent_etc_mm) {
             (Some(_), Some(recent)) => recent.max(p.etc_mm.mid / 1.3),
@@ -260,56 +326,134 @@ proptest! {
         let today = p.today_mm.mid;
         prop_assert_eq!(p.pulses == 0, today == 0.0);
         if p.pulses > 0 {
-            prop_assert!(today / f64::from(p.pulses) <= store + 1e-9, "{} {store} {p:?}", today);
+            prop_assert!(
+                today / f64::from(p.pulses) <= store + 1e-9,
+                "{} {store} {p:?}",
+                today
+            );
         }
         prop_assert!(today <= high * 1000.0 * r.crop.root_m + 1e-9, "{today}");
         prop_assert!(today <= p.net_mm.mid + 1e-9);
-    }
+        Ok([p.pulses > 0])
+    });
+}
 
-    #[test]
-    fn inv03_a_hotter_day_never_asks_for_less_water(r in request(), by in 0.1..5.0f64) {
-        not_cut(&r, &hotter(r, by))?;
-    }
+#[test]
+fn inv03_a_hotter_day_never_asks_for_less_water() {
+    check(
+        "inv03_hotter",
+        512,
+        ["bound"],
+        (request(), 0.1..5.0f64),
+        |(r, by)| Ok([not_cut(&r, &hotter(r, by))?]),
+    );
+}
 
-    #[test]
-    fn inv03_a_hotter_day_never_asks_for_less_water_with_a_record(r in recorded(), by in 0.1..5.0f64) {
-        not_cut(&r, &hotter(r, by))?;
-    }
+#[test]
+fn inv03_a_hotter_day_never_asks_for_less_water_with_a_record() {
+    check(
+        "inv03_hotter_record",
+        512,
+        ["bound"],
+        (recorded(), 0.1..5.0f64),
+        |(r, by)| Ok([not_cut(&r, &hotter(r, by))?]),
+    );
+}
 
-    #[test]
-    fn inv03_less_rain_never_asks_for_less_water(r in request(), more in 0.1..30.0f64) {
-        let wet = Request { rain_mm: r.rain_mm + more, ..r };
-        prop_assert!(water(&r) >= water(&wet) - 1e-9, "{} < {}", water(&r), water(&wet));
-    }
+#[test]
+fn inv03_less_rain_never_asks_for_less_water() {
+    check(
+        "inv03_rain",
+        512,
+        ["comparison"],
+        (request(), 0.1..30.0f64),
+        |(r, more)| {
+            let wet = Request {
+                rain_mm: r.rain_mm + more,
+                ..r
+            };
+            let (dry, wetter) = (water(&r), water(&wet));
+            prop_assert!(dry >= wetter - 1e-9, "{dry} < {wetter}");
+            Ok([wetter > 0.0])
+        },
+    );
+}
 
-    #[test]
-    fn inv03_a_warmer_day_and_night_never_asks_for_less_water(r in anything(), by in 0.1..5.0f64) {
-        let r = Request { rain_forecast_mm: None, rain_chance_pct: None, ..r };
-        let warm = Request {
-            day: Day { tmin_c: r.day.tmin_c + by, tmax_c: r.day.tmax_c + by, ..r.day },
-            ..r
-        };
-        not_cut(&r, &warm)?;
-    }
+#[test]
+fn inv03_a_warmer_day_and_night_never_asks_for_less_water() {
+    check(
+        "inv03_warmer",
+        512,
+        ["bound"],
+        (anything(), 0.1..5.0f64),
+        |(r, by)| {
+            let r = Request {
+                rain_forecast_mm: None,
+                rain_chance_pct: None,
+                ..r
+            };
+            let warm = Request {
+                day: Day {
+                    tmin_c: r.day.tmin_c + by,
+                    tmax_c: r.day.tmax_c + by,
+                    ..r.day
+                },
+                ..r
+            };
+            Ok([not_cut(&r, &warm)?])
+        },
+    );
+}
 
-    #[test]
-    fn inv03_more_days_or_more_use_never_ask_for_less_water(
-        r in recorded(), days in 1u32..30, more in 0.01..5.0f64, record in any::<bool>(),
-    ) {
-        let r = if record { r } else { Request { owed_mm: None, recent_etc_mm: None, ..r } };
-        let later = Request { days_since_irrigation: (r.days_since_irrigation + days).min(60), ..r };
-        let used = Request { recent_etc_mm: r.recent_etc_mm.map(|x| x + more), ..r };
-        let now = water(&r);
-        prop_assert!(water(&later) >= now - 1e-9, "days: {now} -> {}", water(&later));
-        prop_assert!(water(&used) >= now - 1e-9, "use: {now} -> {}", water(&used));
-    }
+#[test]
+fn inv03_more_days_or_more_use_never_ask_for_less_water() {
+    let input = (recorded(), 1u32..30, 0.01..5.0f64, any::<bool>());
+    check(
+        "inv03_days_use",
+        512,
+        ["days", "use"],
+        input,
+        |(r, days, more, record)| {
+            let r = if record {
+                r
+            } else {
+                Request {
+                    owed_mm: None,
+                    recent_etc_mm: None,
+                    ..r
+                }
+            };
+            let later = Request {
+                days_since_irrigation: (r.days_since_irrigation + days).min(60),
+                ..r
+            };
+            let used = Request {
+                recent_etc_mm: r.recent_etc_mm.map(|x| x + more),
+                ..r
+            };
+            let now = water(&r);
+            prop_assert!(
+                water(&later) >= now - 1e-9,
+                "days: {now} -> {}",
+                water(&later)
+            );
+            prop_assert!(water(&used) >= now - 1e-9, "use: {now} -> {}", water(&used));
+            // With a record the days are not read, and without one there is no recent use.
+            let by_days =
+                !record && later.days_since_irrigation > r.days_since_irrigation && now > 0.0;
+            Ok([by_days, record && now > 0.0])
+        },
+    );
+}
 
-    #[test]
-    fn inv04_soil_that_holds_more_never_shortens_the_days_nor_adds_pulses(r in request()) {
+#[test]
+fn inv04_soil_that_holds_more_never_shortens_the_days_nor_adds_pulses() {
+    check("inv04", 512, ["days", "pulses"], request(), |r| {
+        let (mut days, mut pulses) = (false, false);
         for a in SOILS {
             for b in SOILS {
                 let (x, y) = (available(Some(a)), available(Some(b)));
-                if y.0 >= x.0 && y.1 >= x.1 {
+                if y.0 >= x.0 && y.1 >= x.1 && a != b {
                     let small = run(&Request { soil: Some(a), ..r });
                     let large = run(&Request { soil: Some(b), ..r });
                     prop_assert!(large.holds_days >= small.holds_days - 1e-9, "{a:?} {b:?}");
@@ -318,19 +462,33 @@ proptest! {
                     let needed = large.today_mm.mid / large.store_mm.low;
                     prop_assert!(
                         large.pulses <= small.pulses || needed <= f64::from(small.pulses) + 1e-9,
-                        "{a:?} {} {b:?} {}", small.pulses, large.pulses
+                        "{a:?} {} {b:?} {}",
+                        small.pulses,
+                        large.pulses
                     );
+                    days |= large.holds_days > 0.0;
+                    pulses |= small.pulses > 0;
                 }
             }
         }
-    }
+        Ok([days, pulses])
+    });
+}
 
-    #[test]
-    fn inv05_not_knowing_is_said_and_never_allows_a_bigger_pulse(r in request()) {
+#[test]
+fn inv05_not_knowing_is_said_and_never_allows_a_bigger_pulse() {
+    check("inv05_said", 512, ["pulses"], request(), |r| {
         let unknown = run(&Request { soil: None, ..r });
+        let mut pulses = false;
         for s in SOILS {
             let known = run(&Request { soil: Some(s), ..r });
-            prop_assert!(unknown.pulses >= known.pulses, "{s:?} {} {}", known.pulses, unknown.pulses);
+            prop_assert!(
+                unknown.pulses >= known.pulses,
+                "{s:?} {} {}",
+                known.pulses,
+                unknown.pulses
+            );
+            pulses |= known.pulses > 0;
         }
         let codes: Vec<_> = unknown.missing.iter().map(|m| m.code()).collect();
         prop_assert!(codes.contains(&"soil"));
@@ -345,66 +503,126 @@ proptest! {
         }
         prop_assert!(r.system.is_some() || unknown.gross_mm.is_none());
         prop_assert!(unknown.gross_mm.is_some() && r.flow.is_some() || unknown.minutes.is_none());
-    }
+        Ok([pulses])
+    });
+}
 
-    #[test]
-    fn inv05_not_knowing_the_soil_never_promises_more_days(r in request()) {
+#[test]
+fn inv05_not_knowing_the_soil_never_promises_more_days() {
+    check("inv05_days", 512, ["days"], request(), |r| {
         let unknown = run(&Request { soil: None, ..r });
         for s in SOILS {
             let known = run(&Request { soil: Some(s), ..r });
-            prop_assert!(unknown.holds_days <= known.holds_days + 1e-9, "{s:?} {} < {}", known.holds_days, unknown.holds_days);
+            prop_assert!(
+                unknown.holds_days <= known.holds_days + 1e-9,
+                "{s:?} {} < {}",
+                known.holds_days,
+                unknown.holds_days
+            );
         }
-    }
+        Ok([unknown.holds_days > 0.0])
+    });
+}
 
-    #[test]
-    fn inv09_the_same_flow_in_other_units_gives_the_same_figure(r in request(), (l, e, s) in emitters()) {
-        let drip = Request {
-            flow: Some(Flow::Emitters { litres_per_hour: l, emitter_spacing_m: e, line_spacing_m: s }),
-            ..r
-        };
-        // Litres an hour over square metres are millimetres an hour.
-        let rate = l / (e * s);
-        let (a, b) = (run(&drip), run(&Request { flow: Some(Flow::MmPerHour(rate)), ..r }));
-        prop_assert_eq!(&a, &b);
-        if let (Some(g), Some(m)) = (a.gross_mm, a.minutes) {
-            prop_assert!((m.mid * rate / 60.0 - g.mid).abs() < 1e-6, "{m:?} {g:?}");
-        }
-    }
+#[test]
+fn inv09_the_same_flow_in_other_units_gives_the_same_figure() {
+    check(
+        "inv09",
+        512,
+        ["minutes"],
+        (request(), emitters()),
+        |(r, (l, e, s))| {
+            let drip = Request {
+                flow: Some(Flow::Emitters {
+                    litres_per_hour: l,
+                    emitter_spacing_m: e,
+                    line_spacing_m: s,
+                }),
+                ..r
+            };
+            // Litres an hour over square metres are millimetres an hour.
+            let rate = l / (e * s);
+            let (a, b) = (
+                run(&drip),
+                run(&Request {
+                    flow: Some(Flow::MmPerHour(rate)),
+                    ..r
+                }),
+            );
+            prop_assert_eq!(&a, &b);
+            let mut timed = false;
+            if let (Some(g), Some(m)) = (a.gross_mm, a.minutes) {
+                prop_assert!((m.mid * rate / 60.0 - g.mid).abs() < 1e-6, "{m:?} {g:?}");
+                timed = m.mid > 0.0;
+            }
+            Ok([timed])
+        },
+    );
+}
 
-    #[test]
-    fn continuity_a_tenth_of_a_degree_moves_the_water_a_little(r in request()) {
+#[test]
+fn continuity_a_tenth_of_a_degree_moves_the_water_a_little() {
+    check("continuity_degree", 512, ["water"], request(), |r| {
         let (a, b) = (water(&r), water(&hotter(r, 0.1)));
         let room = 1.0 + 0.1 * f64::from(r.days_since_irrigation);
         prop_assert!((a - b).abs() <= room, "{a} -> {b}");
-    }
+        Ok([some(a, b)])
+    });
+}
 
-    #[test]
-    fn continuity_a_tenth_of_a_degree_moves_the_water_a_little_with_a_record(r in recorded()) {
-        let (a, b) = (water(&r), water(&hotter(r, 0.1)));
-        prop_assert!((a - b).abs() <= PER_TENTH_OF_A_DEGREE, "{a} -> {b}");
-    }
+#[test]
+fn continuity_a_tenth_of_a_degree_moves_the_water_a_little_with_a_record() {
+    check(
+        "continuity_degree_record",
+        512,
+        ["water"],
+        recorded(),
+        |r| {
+            let (a, b) = (water(&r), water(&hotter(r, 0.1)));
+            prop_assert!((a - b).abs() <= PER_TENTH_OF_A_DEGREE, "{a} -> {b}");
+            Ok([some(a, b)])
+        },
+    );
+}
 
-    #[test]
-    fn continuity_a_little_rain_moves_the_water_a_little(r in request()) {
-        let wet = Request { rain_mm: r.rain_mm + 0.1, ..r };
+#[test]
+fn continuity_a_little_rain_moves_the_water_a_little() {
+    check("continuity_rain", 512, ["water"], request(), |r| {
+        let wet = Request {
+            rain_mm: r.rain_mm + 0.1,
+            ..r
+        };
         let (a, b) = (water(&r), water(&wet));
         prop_assert!((a - b).abs() <= 0.1 + 1e-9, "{a} -> {b}");
-    }
+        Ok([some(a, b)])
+    });
+}
 
-    #[test]
-    fn continuity_a_little_rain_moves_the_water_a_little_with_a_record(r in recorded()) {
-        let wet = Request { rain_mm: r.rain_mm + 0.1, ..r };
+#[test]
+fn continuity_a_little_rain_moves_the_water_a_little_with_a_record() {
+    check("continuity_rain_record", 512, ["water"], recorded(), |r| {
+        let wet = Request {
+            rain_mm: r.rain_mm + 0.1,
+            ..r
+        };
         let (a, b) = (water(&r), water(&wet));
         prop_assert!((a - b).abs() <= 0.1 + 1e-9, "{a} -> {b}");
-    }
+        Ok([some(a, b)])
+    });
+}
 
-    #[test]
-    fn continuity_one_more_day_moves_the_water_at_most_a_days_use(r in request()) {
-        let later = Request { days_since_irrigation: (r.days_since_irrigation + 1).min(60), ..r };
+#[test]
+fn continuity_one_more_day_moves_the_water_at_most_a_days_use() {
+    check("continuity_day", 512, ["water"], request(), |r| {
+        let later = Request {
+            days_since_irrigation: (r.days_since_irrigation + 1).min(60),
+            ..r
+        };
         let use_mm = run(&r).etc_mm.mid;
         let (a, b) = (water(&r), water(&later));
         prop_assert!((a - b).abs() <= use_mm + 0.1, "{a} -> {b}, use {use_mm}");
-    }
+        Ok([some(a, b) && later.days_since_irrigation > r.days_since_irrigation])
+    });
 }
 
 /// A winter day whose use falls when only the maximum rises. The expected figures come from a
