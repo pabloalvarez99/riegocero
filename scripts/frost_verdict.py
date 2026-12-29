@@ -174,6 +174,9 @@ def main():
     for y, v in result["by_winter"].items():
         lines.append(f"| {y} | {v['frost_nights']} | " + " | ".join(str(v[n]) for n in names) + " |")
     lines += ["", "## Limits", "",
+              "- Provisional: the engine has two errors under correction (no sun after sunrise; "
+              "the soil starts at air temperature). No frost warning is to be switched on from these figures.",
+              "- Frost is rare: at equal false alarms of 5% most warnings, about 7 in 8 here, are followed by no frost.",
               "- One region, winter months only. It says nothing about spring frosts after September.",
               "- Stations stand where someone installed them, seldom in the worst frost hollows.",
               "- Thresholds for equal false alarms are read off the scored nights, for every method alike.",
