@@ -120,7 +120,8 @@ const RAIN_CHANCE: f64 = 70.0;
 /// Share of the forecast rain that is counted on.
 const RAIN_SHARE: f64 = 0.5;
 /// Room kept for a hotter tomorrow: the two days must fit in the smallest store
-/// even if the crop's use rises by this factor.
+/// even if the crop's use rises by this factor, which also lowers the share of
+/// the soil water it can take without stress (table 22, note 2).
 const HOTTER: f64 = 1.5;
 
 /// How far the card's figure may be off, percent. PROVISIONAL. It covers one
@@ -284,7 +285,9 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         }
         _ => 0.0,
     };
-    let wait = expected >= etc_mm.mid && HOTTER * etc_mm.mid * (days + 1.0) - rain <= store_mm.low;
+    let wait = expected >= etc_mm.mid
+        && HOTTER * etc_mm.mid * (days + 1.0) - rain
+            <= readily_available(request.crop, request.soil, HOTTER * etc_mm.mid).low * wet_low;
     if wait {
         days += 1.0;
     }
