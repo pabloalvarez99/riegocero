@@ -235,3 +235,14 @@ fn an_endless_duration_is_refused() {
     let terrain = bumpy(4, 3);
     Layer::new(&terrain, Boundary::Wall).advance(&still(G), f64::INFINITY);
 }
+
+#[test]
+#[should_panic(expected = "forcing must be finite")]
+fn an_endless_forcing_is_refused() {
+    let terrain = bumpy(4, 3);
+    let forcing = Forcing {
+        production: f64::INFINITY,
+        ..still(G)
+    };
+    Layer::new(&terrain, Boundary::Wall).advance(&forcing, 60.0);
+}

@@ -324,9 +324,17 @@ impl Layer {
     ///
     /// # Panics
     ///
-    /// If `duration` is not finite: the time left would never run out.
+    /// If `duration` or the forcing is not finite: the time left would never run out (an
+    /// endless duration, or steps of zero length).
     pub fn advance(&mut self, forcing: &Forcing, duration: f64) {
         assert!(duration.is_finite(), "duration must be finite");
+        let f = forcing;
+        assert!(
+            [f.reduced_gravity, f.production, f.drag, f.mixing]
+                .iter()
+                .all(|v| v.is_finite()),
+            "forcing must be finite"
+        );
         let mut left = duration;
         while left > 1e-9 {
             left -= self.step(forcing, left);
