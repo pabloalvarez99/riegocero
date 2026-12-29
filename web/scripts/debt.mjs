@@ -74,7 +74,10 @@ const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-plat
 const failures = [];
 /** How many times each act was checked with water short, and the fewest a run must reach. */
 const LEAST = 3;
-const checked = new Map(["open", "answer", "correct", "correct after days away", "wet", "not wet", "change answers", "clock back"].map((a) => [a, 0]));
+/** Asked only by a form that asks when the plot was last watered. */
+const SINCE_ACTS = ["change answers over an unanswered card", "change answers, watered days ago"];
+let asksSince = false;
+const checked = new Map(["open", "answer", "correct", "correct after days away", "wet", "not wet", "change answers", ...SINCE_ACTS, "clock back"].map((a) => [a, 0]));
 
 try {
   let port;
@@ -166,8 +169,9 @@ try {
     await until(`JSON.parse(localStorage.getItem('ledger:quick')).log.at(-1)?.date==='${today()}'`, "today's card");
     await settle();
   };
-  const answers = (drippers, litres) =>
-    `(()=>{const set=(i,v)=>{const e=document.querySelector('#quick-'+i);if(e)e.value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('since','1');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+  /** `since` is the answer to «when did you last water?», where the form asks it. */
+  const answers = (drippers, litres, since = "1") =>
+    `(()=>{const set=(i,v)=>{const e=document.querySelector('#quick-'+i);if(e)e.value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('since','${since}');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
   const correct = async (days, rain) => {
     const there = await run(`(()=>{const i=document.querySelector('#today-days');if(!i)return false;i.value='${days}';document.querySelector('#today-rain').value='${rain}';i.form.requestSubmit();return true})()`);
     if (there) await settle();
@@ -186,6 +190,7 @@ try {
     await until("!!document.querySelector('#quick-comuna')", "the short form");
     await run("localStorage.clear();localStorage.setItem('lang','es')");
     await open();
+    asksSince ||= await run("!!document.querySelector('#quick-since')");
     await run(answers(8, 4));
     await until("!!localStorage.getItem('ledger:quick')", "the first card");
     await settle();
@@ -208,19 +213,26 @@ try {
     // and then wanders. An act the script asks for and the page does not offer is a failure.
     const script = [
       { days: 1 },
+      // Yesterday's card unanswered, and the answers changed: last watered three days ago.
+      { act: "change answers", drippers: 8, litres: 4, since: "3" },
+      { days: 1 },
       { act: "answer", did: "no" },
       { act: "correct", days: 1 },
       { act: "not wet" },
       // To drippers so slow that the debt below never fits in a day, whatever was drawn before.
-      { act: "change answers", drippers: 2, litres: 2 },
+      { act: "change answers", drippers: 2, litres: 2, since: "1" },
       // So much short that it does not fit in a day: the card says none, and none is taken as watered.
-      { act: "correct", days: 11 },
+      { act: "correct", days: 7 },
       { days: 20 },
       { act: "correct", days: 1 },
       { act: "clock back" },
       { act: "wet" },
       { act: "open" },
     ];
+    /** The record as it stands if the last watering was `n` days ago: an unanswered card after that day was not watered. */
+    const unwatered = (l, n) => ({ ...l, log: l.log.map((e) => (e.did === null && e.date < today() && (Date.parse(today()) - Date.parse(e.date)) / DAY_MS < n ? { ...e, did: "no" } : e)) });
+    /** What the rain of the days since then may take off. */
+    const rainOf = (n) => (n > 1 ? served().slice(0, -1).slice(-(n - 1)) : []).reduce((sum, date) => sum + effectiveRain(rainOn(date)), 0);
     const trail = [];
     for (let step = 0; step < script.length + 8; step++) {
       const forced = script[step];
@@ -274,7 +286,9 @@ try {
         if (state === "gap") {
           what = "correct after days away";
           before = shown;
-          allowed = effectiveRain(rain) + last.said_net_mm * SHARE[last.did ?? "yes"];
+          // The last card's water counts if it was not after the watering typed.
+          const counted = last.did ?? ((Date.parse(today()) - Date.parse(last.date)) / DAY_MS >= days ? "yes" : "no");
+          allowed = effectiveRain(rain) + last.said_net_mm * SHARE[counted];
         }
         await correct(days, rain);
         trail.push(`correct ${days} days, ${rain} mm`);
@@ -290,10 +304,32 @@ try {
       } else if (act === "change answers") {
         const drippers = forced ? forced.drippers : pick([2, 4, 8, 12]);
         const litres = forced ? forced.litres : pick([2, 4, 8]);
-        await run(answers(drippers, litres));
+        const asks = await offers("#quick-since");
+        const since = !asks ? "1" : forced ? forced.since : pick(["0", "1", "2", "3", "4", "5", "6", "7", "more", "unknown"]);
+        const kept = await stored();
+        await run(answers(drippers, litres, since));
         await settle();
-        await card();
-        trail.push(`change to ${drippers} x ${litres} L`);
+        trail.push(`change to ${drippers} x ${litres} L, last watered ${since}`);
+        if (["0", "more", "unknown"].includes(since)) {
+          // No hours and nothing to correct: the record stays as it was.
+          if ((await stored()) !== kept) failures.push(`walk ${walk}: «${since}» changed the record after: ${trail.join("; ")}`);
+        } else {
+          const n = Number(since);
+          if (asks && n >= 2) {
+            what = state === "ask" ? "change answers over an unanswered card" : "change answers, watered days ago";
+            if (state === "gap") {
+              before = shown;
+              const gone = (Date.parse(today()) - Date.parse(last.date)) / DAY_MS;
+              allowed = rainOf(n) + last.said_net_mm * SHARE[last.did ?? (gone >= n ? "yes" : "no")];
+            } else {
+              before = owed(unwatered(l, n), past(), today());
+            }
+          } else if (state === "gap") {
+            before = shown;
+            allowed = rainOf(n) + last.said_net_mm * SHARE[last.did ?? "yes"];
+          }
+          await card();
+        }
       } else {
         // The clock goes back and returns: meanwhile opening the page must not touch the record.
         const kept = await stored();
@@ -329,7 +365,7 @@ try {
 
 console.log("checked with water short:", JSON.stringify(Object.fromEntries(checked)));
 // An act that is seldom checked proves nothing.
-for (const [act, n] of checked) if (n < LEAST) failures.push(`${act} was checked with water short ${n} times, fewer than ${LEAST}`);
+for (const [act, n] of checked) if ((asksSince || !SINCE_ACTS.includes(act)) && n < LEAST) failures.push(`${act} was checked with water short ${n} times, fewer than ${LEAST}`);
 for (const f of failures) console.error(f);
 if (failures.length) process.exit(1);
 console.log("debt: what is short never dropped");
