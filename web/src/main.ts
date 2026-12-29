@@ -5,6 +5,7 @@ import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
+import { PREVIEW_STAGES, previewRange, previewRequest, previewText } from "./preview.ts";
 import { saltNote } from "./salt.ts";
 import { shortWater, SOURCE as SHORT_SOURCE } from "./shortwater.ts";
 import { notReviewed } from "./reviewed.ts";
@@ -573,6 +574,20 @@ function parcelWord(): Key {
   return data?.own ? "parcel" : "examplePlot";
 }
 
+/** The first idea for a comuna and a crop. Nothing of it is kept or counted as watered. */
+async function glance(comuna: Comuna, crop: string): Promise<string[]> {
+  const [name, , lat, lon, elevation] = comuna;
+  const response = await fetch(forecastUrl(lat, lon), { signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error(String(response.status));
+  const { date, day } = todayDay(await response.json(), lat, elevation, new Date(), zoneAt(lat, lon));
+  const depths = [];
+  for (const stage of PREVIEW_STAGES) depths.push((await computeWater(date, previewRequest(day, crop, stage))).gross_mm);
+  const range = previewRange(depths);
+  if (!range) throw new Error("no figure");
+  const away = notReviewed(lang, lat, "drip");
+  return [...(away ? [away] : []), previewText(lang, crop, name, range), cropSource(lang, crop)];
+}
+
 /** What is about today, and only that: the farmer's parcel with today's forecast. */
 function todaySection(d: Data): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
@@ -592,7 +607,7 @@ function todaySection(d: Data): HTMLElement {
       await askToday(d);
       render();
       app.querySelector<HTMLElement>(".card")?.scrollIntoView();
-    });
+    }, glance);
   // The short way comes first: it is what someone standing in the orchard needs.
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
