@@ -262,7 +262,7 @@ try {
       // A flat battery: the saved days are now a month ahead of the phone.
       await run(shiftRecord(30));
       await open();
-      await until("/(fecha (de tu|del) teléfono|phone's date)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
+      await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
       // No figure, and nothing to answer that would write over the saved days.
       if (await run("!!document.querySelector('.today .minutes, #today-days, .today .quick, .today .did')")) throw new Error("a figure or a form with the clock back");
     },
@@ -271,7 +271,7 @@ try {
       // The card was saved with the date a year ahead; the phone is right now.
       await run(shiftRecord(365));
       await open();
-      await until("/(fecha de tu teléfono|phone's date)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
+      await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
       // The way out is the button the text names, by its own words.
       const named = await run("(()=>{const t=document.querySelector('.today .card').textContent.match(/«(.*?)»/)?.[1];const b=[...document.querySelectorAll('.today button')].find((x)=>x.textContent===t);b?.click();return !!b})()");
       if (!named) throw new Error("the button the text names is not there");
