@@ -24,8 +24,8 @@ ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path.home() / "Projects/aporte/dato
 NIGHTS = ROOT / "nights"
 YEARS = [2024, 2025, 2026]  # years with day-ahead forecasts
 HOURS = 16
-CELL_M = 150.0
-CELLS = 101
+CELL_M = 200.0
+CELLS = 81
 METRES_PER_DEGREE = 111_195.0
 UTC = dt.timezone.utc
 
@@ -113,10 +113,19 @@ def observations(code):
     return values
 
 
+def downloaded(code):
+    """Whether every temperature and forecast file of a station is already here."""
+    return all((ROOT / "forecast" / f"{code}-{y}.json").exists()
+               and (ROOT / "ceaza" / code / f"ta-{y}.json").exists() for y in YEARS)
+
+
 def prepare():
     dem = Dem()
     for station in stations():
         code = station["code"]
+        if not downloaded(code):
+            print(code, "not downloaded yet")
+            continue
         fc, reference = forecast(code)
         out = NIGHTS / code
         out.mkdir(parents=True, exist_ok=True)
@@ -146,6 +155,8 @@ def table():
     for station in stations():
         code = station["code"]
         folder = NIGHTS / code
+        if not (folder / "physics.csv").exists():
+            continue
         raw = (folder / "terrain.bin").read_bytes()[16:]
         grid = np.frombuffer(raw, "<f4").reshape(CELLS, CELLS)
         position = tpi(grid, 1500.0)

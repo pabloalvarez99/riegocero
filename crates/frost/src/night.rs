@@ -117,9 +117,10 @@ pub fn physics(night: &Night, frame_s: f64, mut frame: impl FnMut(Snapshot)) -> 
         };
         let balance = surface::step(&mut column, &air, surface_c, dt);
         surface_c = balance.surface_c;
-        // Cold air is made where the ground takes heat from it. Its deficit is taken as half the
-        // air to ground difference, which turns that heat into a depth per second.
-        let deficit = (0.5 * (air.temperature_c - surface_c)).max(0.5);
+        // Cold air is made where the ground takes heat from the air: that heat, spread over
+        // the air to ground difference, is a depth per second. It comes out at some tens of
+        // metres per night hour at most, the order used by drainage models.
+        let deficit = (air.temperature_c - surface_c).max(1.0);
         let forcing = Forcing {
             reduced_gravity: 9.81 * deficit / (273.15 + air.temperature_c),
             production: balance.sensible.max(0.0) / (1.2 * 1005.0 * deficit),

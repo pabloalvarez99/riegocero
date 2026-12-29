@@ -44,6 +44,8 @@ pub struct Layer {
     h: Vec<f64>,
     hu: Vec<f64>,
     hv: Vec<f64>,
+    u: Vec<f64>,
+    v: Vec<f64>,
     dh: Vec<f64>,
     dhu: Vec<f64>,
     dhv: Vec<f64>,
@@ -133,6 +135,8 @@ impl Layer {
             h: vec![0.0; n],
             hu: vec![0.0; n],
             hv: vec![0.0; n],
+            u: vec![0.0; n],
+            v: vec![0.0; n],
             dh: vec![0.0; n],
             dhu: vec![0.0; n],
             dhv: vec![0.0; n],
@@ -172,8 +176,9 @@ impl Layer {
         self.outflow_m3
     }
 
+    #[inline]
     fn side(&self, i: usize, along_x: bool) -> Side {
-        let (u, v) = self.velocity(i);
+        let (u, v) = (self.u[i], self.v[i]);
         let (normal, tangential) = if along_x { (u, v) } else { (v, u) };
         Side {
             h: self.h[i],
@@ -198,6 +203,21 @@ impl Layer {
         Side { normal, ..inner }
     }
 
+    /// Add the face flux to the cell before it (`sign` -1) or after it (+1).
+    #[inline]
+    fn apply(&mut self, i: usize, sign: f64, mass: f64, normal: f64, tangential: f64, x: bool) {
+        let (dn, dt) = if x {
+            (&mut self.dhu, &mut self.dhv)
+        } else {
+            (&mut self.dhv, &mut self.dhu)
+        };
+        self.dh[i] += sign * mass;
+        dn[i] += sign * normal;
+        dt[i] += sign * tangential;
+    }
+
+    /// Fluxes across every face normal to x or y. Returns the fastest wave and the depth flux
+    /// leaving through open edges (m²/s summed over boundary faces).
     fn sweep(&mut self, g: f64, along_x: bool) -> (f64, f64) {
         let (lines, len) = if along_x {
             (self.ny, self.nx)
@@ -206,55 +226,43 @@ impl Layer {
         };
         let stride = if along_x { 1 } else { self.nx };
         let mut max_speed: f64 = 0.0;
-        // Depth flux leaving through open edges, m²/s summed over boundary faces.
         let mut leaving = 0.0;
         for line in 0..lines {
             let start = if along_x { line * self.nx } else { line };
-            for k in 0..=len {
-                let right_index = (k < len).then(|| start + k * stride);
-                let left_index = (k > 0).then(|| start + (k - 1) * stride);
-                let (l, r) = match (left_index, right_index) {
-                    (Some(a), Some(b)) => (self.side(a, along_x), self.side(b, along_x)),
-                    (None, Some(b)) => {
-                        let inner = self.side(b, along_x);
-                        (self.ghost(inner, true), inner)
-                    }
-                    (Some(a), None) => {
-                        let inner = self.side(a, along_x);
-                        (inner, self.ghost(inner, false))
-                    }
-                    (None, None) => continue,
-                };
-                let (flux, speed) = face(g, l, r);
-                max_speed = max_speed.max(speed);
-                let mass = match (left_index, right_index, self.boundary) {
-                    (Some(_), Some(_), _) => flux.mass,
-                    (_, _, Boundary::Wall) => 0.0,
-                    (None, _, Boundary::Open) => flux.mass.min(0.0),
-                    (_, None, Boundary::Open) => flux.mass.max(0.0),
-                };
-                if left_index.is_none() {
-                    leaving -= mass;
+            // Low edge.
+            let inner = self.side(start, along_x);
+            let (flux, speed) = face(g, self.ghost(inner, true), inner);
+            max_speed = max_speed.max(speed);
+            let mass = match self.boundary {
+                Boundary::Wall => 0.0,
+                Boundary::Open => flux.mass.min(0.0),
+            };
+            leaving -= mass;
+            self.apply(start, 1.0, mass, flux.right, flux.tangential, along_x);
+            // Interior faces.
+            let mut a = start;
+            let mut left = inner;
+            for _ in 1..len {
+                let b = a + stride;
+                let right = self.side(b, along_x);
+                if left.h > 0.0 || right.h > 0.0 {
+                    let (flux, speed) = face(g, left, right);
+                    max_speed = max_speed.max(speed);
+                    self.apply(a, -1.0, flux.mass, flux.left, flux.tangential, along_x);
+                    self.apply(b, 1.0, flux.mass, flux.right, flux.tangential, along_x);
                 }
-                if right_index.is_none() {
-                    leaving += mass;
-                }
-                let (dn, dt) = if along_x {
-                    (&mut self.dhu, &mut self.dhv)
-                } else {
-                    (&mut self.dhv, &mut self.dhu)
-                };
-                if let Some(a) = left_index {
-                    self.dh[a] -= mass;
-                    dn[a] -= flux.left;
-                    dt[a] -= flux.tangential;
-                }
-                if let Some(b) = right_index {
-                    self.dh[b] += mass;
-                    dn[b] += flux.right;
-                    dt[b] += flux.tangential;
-                }
+                a = b;
+                left = right;
             }
+            // High edge.
+            let (flux, speed) = face(g, left, self.ghost(left, false));
+            max_speed = max_speed.max(speed);
+            let mass = match self.boundary {
+                Boundary::Wall => 0.0,
+                Boundary::Open => flux.mass.max(0.0),
+            };
+            leaving += mass;
+            self.apply(a, -1.0, mass, flux.left, flux.tangential, along_x);
         }
         (max_speed, leaving)
     }
@@ -265,6 +273,9 @@ impl Layer {
         self.dh.fill(0.0);
         self.dhu.fill(0.0);
         self.dhv.fill(0.0);
+        for i in 0..self.h.len() {
+            (self.u[i], self.v[i]) = self.velocity(i);
+        }
         let (sx, out_x) = self.sweep(g, true);
         let (sy, out_y) = self.sweep(g, false);
         let speed = sx + sy;

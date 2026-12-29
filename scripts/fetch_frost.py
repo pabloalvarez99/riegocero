@@ -34,16 +34,18 @@ def get(url, path, pause=1.0):
         return path.read_bytes()
     path.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(url, headers={"User-Agent": "riegocero-research"})
-    for attempt in range(5):
+    for attempt in range(8):
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
                 body = response.read()
             break
         except OSError as error:
-            if attempt == 4:
+            busy = getattr(error, "code", None) == 429
+            if attempt == 7 or (not busy and attempt >= 2):
                 raise
-            print(f"retry {path.name}: {error}", file=sys.stderr)
-            time.sleep(10 * (attempt + 1))
+            print(f"retry {path.name}: {error}", file=sys.stderr, flush=True)
+            # A rate limit asks for patience; anything else gets a short wait.
+            time.sleep((60 if busy else 10) * (attempt + 1))
     tmp = path.with_suffix(path.suffix + ".part")
     tmp.write_bytes(body)
     tmp.rename(path)
@@ -94,7 +96,11 @@ def fetch_station(station, wanted):
             query = urllib.parse.urlencode(dict(
                 p_cod="ceazamet", fn="GetSerieSensor", s_cod=sensor["code"], tipo_resp="json",
                 fecha_inicio=f"{year}-{SEASON[0]}", fecha_fin=f"{year}-{SEASON[1]}"))
-            get(f"{CEAZA}?{query}", ROOT / "ceaza" / code / f"{key}-{year}.json")
+            try:
+                get(f"{CEAZA}?{query}", ROOT / "ceaza" / code / f"{key}-{year}.json")
+            except OSError as error:
+                # One slow series must not stop the rest; rerunning the script retries it.
+                print(f"skipped {code} {key} {year}: {error}", flush=True)
 
 
 def fetch_forecast(station):
@@ -117,6 +123,7 @@ def fetch_dem():
 def main():
     found = stations()
     print(len(found), "stations", flush=True)
+    (ROOT / "stations.json").write_text(json.dumps(found, ensure_ascii=False, indent=1))
     fetch_dem()
     # Air temperature and forecasts first: they are all the frost verification needs.
     for wanted in (["ta"], ["rh", "wind", "rs", "soil0.1", "soil0.5"]):
