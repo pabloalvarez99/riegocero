@@ -1,0 +1,512 @@
+[
+ {
+  "code": "5",
+  "name": "La Serena [El Romeral]",
+  "lat": -29.754064,
+  "lon": -71.257442,
+  "alt": 162.0,
+  "first": "2004-02-01",
+  "sensors": {
+   "ta": {
+    "code": "29",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "30",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "26",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "RMRRS2",
+    "height": 3.0
+   },
+   "soil0.5": {
+    "code": "32",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "31",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "CACH",
+  "name": "Cachiyuyo",
+  "lat": -29.0572,
+  "lon": -70.90517,
+  "alt": 950.0,
+  "first": "2013-09-05",
+  "sensors": {
+   "ta": {
+    "code": "CACHTA",
+    "height": 1.5
+   },
+   "rh": {
+    "code": "CACHHR",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "CACHVV",
+    "height": 5.0
+   },
+   "rs": {
+    "code": "CACHRSTM",
+    "height": 5.0
+   }
+  }
+ },
+ {
+  "code": "CAN",
+  "name": "Canela",
+  "lat": -31.390888,
+  "lon": -71.412983,
+  "alt": 350.0,
+  "first": "2013-07-08",
+  "sensors": {
+   "ta": {
+    "code": "CANTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "CANHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "CANVV",
+    "height": 5.0
+   },
+   "rs": {
+    "code": "CANRS",
+    "height": 2.0
+   },
+   "soil0.5": {
+    "code": "CANTS2",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "CANTS1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "CHHT",
+  "name": "Huintil",
+  "lat": -31.573305,
+  "lon": -70.998152,
+  "alt": 590.0,
+  "first": "2010-04-13",
+  "sensors": {
+   "ta": {
+    "code": "CHHTTA",
+    "height": 1.5
+   },
+   "rh": {
+    "code": "CHHTHR",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "CHHTVV",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "CHHTRS",
+    "height": 2.0
+   },
+   "soil0.5": {
+    "code": "CHHTTS2",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "CHHTTS1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "CHILL",
+  "name": "Salamanca [Chillepín]",
+  "lat": -31.88563,
+  "lon": -70.71395,
+  "alt": 887.0,
+  "first": "2013-07-09",
+  "sensors": {
+   "ta": {
+    "code": "CHILLTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "CHILLHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "CHILLVV",
+    "height": 5.0
+   },
+   "rs": {
+    "code": "CHILLRS",
+    "height": 2.0
+   },
+   "soil0.5": {
+    "code": "CHILLTS2",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "CHILLTS1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "CT",
+  "name": "Caleta El Toro",
+  "lat": -30.740433311462,
+  "lon": -71.700399971008,
+  "alt": 23.0,
+  "first": "2010-09-27",
+  "sensors": {
+   "ta": {
+    "code": "CTTA",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "CTVV10",
+    "height": 10.0
+   }
+  }
+ },
+ {
+  "code": "FJEDDY",
+  "name": "Fray Jorge Eddy",
+  "lat": -30.657,
+  "lon": -71.665,
+  "alt": 230.0,
+  "first": "2008-11-29",
+  "sensors": {
+   "ta": {
+    "code": "FJEDDYTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "FJEDDYHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "FJEDDYVV",
+    "height": 5.0
+   },
+   "soil0.3": {
+    "code": "FJEDDYST3",
+    "height": -0.3
+   },
+   "soil0.2": {
+    "code": "FJEDDYST2",
+    "height": -0.2
+   },
+   "soil0.1": {
+    "code": "FJEDDYST1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "INIA220",
+  "name": "Huentelauquen [INIA]",
+  "lat": -31.5885,
+  "lon": -71.509833,
+  "alt": 22.0,
+  "first": "2017-09-01",
+  "sensors": {
+   "rh": {
+    "code": "INIA40464",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "INIA40472",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "INIA40467",
+    "height": 2.0
+   },
+   "soil0.1": {
+    "code": "INIA40479",
+    "height": -0.1
+   },
+   "soil0.01": {
+    "code": "INIA40476",
+    "height": -0.01
+   }
+  }
+ },
+ {
+  "code": "INIA221",
+  "name": "Quilimari [INIA]",
+  "lat": -32.119098,
+  "lon": -71.460005,
+  "alt": 27.0,
+  "first": "2017-09-01",
+  "sensors": {
+   "ta": {
+    "code": "INIA40484",
+    "height": 1.5
+   },
+   "rh": {
+    "code": "INIA40487",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "INIA40495",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "INIA40490",
+    "height": 2.0
+   },
+   "soil0.1": {
+    "code": "INIA40502",
+    "height": -0.1
+   },
+   "soil0.01": {
+    "code": "INIA40499",
+    "height": -0.01
+   }
+  }
+ },
+ {
+  "code": "INIA65",
+  "name": "Vallenar [INIA]",
+  "lat": -28.58113,
+  "lon": -70.79829,
+  "alt": 470.0,
+  "first": "2013-01-01",
+  "sensors": {
+   "ta": {
+    "code": "INIA1561",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "INIA1564",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "INIA1572",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "INIA1567",
+    "height": 2.0
+   }
+  }
+ },
+ {
+  "code": "INIA74",
+  "name": "Camarico [INIA]",
+  "lat": -30.701065,
+  "lon": -71.325958,
+  "alt": 248.0,
+  "first": "2011-06-01",
+  "sensors": {
+   "ta": {
+    "code": "INIA1740",
+    "height": 1.5
+   },
+   "rh": {
+    "code": "INIA1743",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "INIA1752",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "INIA1746",
+    "height": 2.0
+   }
+  }
+ },
+ {
+  "code": "INILLA",
+  "name": "Illapel",
+  "lat": -31.64814,
+  "lon": -71.196947,
+  "alt": 275.0,
+  "first": "2009-12-01",
+  "sensors": {
+   "ta": {
+    "code": "INILLATA",
+    "height": 1.5
+   },
+   "rh": {
+    "code": "INILLAHR",
+    "height": 1.5
+   },
+   "wind": {
+    "code": "INILLAVV",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "INILLARS",
+    "height": 2.0
+   },
+   "soil0.2": {
+    "code": "INILLATS2",
+    "height": -0.2
+   },
+   "soil0.1": {
+    "code": "INILLATS1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "LLH",
+  "name": "Llanos de Huanta",
+  "lat": -29.827418,
+  "lon": -70.354471,
+  "alt": 1696.0,
+  "first": "2010-09-08",
+  "sensors": {
+   "ta": {
+    "code": "LLHTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "LLHHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "LLHVV2M",
+    "height": 2.0
+   },
+   "rs": {
+    "code": "LLHRS",
+    "height": 2.0
+   },
+   "soil0.5": {
+    "code": "LLHTS2",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "LLHTS1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "LVIL",
+  "name": "Los Vilos",
+  "lat": -31.9090853,
+  "lon": -71.5139144,
+  "alt": 10.0,
+  "first": "2022-12-26",
+  "sensors": {
+   "ta": {
+    "code": "LVILTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "LVILHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "LVILVV",
+    "height": 5.0
+   }
+  }
+ },
+ {
+  "code": "MARPCH",
+  "name": "Punta de Choros",
+  "lat": -29.24724,
+  "lon": -71.467969,
+  "alt": 7.0,
+  "first": "2011-01-04",
+  "sensors": {
+   "ta": {
+    "code": "MARPCHTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "MARPCHHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "MARPCHVV",
+    "height": 5.0
+   }
+  }
+ },
+ {
+  "code": "MIN",
+  "name": "Mincha Sur",
+  "lat": -31.594247,
+  "lon": -71.42159,
+  "alt": 50.0,
+  "first": "2013-07-23",
+  "sensors": {
+   "ta": {
+    "code": "MINTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "MINHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "MINVV",
+    "height": 5.0
+   },
+   "rs": {
+    "code": "MINRS2",
+    "height": 3.0
+   },
+   "soil0.5": {
+    "code": "MINTS2",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "MINTS1",
+    "height": -0.1
+   }
+  }
+ },
+ {
+  "code": "TIL",
+  "name": "Tilama",
+  "lat": -32.081625,
+  "lon": -71.162773,
+  "alt": 499.0,
+  "first": "2013-07-24",
+  "sensors": {
+   "ta": {
+    "code": "TILTA",
+    "height": 2.0
+   },
+   "rh": {
+    "code": "TILHR",
+    "height": 2.0
+   },
+   "wind": {
+    "code": "TILVV",
+    "height": 5.0
+   },
+   "rs": {
+    "code": "TILRS",
+    "height": 2.0
+   },
+   "soil0.5": {
+    "code": "TILTS2",
+    "height": -0.5
+   },
+   "soil0.1": {
+    "code": "TILTS1",
+    "height": -0.1
+   }
+  }
+ }
+]
