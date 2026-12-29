@@ -6,7 +6,8 @@ import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
-import { footprint, plotRequest, readPlot, type Plot } from "./plot.ts";
+import { forecastUrl, todayDay } from "./today.ts";
+import { footprint, latitude, longitude, plotRequest, readPlot, type Plot } from "./plot.ts";
 import { irrigation, type WaterRequest } from "./engine.ts";
 import { parseDem, parseScene } from "./load.ts";
 
@@ -23,6 +24,9 @@ interface Data {
   example?: { parcel: Scene["parcel"]; water: Irrigation | null; day: WaterRequest["day"] };
   /** The farmer's parcel is on screen. */
   own?: boolean;
+  plot?: Plot;
+  /** Irrigation for today, from a forecast asked at `asked`. Replaces the card of the replayed night. */
+  today?: { water: Irrigation; asked: Date };
 }
 
 /** Frost probability from which the page names an hour. */
@@ -98,6 +102,8 @@ async function usePlot(d: Data, plot: Plot): Promise<void> {
   const at = footprint(plot.corners, d.dem, d.scene.grid);
   d.scene = { ...d.scene, parcel: { ...d.scene.parcel, col: at.col, row: at.row } };
   d.own = true;
+  d.plot = plot;
+  delete d.today;
   d.waterFailed = false;
 }
 
@@ -145,15 +151,21 @@ function render(): void {
   const frost = typeof from === "number" ? clock(from) : null;
   const verdict = el("p", "", frost ? "verdict frost" : result ? "verdict" : "soft");
   verdict.textContent = !result ? tr("noFrostYet") : frost ? tr("risk", { t: frost }) : tr("noRisk");
-  const box = card(verdict, water, scene.night, result ? frost : undefined);
+  if (data.today) verdict.textContent = tr("noFrostToday");
+  const box = data.today
+    ? card(verdict, data.today.water, data.today.water.day, undefined)
+    : card(verdict, water, scene.night, result ? frost : undefined);
   if (data.waterFailed) box.querySelector(".buttons")!.before(el("p", tr("waterFailed")));
-  if (scene.forecast) {
+  if (data.today) {
+    const at = data.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
+  } else if (scene.forecast) {
     // Only the card is printed, so the forecast's source and date have to be on it.
     const from = tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) });
     box.querySelector(".buttons")!.before(el("p", from, "soft"));
   }
   app.append(box);
-  if (data.own) box.querySelector(".buttons")!.before(el("p", tr("weatherOf"), "soft"));
+  if (data.own && !data.today) box.querySelector(".buttons")!.before(el("p", tr("weatherOf"), "soft"));
   if (data.example) {
     const current = data;
     draft ??= newDraft(scene);
@@ -171,6 +183,7 @@ function render(): void {
       );
     });
     app.append(steps);
+    if (current.own) steps.append(todayForm(current));
     if (current.own) {
       const back = el("button", tr("example_back"));
       back.type = "button";
@@ -179,6 +192,7 @@ function render(): void {
         current.scene = { ...current.scene, parcel: current.example!.parcel };
         current.water = current.example!.water;
         current.own = false;
+        delete current.today;
         draft = null;
         render();
       });
@@ -340,6 +354,51 @@ function footer(scene: Scene): HTMLElement[] {
   return [f];
 }
 
+/** Asks today's forecast for the farmer's parcel; what was done in the field is asked again. */
+function todayForm(d: Data): HTMLElement {
+  const tr = (k: Key) => t(lang, k);
+  const f = el("form");
+  f.append(el("h3", tr("todayTitle")), el("p", tr("todayNote"), "soft"));
+  const number = (id: string, label: Key, max: number, step: string) => {
+    const i = el("input");
+    Object.assign(i, { id, type: "number", inputMode: "decimal", min: "0", max: String(max), step, required: true });
+    const l = el("label", tr(label));
+    l.htmlFor = id;
+    const wrap = el("div", "", "field");
+    wrap.append(l, i);
+    f.append(wrap);
+    return i;
+  };
+  const days = number("today-days", "days", 60, "1");
+  const rain = number("today-rain", "rain", 2000, "any");
+  const ask = el("button", tr("askToday"));
+  ask.type = "submit";
+  const failed = el("p");
+  failed.setAttribute("role", "status");
+  f.append(ask, failed);
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    ask.disabled = true;
+    failed.textContent = tr("asking");
+    try {
+      const plot = d.plot!;
+      const at = footprint(plot.corners, d.dem, d.scene.grid);
+      const lat = latitude(d.scene.grid, at.row + 0.5);
+      const response = await fetch(forecastUrl(lat, longitude(d.scene.grid, at.col + 0.5)), { signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error(String(response.status));
+      const { date, day } = todayDay(await response.json(), lat, at.elevation_m);
+      const irrigation = { ...plot.irrigation, days_since_irrigation: days.valueAsNumber, rain_mm: rain.valueAsNumber };
+      d.today = { water: await computeWater(date, { day, irrigation }), asked: new Date() };
+      render();
+      app.querySelector<HTMLElement>(".card")?.scrollIntoView();
+    } catch {
+      failed.textContent = tr("todayFailed");
+      ask.disabled = false;
+    }
+  });
+  return f;
+}
+
 /** The canvases of the valley and their captions, not yet drawn. */
 function figures(scene: Scene, dem: Int16Array) {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
@@ -393,14 +452,14 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     }
   }
   // Printed on paper the card must still say what night it is about.
-  box.append(el("p", `${tr("night")} ${day(night)}`, "print-only"));
+  box.append(el("p", data?.today ? day(night) : `${tr("night")} ${day(night)}`, "print-only"));
   const print = el("button", tr("print"));
   print.type = "button";
   print.addEventListener("click", () => window.print());
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = cardText(lang, night, frost, w, data?.own);
+    const text = cardText(lang, night, frost, w, data?.today ? "today" : data?.own ? "own" : "example");
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
