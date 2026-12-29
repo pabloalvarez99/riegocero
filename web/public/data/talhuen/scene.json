@@ -1,0 +1,201 @@
+{
+ "id": "talhuen-2026-06-29",
+ "name": "Ovalle [Talhuén]",
+ "night": "2026-06-29",
+ "utc_offset_min": -240,
+ "selection_note": "One night, picked because it is a hard case. How often the method is right is measured over all nights, not on this one.",
+ "grid": {
+  "nx": 200,
+  "ny": 140,
+  "cell_m": 60.0,
+  "lat_north": -30.554304,
+  "lon_west": -71.31058,
+  "epsg": 4326
+ },
+ "parcel": {
+  "lat": -30.60524,
+  "lon": -71.24828,
+  "col": 99,
+  "row": 94,
+  "note": "Example parcel: the lowest flat ground within 1.5 km of the station. Not a real farm."
+ },
+ "station": {
+  "name": "Ovalle [Talhuén]",
+  "lat": -30.592033,
+  "lon": -71.247966,
+  "col": 99,
+  "row": 70,
+  "elev_m": 292.0,
+  "url": "https://www.ceazamet.cl"
+ },
+ "obs": [],
+ "forecast": {
+  "source": "Open-Meteo, forecast made the day before",
+  "issued": "2026-06-28",
+  "url": "https://open-meteo.com/",
+  "tmin_c": 3.7,
+  "model_elev_m": 297.0,
+  "hourly": [
+   {
+    "t": "2026-06-29T18:00-04:00",
+    "tair_c": 14.8,
+    "tdew_c": 7.5,
+    "wind_ms": 0.6,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-29T19:00-04:00",
+    "tair_c": 12.6,
+    "tdew_c": 7.4,
+    "wind_ms": 0.78,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-29T20:00-04:00",
+    "tair_c": 10.9,
+    "tdew_c": 7.0,
+    "wind_ms": 0.39,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-29T21:00-04:00",
+    "tair_c": 9.8,
+    "tdew_c": 6.6,
+    "wind_ms": 0.45,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-29T22:00-04:00",
+    "tair_c": 8.8,
+    "tdew_c": 6.1,
+    "wind_ms": 0.82,
+    "cloud_frac": 0.05
+   },
+   {
+    "t": "2026-06-29T23:00-04:00",
+    "tair_c": 8.3,
+    "tdew_c": 5.6,
+    "wind_ms": 0.49,
+    "cloud_frac": 0.2
+   },
+   {
+    "t": "2026-06-30T00:00-04:00",
+    "tair_c": 7.6,
+    "tdew_c": 5.0,
+    "wind_ms": 0.49,
+    "cloud_frac": 0.05
+   },
+   {
+    "t": "2026-06-30T01:00-04:00",
+    "tair_c": 7.1,
+    "tdew_c": 4.5,
+    "wind_ms": 0.25,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-30T02:00-04:00",
+    "tair_c": 6.1,
+    "tdew_c": 3.5,
+    "wind_ms": 0.16,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-30T03:00-04:00",
+    "tair_c": 5.6,
+    "tdew_c": 2.9,
+    "wind_ms": 0.25,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-30T04:00-04:00",
+    "tair_c": 5.1,
+    "tdew_c": 2.2,
+    "wind_ms": 0.41,
+    "cloud_frac": 0.0
+   },
+   {
+    "t": "2026-06-30T05:00-04:00",
+    "tair_c": 4.6,
+    "tdew_c": 1.8,
+    "wind_ms": 0.41,
+    "cloud_frac": 0.01
+   },
+   {
+    "t": "2026-06-30T06:00-04:00",
+    "tair_c": 4.1,
+    "tdew_c": 1.6,
+    "wind_ms": 0.7,
+    "cloud_frac": 0.01
+   },
+   {
+    "t": "2026-06-30T07:00-04:00",
+    "tair_c": 3.7,
+    "tdew_c": 1.6,
+    "wind_ms": 0.97,
+    "cloud_frac": 0.14
+   },
+   {
+    "t": "2026-06-30T08:00-04:00",
+    "tair_c": 3.8,
+    "tdew_c": 1.6,
+    "wind_ms": 0.79,
+    "cloud_frac": 0.3
+   },
+   {
+    "t": "2026-06-30T09:00-04:00",
+    "tair_c": 6.6,
+    "tdew_c": 2.6,
+    "wind_ms": 1.19,
+    "cloud_frac": 0.32
+   }
+  ]
+ },
+ "day": {
+  "latitude_deg": -30.6052,
+  "elevation_m": 281,
+  "day_of_year": 180,
+  "tmin_c": 7.7,
+  "tmax_c": 20.8,
+  "dew_c": 1.4,
+  "rh_max": null,
+  "rh_min": null,
+  "wind_ms": 0.82,
+  "wind_height_m": 10.0,
+  "solar_mj_m2": 12.67
+ },
+ "irrigation": {
+  "crop": "citrus",
+  "stage": "late",
+  "system": "drip",
+  "litres_per_hour": 4.0,
+  "emitter_spacing_m": 0.75,
+  "line_spacing_m": 2.5,
+  "soil": null,
+  "days_since_irrigation": 3,
+  "rain_mm": 0.0,
+  "note": "Example: mandarins on drip, two lines per 5 m row, irrigated 3 days ago."
+ },
+ "sources": [
+  {
+   "what": "terrain",
+   "name": "Copernicus DEM GLO-30",
+   "url": "https://registry.opendata.aws/copernicus-dem/",
+   "licence": "Copernicus DEM licence: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA",
+   "fetched": "2026-12-28"
+  },
+  {
+   "what": "forecast",
+   "name": "Open-Meteo",
+   "url": "https://open-meteo.com/",
+   "licence": "CC BY 4.0",
+   "fetched": "2026-12-28"
+  },
+  {
+   "what": "station position",
+   "name": "CEAZA-Met",
+   "url": "https://www.ceazamet.cl",
+   "licence": "No data licence published; readings not included",
+   "fetched": "2026-12-28"
+  }
+ ]
+}

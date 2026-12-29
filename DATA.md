@@ -1,0 +1,46 @@
+# Data
+
+Checked on 2026-12-28. Raw files live outside the repository
+(`data`, or `$RIEGOCERO_DATA`); the scripts fetch them again.
+
+| What | Source | Licence | In the repository |
+|---|---|---|---|
+| Elevation, 30 m | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | [Copernicus DEM licence](https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model): free, derivatives allowed with attribution | Small crops |
+| Weather forecast, current and archived | [Open-Meteo](https://open-meteo.com/en/licence) | CC BY 4.0; the free API is for non-commercial use | Values of the replayed night |
+| Station observations | [CEAZA-Met](https://www.ceazamet.cl) | None published. The service only refers to the site for conditions of use | No raw values; our own error statistics only |
+| Satellite images | [Sentinel-2 L2A COGs on AWS](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | [Copernicus Sentinel terms](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice): free and open with attribution | Nothing yet |
+| Soil texture | [SoilGrids](https://soilgrids.org) | CC BY 4.0 | Nothing; not used (see below) |
+| Crop and irrigation parameters | [FAO Irrigation and Drainage Paper 56](https://www.fao.org/4/x0490e/x0490e00.htm) | FAO publication; individual values cited | Numbers in `crates/water` |
+
+Required attributions:
+
+- "Contains modified Copernicus DEM data. © DLR e.V. 2010-2014 and © Airbus Defence and
+  Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved."
+- "Weather data by Open-Meteo.com" (CC BY 4.0).
+
+## What was found
+
+- **Stations.** CEAZA-Met covers the Coquimbo region with hourly temperature, humidity, wind,
+  solar radiation, soil temperature and rain, for many stations since 2012-2013. It is what we
+  test against. Until CEAZA authorises redistribution in writing, no observed value is committed.
+  The service sends no CORS header, so the page cannot read it from the phone either.
+- **Soil.** At the Talhuén station SoilGrids gives 1% to 79% clay (90% interval, 0-5 cm), which
+  says nothing about that field. The farmer is asked instead.
+- **Satellite freshness.** Over Ovalle the newest scene is from 2026-12-28 (11.5% cloud). A
+  filter of "under 10% cloud" would skip it; cloud has to be judged per parcel, with the scene
+  classification band.
+- **Irrigation efficiency.** Central values from the table INDAP publishes for law 18.450
+  ([guide, table 3](https://www.indap.gob.cl/sites/default/files/2022-06/Formato-Gu%C3%8Da-PRI-OT-2022--Biob%C3%ADo.pdf))
+  and [FAO training manual 4](https://www.fao.org/4/t7202e/t7202e08.htm); ranges from
+  [KSRE MF2243](https://wpcdn.web.wsu.edu/extension/uploads/sites/80/2025/11/efficiencies-and-water-losses-of-irrigation-systems.pdf).
+- **CEAZA-Met returns at most 24 rows in its default (CSV) answer**, silently. Ask with
+  `tipo_resp=json`.
+- **Frost in the valley floor can be a short dip.** In some frosty nights at Talhuén the hourly
+  mean stays above zero while the minimum within the hour does not. Frost has to be judged on the
+  hourly minimum.
+
+## Scripts
+
+- `scripts/fetch_daily.py`: daily station values used to measure `water`.
+- `scripts/make_scene.py TLH 2026-06-29 talhuen`: the replay scene in `web/public/data/talhuen`,
+  and a copy with observations outside the repository.
