@@ -12,7 +12,7 @@ import { cardText, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
-import { chileDay, watchDay, zoneAt } from "./freshness.ts";
+import { chileDay, minutesInDay, wallMinute, watchDay, zoneAt } from "./freshness.ts";
 import { instruction, tooSmall, turnsText, unconfirmed } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
@@ -249,7 +249,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const day = { ...f.day, ...here };
   const mine = d.plot ?? d.quick;
   if (!mine) {
-    const water = await computeWater(f.date, { day, irrigation: d.example!.irrigation });
+    const water = withinDay(await computeWater(f.date, { day, irrigation: d.example!.irrigation }), zoneOf(d));
     if (!stale()) d.today = { water, asked: new Date(f.asked) };
     return;
   }
@@ -272,7 +272,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const irrigation = { ...base, owed_mm: owed(ledger, past, f.date), recent_etc_mm: recentUse(past, f.date) };
   // No waiting for rain on top of a watering nobody confirmed.
   const rain_chance_pct = mayWait(ledger, f.date) ? (day.rain_chance_pct ?? null) : 0;
-  const water = await computeWater(f.date, { day: { ...day, rain_chance_pct }, irrigation });
+  const water = withinDay(await computeWater(f.date, { day: { ...day, rain_chance_pct }, irrigation }), zoneOf(d));
   if (stale()) return;
   const history = ledger.log.some((e) => e.date < f.date);
   const noRain = missingRain(ledger, past, f.date);
@@ -320,6 +320,14 @@ declare const __SCENE__: string;
 
 function computeWater(day: string, req: WaterRequest): Promise<ReturnType<typeof irrigation>> {
   return inWorker({ kind: "water", day, req });
+}
+
+/** The engine counts 24 hours. On the day the clocks jump forward there are 23. */
+function withinDay(water: Irrigation, zone: string): Irrigation {
+  const minutes = minutesInDay(water.day, zone);
+  if (minutes === 24 * 60) return water;
+  const fits = water.fits && (water.minutes === null || water.minutes.mid <= minutes + 1e-6);
+  return { ...water, fits, day_hours: minutes / 60 };
 }
 
 function inWorker<T>(job: Job): Promise<T> {
@@ -848,7 +856,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       p.append(el("span", tr(order.runs > 1 ? "runs" : "run", { n: order.runs }), "lead"), " ", el("span", order.figure, "big"), " ", el("span", order.unit));
       box.append(p);
       if (!w.wait) {
-        const times = startTimes(w.pulses, w.minutes!.mid / w.pulses).map(clock);
+        const zone = data && kind !== "example" ? zoneOf(data) : zoneAt(-33, -71);
+        const times = startTimes(w.pulses, w.minutes!.mid / w.pulses, minutesInDay(w.day, zone)).map((m) => clock(wallMinute(w.day, m, zone)));
         box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
       }
       // How far off the figure may be, and what that leaves out.
