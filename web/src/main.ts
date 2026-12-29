@@ -7,7 +7,7 @@ import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
 import { watchDay } from "./freshness.ts";
-import { tooSmall, turnsText } from "./turns.ts";
+import { rangeAdvice, tooSmall, turnsText } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
@@ -564,6 +564,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       const unit = w.partial ? `${tr(run.unit)} ${tr("onlyToday")}` : tr(run.unit);
       p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", unit));
       box.append(p);
+      const advice = rangeAdvice(lang, w);
+      if (advice) box.append(el("p", advice));
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
@@ -575,20 +577,20 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(el("p", tr("setup_emitters", v)));
     }
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
-    if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
+    if (w.fits && w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
     if (w.fits && w.minutes && w.pulses > 0) {
       const times = startTimes(w.pulses, w.minutes.high / w.pulses).map(clock);
       box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
     }
     // Only the farmer's own parcel has a form to ask again with.
-    if (kind === "today" && w.partial) box.append(el("p", tr("askTomorrow")));
+    if (kind === "today" && w.fits && w.partial) box.append(el("p", tr("askTomorrow")));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));
     }
   }
-  if (w) box.append(account(lang, w));
+  if (w?.fits) box.append(account(lang, w));
   // Printed on paper the card must still say what night it is about.
   box.append(el("p", kind === "example" ? `${tr("night")} ${day(night)}` : day(night), "print-only"));
   const print = el("button", tr("print"));

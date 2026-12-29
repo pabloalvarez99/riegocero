@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
 import { cardText } from "../src/sms.ts";
 import { accountLines } from "../src/account.ts";
-import { tooSmall, turnsText } from "../src/turns.ts";
+import { rangeAdvice, tooSmall, turnsText } from "../src/turns.ts";
 
 // The test parcel on 2026-12-28, through the real engine.
 const request: WaterRequest = {
@@ -44,7 +44,7 @@ test("a month behind asks for one day's water, daily", async () => {
 test("a system that cannot keep up is told so instead of given a short figure", async () => {
   const w = await card({ litres_per_hour: 1, emitter_spacing_m: 2, line_spacing_m: 5 });
   assert.equal(w.fits, false);
-  assert.match(tooSmall("es", w)!, /no alcanza.*no caben en un día/);
+  assert.match(tooSmall("es", w)!, /no alcanza.*faltan hasta/);
   const sms = cardText("es", w.day, undefined, w, "today");
   assert.match(sms, /: No caben en un dia: equipo insuficiente/);
   assert.doesNotMatch(sms, /\d (h|min)\b/);
@@ -73,4 +73,28 @@ test("the account behind the figure multiplies out", async () => {
   const lines = accountLines("es", w);
   assert.equal(lines.length, 6);
   assert.match(lines.at(-1)![1], /horas/);
+});
+
+test("a system that cannot keep up says how many hours are missing and offers no figure", async () => {
+  const w = await card({ litres_per_hour: 0.6, emitter_spacing_m: 2, line_spacing_m: 4 });
+  assert.equal(w.fits, false);
+  const words = tooSmall("es", w)!;
+  assert.match(words, /faltan hasta \d+/);
+  assert.match(words, /asesor/);
+  assert.doesNotMatch(words, /mm/);
+  assert.deepEqual(turnsText("es", w), []);
+  assert.equal(rangeAdvice("es", w), null);
+});
+
+test("the range is explained from its middle, with the card's own percentage", async () => {
+  const w = await card();
+  const more = Math.round((w.minutes!.high / w.minutes!.mid - 1) * 20) * 5;
+  assert.match(rangeAdvice("es", w)!, new RegExp(`^Parte por el valor del medio.*${more} % más`));
+});
+
+test("the page never says it froze: that comes from readings we may not publish", () => {
+  for (const file of ["i18n.ts", "main.ts", "coldview.ts", "sms.ts"]) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /itFroze|noche que hel[oó]|noche hel[oó] en|heló en la estación|that night it froze|a night that froze/i, file);
+  }
 });

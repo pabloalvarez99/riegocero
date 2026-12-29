@@ -11,20 +11,36 @@ function span(lang: Lang, w: Irrigation, parts: number): string | null {
   return `${text} ${unit}`;
 }
 
-/** Instead of a figure, when the pulses do not fit in the hours of a day. */
+/** Instead of a figure, when today's water does not fit in the hours of a day. */
 export function tooSmall(lang: Lang, w: Irrigation): string | null {
-  if (w.fits) return null;
-  const need = span(lang, w, 1);
+  if (w.fits || !w.minutes) return null;
+  const need = Math.ceil(w.minutes.high / 60);
+  const lack = need - 24;
   return lang === "es"
-    ? `Con este equipo no alcanza: reponer lo que la planta gasta toma ${need} y no caben en un día. La planta va a quedar con sed. Revisa cuántos goteros tiene cada planta o pide apoyo técnico.`
-    : `This system cannot keep up: replacing what the crop uses takes ${need}, which does not fit in a day. The crop will go thirsty. Check how many emitters each plant has or ask for technical help.`;
+    ? `Con este equipo no alcanza. Reponer lo que la planta gasta hoy puede tomar ${need} horas y el día tiene 24: faltan hasta ${lack}. La planta puede quedar con sed. Qué puedes hacer: poner más goteros o más caudal por planta, o preguntar a tu asesor de riego.`
+    : `This system cannot keep up. Replacing what the crop uses today may take ${need} hours and a day has 24: up to ${lack} short. The crop may go thirsty. What you can do: add emitters or flow per plant, or ask your irrigation adviser.`;
+}
+
+/** Where to start within the range, with how far the high end is from the middle. */
+export function rangeAdvice(lang: Lang, w: Irrigation): string | null {
+  const m = w.minutes;
+  if (!w.fits || !m || m.mid <= 0) return null;
+  const more = Math.round((m.high / m.mid - 1) * 20) * 5;
+  const mid = span(lang, { ...w, minutes: { low: m.mid, mid: m.mid, high: m.mid } }, 1);
+  const high = span(lang, { ...w, minutes: { low: m.high, mid: m.high, high: m.high } }, 1);
+  if (more < 5 || mid === high) return null;
+  return lang === "es"
+    ? `Parte por el valor del medio: ${mid}. El extremo alto, ${high}, es cerca de un ${more} % más, por si tu equipo reparte peor o la planta gasta más.`
+    : `Start with the middle value: ${mid}. The high end, ${high}, is about ${more} % more, in case your system spreads worse or the crop uses more.`;
 }
 
 /** Sentences for the card; empty when the water can go in at once. */
 export function turnsText(lang: Lang, w: Irrigation): string[] {
   const es = lang === "es";
   const out: string[] = [];
-  if (w.fits && w.pulses > 1) {
+  // Advice on following a figure makes no sense when there is none to follow.
+  if (!w.fits) return out;
+  if (w.pulses > 1) {
     const each = span(lang, w, w.pulses);
     const of = each ? (es ? ` de ${each} cada uno` : ` of ${each} each`) : "";
     out.push(es
