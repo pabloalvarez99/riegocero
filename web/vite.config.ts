@@ -36,5 +36,12 @@ function offline(): Plugin {
   };
 }
 
+/** The first scene directory under public/data, or "" while none is committed. */
+function scene(): string {
+  if (!existsSync("public/data")) return "";
+  const dirs = readdirSync("public/data", { withFileTypes: true }).filter((e) => e.isDirectory());
+  return dirs.map((e) => e.name).sort()[0] ?? "";
+}
+
 // Relative paths, so the build works under any GitHub Pages sub-path.
-export default defineConfig({ base: "./", plugins: [offline()] });
+export default defineConfig({ base: "./", plugins: [offline()], define: { __SCENE__: JSON.stringify(scene()) } });

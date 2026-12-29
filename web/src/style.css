@@ -67,6 +67,7 @@ canvas { display: block; width: 100%; }
 .card p { margin: 0.4rem 0; }
 .minutes span + span { font-size: 1.4rem; }
 .print-only { display: none; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
 details { margin-top: 1.5rem; }
 dt { font-weight: 700; }
 dd { margin: 0 0 0.75rem; }
@@ -74,6 +75,6 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 @media print {
   :root { --paper: #fff; --ink: #000; --soft: #222; --frost: #000; }
   body { padding: 0; }
-  header button, .controls, figure, button, details, main > h2, .reading { display: none; }
+  header button, .controls, figure, button, .buttons, details, main > h2, .reading { display: none; }
   .print-only { display: block; }
 }

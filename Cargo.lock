@@ -9,6 +9,9 @@ version = "0.1.0"
 [[package]]
 name = "riegocero-bindings"
 version = "0.1.0"
+dependencies = [
+ "riegocero-water",
+]
 
 [[package]]
 name = "riegocero-frost"

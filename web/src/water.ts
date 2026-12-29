@@ -12,10 +12,12 @@ export interface Irrigation {
   system: "drip" | "micro" | "sprinkler" | "furrow" | null;
   et0_mm: number;
   etc_mm: number;
-  gross_mm: Range;
+  /** Null when the irrigation system is unknown. */
+  gross_mm: Range | null;
   minutes: Range | null;
+  /** The dose may not fit in the root zone: apply it in two turns. */
+  split: boolean;
   missing: string[];
-  source: string;
 }
 
 /** "14" when the range rounds to one value, otherwise "12–18". */
@@ -23,4 +25,13 @@ export function rangeText(r: Range): string {
   const lo = Math.round(r.low);
   const hi = Math.round(r.high);
   return lo === hi ? String(lo) : `${lo}–${hi}`;
+}
+
+/** Minutes, or hours to the half hour once a run is longer than three of them. */
+export function duration(minutes: Range): { text: string; unit: "minutes" | "hours" } {
+  if (minutes.high < 180) return { text: rangeText(minutes), unit: "minutes" };
+  const h = (m: number) => Math.round(m / 30) / 2;
+  const lo = h(minutes.low);
+  const hi = h(minutes.high);
+  return { text: lo === hi ? String(lo) : `${lo}–${hi}`, unit: "hours" };
 }
