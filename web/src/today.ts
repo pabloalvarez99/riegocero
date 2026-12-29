@@ -10,6 +10,8 @@ const FIELDS = [
   ["dew_point_2m_mean", "dew_c", "°C"],
   ["wind_speed_10m_mean", "wind_ms", "m/s"],
   ["shortwave_radiation_sum", "solar_mj_m2", "MJ/m²"],
+  ["precipitation_sum", "rain_forecast_mm", "mm"],
+  ["precipitation_probability_max", "rain_chance_pct", "%"],
 ] as const;
 
 export function forecastUrl(lat: number, lon: number): string {

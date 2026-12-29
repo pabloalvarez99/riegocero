@@ -100,6 +100,8 @@ fn request() -> Request {
         soil: Some(Soil::Loam),
         days_since_irrigation: 2,
         rain_mm: 0.0,
+        rain_forecast_mm: None,
+        rain_chance_pct: None,
     }
 }
 
@@ -290,4 +292,31 @@ fn nothing_needed_means_no_irrigations() {
     r.rain_mm = 80.0;
     let p = plan(&r).unwrap();
     assert_eq!((p.pulses, p.partial), (0, false));
+}
+
+#[test]
+fn rain_is_waited_for_only_when_a_miss_does_no_harm() {
+    let mut r = december();
+    r.system = Some(System::Sprinkler);
+    r.soil = Some(Soil::Loam);
+    r.days_since_irrigation = 1;
+    let dry = plan(&r).unwrap();
+    (r.rain_forecast_mm, r.rain_chance_pct) = (Some(30.0), Some(90.0));
+    let p = plan(&r).unwrap();
+    // Wait, and tomorrow without rain owes two days.
+    assert!(p.wait);
+    assert!((p.net_mm.mid - 2.0 * p.etc_mm.mid).abs() < 1e-9);
+    assert!(p.net_mm.mid <= p.store_mm.low && p.pulses == 1);
+    // Unlikely, or too little: water as if there were no forecast.
+    for (mm, chance) in [(30.0, 50.0), (6.0, 100.0)] {
+        (r.rain_forecast_mm, r.rain_chance_pct) = (Some(mm), Some(chance));
+        assert_eq!(plan(&r).unwrap(), dry);
+    }
+    // Sand under drip cannot stand a day: rain or not, the full figure today.
+    let mut r = december();
+    r.soil = Some(Soil::Sand);
+    r.days_since_irrigation = 1;
+    let dry = plan(&r).unwrap();
+    (r.rain_forecast_mm, r.rain_chance_pct) = (Some(100.0), Some(100.0));
+    assert_eq!(plan(&r).unwrap(), dry);
 }
