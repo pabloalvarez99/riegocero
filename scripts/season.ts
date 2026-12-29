@@ -8,7 +8,8 @@
 //   RIEGOCERO_DATA=... node --experimental-strip-types ../scripts/season.ts
 //
 // With CAUSES=1 it turns one thing off at a time, to find where the water over and the potato's
-// thirst come from.
+// thirst come from. With ZONE=1 it fits and tries one factor for the zone, by the rule written in
+// docs/zone-correction.md.
 import { readFileSync } from "node:fs";
 import { irrigation, load, waterInput, type WaterRequest } from "../web/src/engine.ts";
 import { missingPast, rebase, startOwed, status } from "../web/src/history.ts";
@@ -122,6 +123,16 @@ const mode = (name: string, weather: Mode["weather"], recent = true, rain: Mode[
 const MODES = CAUSES
   ? [mode("perfect weather", "perfect"), mode("today's use, not the last three days'", "perfect", false), mode("no rain", "perfect", true, "none"), mode("record counts all the rain", "perfect", true, "whole"), mode("today's use and no rain", "perfect", false, "none")]
   : [mode("real", "real"), mode("perfect", "perfect")];
+const ZONE = process.env.ZONE === "1";
+if (ZONE) MODES.splice(0, MODES.length, mode("real", "real"));
+/** The two halves of docs/zone-correction.md: other places and another year. */
+const HALVES: [string, number][][] = [
+  [["TLH", 2024], ["INIA305", 2024], ["INIA66", 2024]],
+  [["PICHA", 2025], ["RPL", 2025], ["INIA319", 2025]],
+];
+const half = (code: string, year: number) => HALVES.findIndex((h) => h.some(([c, y]) => c === code && y === year));
+/** Parcels of each half, as the card says and with the other half's factor. */
+const tried = new Map<string, Tally>();
 const tallies = new Map(MODES.map((m) => [m.name, new Map<string, Tally>()]));
 /** One parcel through one season. */
 const parcels: { name: string; thirsty: number; extra: number }[] = [];
@@ -139,8 +150,28 @@ const covered: string[] = [];
 /** Season totals of a reference use, mm, by the station and by the two model series, and rain. */
 const sky = { station: 0, forecast: 0, past: 0, rain: 0, seasons: 0 };
 
+/** Reference use over a half: by the stations, and by the model's days gone. */
+function ratio(h: [string, number][]): number {
+  let station = 0;
+  let model = 0;
+  for (const [code, year] of h) {
+    const s = season(code, year);
+    if (!s) continue;
+    const { lat, alt } = places.get(code)!;
+    s.days.forEach((d) => {
+      const q = pastWeather(s.past, lat, alt, new Date(`${next(d.date)}T15:00:00Z`), "America/Santiago").at(-1)!.day;
+      station += use(d.truth, d, lat, alt, "", 1, 0);
+      model += use({ tmin: q.tmin_c!, tmax: q.tmax_c!, dew: q.dew_c!, u2: q.wind_ms! / U10, solar: q.solar_mj_m2! }, d, lat, alt, "", 1, 0);
+    });
+  }
+  return station / model;
+}
+const factor = ZONE ? HALVES.map((h) => Math.round(100 * ratio(h)) / 100) : [];
+if (ZONE) console.log(`Station over model, one season at a time: ${HALVES.flat().filter(([c, y]) => season(c, y)).map((x) => `${x[0]} ${x[1]} ${ratio([x]).toFixed(3)}`).join(", ")}.`);
+
 for (const code of STATIONS) {
   for (const year of SEASONS) {
+    if (ZONE && half(code, year) < 0) continue;
     const s = season(code, year);
     if (!s) continue;
     covered.push(`${code} ${year}-${(year + 1) % 100} (${s.filled} days filled)`);
@@ -201,7 +232,7 @@ for (const code of STATIONS) {
                 own.get(m.name)!.truth += truth[i]!;
               });
               for (const aw of [awLow, awHigh]) for (const root of [rootMin, rootMax]) for (const wetted of WETTED) {
-                const live = (split: number) => {
+                const live = (split: number, k = 1) => {
                   let depletion = 0;
                   const out = { thirsty: 0, applied: 0, used: 0, drained: 0 };
                   s.days.forEach((d, i) => {
@@ -212,9 +243,9 @@ for (const code of STATIONS) {
                     const c = cards[i]!;
                     const parts = Math.max(1, c.runs) * split;
                     let thirsty = false;
-                    for (let k = 0; k < parts; k++) {
+                    for (let n = 0; n < parts; n++) {
                       thirsty ||= depletion > raw * 1.05;
-                      const net = c.net / parts;
+                      const net = (k * c.net) / parts;
                       out.applied += net;
                       out.drained += Math.max(0, net - depletion);
                       depletion = Math.max(0, depletion - net) + u / parts;
@@ -225,6 +256,22 @@ for (const code of STATIONS) {
                   return out;
                 };
                 const got = live(1);
+                if (ZONE) {
+                  const h = half(code, year);
+                  for (const [name, o] of [["as is", got], ["corrected", live(1, factor[1 - h]!)]] as const) {
+                    for (const key of [`${h},${name},all`, `${h},${name},${crop}`]) {
+                      const z = tried.get(key) ?? empty();
+                      tried.set(key, z);
+                      z.seasons++;
+                      z.days += s.days.length;
+                      z.thirsty += o.thirsty;
+                      if (o.thirsty) z.any++;
+                      z.applied += o.applied;
+                      z.used += o.used;
+                      z.drained += o.drained;
+                    }
+                  }
+                }
                 t.seasons++;
                 t.days += s.days.length;
                 t.thirsty += got.thirsty;
@@ -260,6 +307,26 @@ const figures = (t: Tally) => ({
   drained: (100 * t.drained) / t.applied,
   short: (100 * t.short) / t.days,
 });
+if (ZONE) {
+  console.log(`Factors: fit half ${factor[0]}, test half ${factor[1]}. Seasons run: ${covered.join("; ")}\n`);
+  for (const [h, title] of [[1, `Test half, with the factor of the fit half (${factor[0]})`], [0, `Swapped: fit half, with the factor of the test half (${factor[1]})`]] as const) {
+    console.log(`${title}\n\n| | Thirsty days | Parcels with any | Water beyond use | Drained |\n|---|---|---|---|---|`);
+    let worstCrop = -Infinity;
+    let worstName = "";
+    for (const name of ["as is", "corrected"]) {
+      const f = figures(tried.get(`${h},${name},all`)!);
+      console.log(`| ${name} | ${f.thirsty.toFixed(2)} | ${f.any.toFixed(1)} % | ${f.extra.toFixed(1)} % | ${f.drained.toFixed(1)} % |`);
+    }
+    console.log("\n| Crop | Thirsty days, as is | corrected | Water beyond use, corrected |\n|---|---|---|---|");
+    for (const [c] of CROPS) {
+      const [a, b] = ["as is", "corrected"].map((n) => figures(tried.get(`${h},${n},${c}`)!));
+      console.log(`| ${c} | ${a!.thirsty.toFixed(1)} | ${b!.thirsty.toFixed(1)} | ${b!.extra.toFixed(1)} % |`);
+      if (b!.thirsty - a!.thirsty > worstCrop) [worstCrop, worstName] = [b!.thirsty - a!.thirsty, c];
+    }
+    console.log(`\nMost a crop gains: ${worstCrop.toFixed(2)} days (${worstName}).\n`);
+  }
+  process.exit(0);
+}
 if (CAUSES) {
   console.log("| With the weather known, and | Water beyond use | Drained | Thirsty days | Card's crop use against the truth's |\n|---|---|---|---|---|");
   for (const m of MODES) {
