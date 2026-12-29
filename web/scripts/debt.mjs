@@ -1,0 +1,289 @@
+// Invariant 11 through the page itself: short random walks of taps and days in a real browser, so
+// that what main.ts does between the buttons and the record is under test too. What is short is
+// read from the record the page keeps. Run `npm run build` first; run with
+// --experimental-strip-types. DEBT_WALKS sets how many walks (default 4, with a fixed seed).
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { findBrowser } from "./browser.mjs";
+import { dayBefore, status } from "../src/history.ts";
+import { effectiveRain, owed, SHARE } from "../src/ledger.ts";
+import { t } from "../src/i18n.ts";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const chromium = findBrowser();
+// Never skip: a check that does not run protects nothing.
+if (!chromium) throw new Error("no Chromium found; set CHROME");
+
+const walks = Number(process.env.DEBT_WALKS ?? 4);
+let seed = process.env.DEBT_SEED ? Number(process.env.DEBT_SEED) : process.env.DEBT_WALKS ? Date.now() % 2 ** 31 : 20261229;
+console.log(`debt walks: ${walks}, seed ${seed}`);
+/** mulberry32: the same walk again from the same seed. */
+function random() {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+  return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
+}
+const pick = (list) => list[Math.floor(random() * list.length)];
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+const BASE = "/riegocero/";
+const server = createServer((request, response) => {
+  const asked = new URL(request.url, "http://x").pathname;
+  if (!asked.startsWith(BASE)) return response.writeHead(404).end();
+  const path = normalize(asked.slice(BASE.length - 1));
+  const file = join(root, "dist", path === "/" ? "index.html" : path);
+  if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const url = `http://127.0.0.1:${server.address().port}${BASE}`;
+
+const DAY_MS = 86_400_000;
+/** Days the page's clock is ahead of the real one. */
+let ahead = 0;
+const today = () => new Date(Date.now() + ahead * DAY_MS).toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+/** Rain is a matter of the date, so that every answer tells the same past. */
+const rainOn = (date) => ([0, 0, 0, 0, 0, 0, 12][Math.floor(Date.parse(date) / DAY_MS) % 7]);
+function served() {
+  const dates = [today()];
+  while (dates.length < 15) dates.unshift(dayBefore(dates[0]));
+  return dates;
+}
+function forecast() {
+  const dates = served();
+  const values = { temperature_2m_min: [14, "°C"], temperature_2m_max: [29, "°C"], dew_point_2m_mean: [12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"], precipitation_probability_max: [0, "%"] };
+  const answer = { daily_units: { precipitation_sum: "mm" }, daily: { time: dates, precipitation_sum: dates.map(rainOn) } };
+  for (const [name, [v, unit]] of Object.entries(values)) {
+    answer.daily[name] = dates.map(() => v);
+    answer.daily_units[name] = unit;
+  }
+  return Buffer.from(JSON.stringify(answer)).toString("base64");
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const profile = mkdtempSync(join(tmpdir(), "debt-"));
+const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const failures = [];
+/** How many times each act was checked with water short. */
+const checked = new Map(["open", "answer", "correct", "correct after days away", "wet", "change answers", "clock back"].map((a) => [a, 0]));
+
+try {
+  let port;
+  for (let i = 0; i < 600 && !port; i++) {
+    await wait(100);
+    try {
+      port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
+    } catch {}
+  }
+  if (!port) throw new Error("Chromium did not start within 60 s");
+  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let id = 0;
+  const pending = new Map();
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      pending.set(++id, resolve);
+      ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => reject(new Error(`${method} did not answer`)), 60_000).unref();
+    });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id) pending.get(m.id)?.(m.result);
+    else if (m.method === "Fetch.requestPaused" && m.params.request.url.includes("eox.at")) {
+      send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "Failed" });
+    } else if (m.method === "Fetch.requestPaused") {
+      send("Fetch.fulfillRequest", {
+        requestId: m.params.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
+        body: forecast(),
+      });
+    }
+  };
+  const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
+  const until = async (expression, what) => {
+    for (let i = 0; i < 300; i++) {
+      if (await run(expression)) return;
+      await wait(100);
+    }
+    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}`);
+  };
+  const stored = () => run("localStorage.getItem('ledger:quick')");
+  const ledger = async () => JSON.parse((await stored()) ?? "null");
+  /** Waits until the record has stopped changing. */
+  const settle = async () => {
+    let last = await stored();
+    for (let same = 0; same < 8; ) {
+      await wait(100);
+      const now = await stored();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  };
+
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }, { urlPattern: "*eox.at*" }] });
+  await send("Network.enable");
+  await send("Page.enable");
+  await send("Network.setBypassServiceWorker", { bypass: true });
+  // The page's clock is the real one moved by the days kept here, across reloads.
+  await send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `(()=>{const Real=Date;const shift=()=>Number(localStorage.getItem('test:ahead')||0)*${DAY_MS};
+      globalThis.Date=class extends Real{constructor(...a){if(a.length)super(...a);else super(Real.now()+shift())}static now(){return Real.now()+shift()}}})()`,
+  });
+
+  const open = async () => {
+    await run("window.__old = true");
+    await send("Page.navigate", { url });
+    await until("!window.__old && document.readyState === 'complete' && !!document.querySelector('.today h2')", "today's section");
+    await settle();
+  };
+  /** Presses «today's figure» when the page offers it and today has no card yet. */
+  const card = async () => {
+    const l = await ledger();
+    if (!l || ["ask", "gap", "future"].includes(status(l, today())) || l.log.at(-1)?.date === today()) return;
+    const pressed = await run(`(()=>{const b=[...document.querySelectorAll('.today button')].find(b=>b.textContent===${JSON.stringify(t("es", "askToday"))}&&!b.closest('form'));b?.click();return !!b})()`);
+    if (!pressed) return;
+    await until(`JSON.parse(localStorage.getItem('ledger:quick')).log.at(-1)?.date==='${today()}'`, "today's card");
+    await settle();
+  };
+  const answers = (drippers, litres) =>
+    `(()=>{const set=(i,v)=>{const e=document.querySelector('#quick-'+i);if(e)e.value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('since','1');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+  const correct = async (days, rain) => {
+    const there = await run(`(()=>{const i=document.querySelector('#today-days');if(!i)return false;i.value='${days}';document.querySelector('#today-rain').value='${rain}';i.form.requestSubmit();return true})()`);
+    if (there) await settle();
+    return there;
+  };
+
+  /** The use of one day, read from what eleven days without water leave short. */
+  let use;
+  const past = () => served().slice(0, -1).map((date) => ({ date, etc_mm: use, rain_mm: rainOn(date) }));
+
+  for (let walk = 0; walk < walks; walk++) {
+    ahead = 0;
+    await run("localStorage.clear()").catch(() => {});
+    await send("Page.navigate", { url });
+    await until("!!document.querySelector('#quick-comuna')", "the short form");
+    await run("localStorage.clear();localStorage.setItem('lang','es')");
+    await open();
+    await run(answers(8, 4));
+    await until("!!localStorage.getItem('ledger:quick')", "the first card");
+    await settle();
+    if (!(await correct(11, 0))) throw new Error("no form to correct the date");
+    use = (await ledger()).owed0_mm / 10;
+    if (!(use > 1)) throw new Error(`no use to speak of: ${use}`);
+
+    // What the last card had short, as computed then.
+    let shown = 0;
+    const short = async () => {
+      const l = await ledger();
+      return status(l, today()) === "gap" ? shown : owed(l, past(), today());
+    };
+    const remember = async () => {
+      const l = await ledger();
+      if (l.log.at(-1)?.date === today()) shown = owed(l, past(), today());
+    };
+    await remember();
+    const trail = [];
+    for (let step = 0; step < 14; step++) {
+      const l = await ledger();
+      const state = status(l, today());
+      const yesterday = l.log.find((e) => e.date === dayBefore(today()));
+      const last = l.log.at(-1);
+      // Days pass between most acts; the clock sometimes goes back.
+      const passing = random() < 0.45 ? pick([1, 1, 1, 1, 2, 3, 20]) : 0;
+      if (passing) {
+        ahead += passing;
+        await run(`localStorage.setItem('test:ahead','${ahead}')`);
+        trail.push(`${passing} days`);
+        await open();
+        await card();
+        await remember();
+        continue;
+      }
+      const offers = async (selector) => run(`!!document.querySelector(${JSON.stringify(selector)})`);
+      const can = ["open", "change answers", "clock back"];
+      if (yesterday && yesterday.said_net_mm > 0 && (await offers(".today .did button[aria-pressed]"))) can.push("answer", "answer", "answer");
+      if (await offers("#today-days")) can.push("correct", "correct");
+      if (await offers(".today .card .did button:not([aria-pressed])")) can.push("wet", "wet", "wet");
+      const act = pick(can);
+      let before = await short();
+      let allowed = 0;
+      let what = act;
+      if (act === "open") {
+        await open();
+        await card();
+        trail.push("open");
+      } else if (act === "answer") {
+        const i = pick([0, 1, 2, 2, 2]);
+        const did = ["yes", "less", "no"][i];
+        allowed = yesterday.said_net_mm * Math.max(0, SHARE[did] - SHARE[yesterday.did ?? "yes"]);
+        await run(`document.querySelectorAll('.today .did button[aria-pressed]')[${i}].click()`);
+        await settle();
+        await card();
+        trail.push(`answer ${did}`);
+      } else if (act === "correct") {
+        const days = pick([0, 1, 1, 2, 5, 7]);
+        const rain = pick([0, 0, 0, 15]);
+        if (state === "gap") {
+          what = "correct after days away";
+          before = shown;
+          allowed = effectiveRain(rain) + last.said_net_mm * SHARE[last.did ?? "yes"];
+        }
+        await correct(days, rain);
+        trail.push(`correct ${days} days, ${rain} mm`);
+      } else if (act === "wet") {
+        allowed = before;
+        await run("document.querySelector('.today .card .did button:not([aria-pressed])').click()");
+        await settle();
+        trail.push("wet");
+      } else if (act === "change answers") {
+        const drippers = pick([2, 4, 8, 12]);
+        const litres = pick([2, 4, 8]);
+        await run(answers(drippers, litres));
+        await settle();
+        await card();
+        trail.push(`change to ${drippers} x ${litres} L`);
+      } else {
+        // The clock goes back and returns: meanwhile opening the page must not touch the record.
+        const kept = await stored();
+        ahead -= 2;
+        await run(`localStorage.setItem('test:ahead','${ahead}')`);
+        if (status(l, today()) === "future") {
+          await open();
+          if ((await stored()) !== kept) failures.push(`walk ${walk}: with the clock back, opening the page changed the record`);
+        }
+        ahead += 2;
+        await run(`localStorage.setItem('test:ahead','${ahead}')`);
+        await open();
+        await card();
+        trail.push("clock back and forth");
+      }
+      const after = await short();
+      // The use moves a little from one date to another: half a millimetre of it is let pass.
+      if (before - allowed > 0.5) checked.set(what, checked.get(what) + 1);
+      if (after < before - allowed - 0.5) {
+        failures.push(`walk ${walk}: what is short dropped from ${before.toFixed(1)} to ${after.toFixed(1)} mm (allowed ${allowed.toFixed(1)}) after: ${trail.join("; ")}`);
+        break;
+      }
+      await remember();
+    }
+  }
+} finally {
+  chrome.kill();
+  server.close();
+  await wait(300);
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+console.log("checked with water short:", JSON.stringify(Object.fromEntries(checked)));
+// An act that was never checked proves nothing.
+for (const [act, n] of checked) if (act !== "wet" && n === 0) failures.push(`${act} was never checked with water short`);
+for (const f of failures) console.error(f);
+if (failures.length) process.exit(1);
+console.log("debt: what is short never dropped");

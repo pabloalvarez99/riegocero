@@ -9,6 +9,7 @@
   },
   "web": {
     "continuity: a minute more of pulse moves the start times a little": "Fails today: see docs/invariants.md.",
-    "known: two pulses of 4 h on a 23 h day, then one minute more": "Fails today: see docs/invariants.md."
+    "known: two pulses of 4 h on a 23 h day, then one minute more": "Fails today: see docs/invariants.md.",
+    "known: water short is kept when the phone's clock goes back": "fails today: what was short drops to nothing"
   }
 }

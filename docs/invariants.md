@@ -41,8 +41,12 @@ and named in `gate-exceptions.json`.
 
 Each random test counts the cases in which its check had something to compare, and fails under one in
 twenty. For 11, after days without a card what is short is what the last card had short, since the typed
-date covers the days since. The test drives `history.ts` and `ledger.ts` as the page does; the page's
-own glue in `main.ts` is not under it.
+date covers the days since. The property drives `history.ts` and `ledger.ts` as the page does; the page's
+own glue in `main.ts` is under `web/scripts/debt.mjs`, which walks the page itself in a browser with
+its clock moved.
+
+With the phone's clock gone back, a typed date drops what was short: the record holds days that are
+now ahead, and they are not counted. The small case is skipped and named in `gate-exceptions.json`.
 After more days away than the forecast serves, the day no longer served is taken at the use of the
 oldest day still served: with a use that changes from day to day the figure may be that much lower.
 
