@@ -297,5 +297,15 @@
     "es": "No tenemos pronóstico nuevo desde el",
     "en": "We have had no new forecast since",
     "before": ".today .soil-check"
+  },
+  {
+    "id": "turns-unhandled",
+    "why": "on water turns the dose leaves the crop thirsty (docs/water-turns.md)",
+    "scenes": [
+      "turns"
+    ],
+    "es": "la tarjeta todavía no lo calcula bien",
+    "en": "the card does not work this out well yet",
+    "before": ".today .minutes"
   }
 ]

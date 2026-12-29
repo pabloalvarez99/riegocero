@@ -186,6 +186,11 @@ try {
         down = false;
       }
     },
+    turns: async () => {
+      await scenes.quick();
+      await run("document.querySelector('.today .turns-ask button').click()");
+      await until("!!document.querySelector('.today .card .minutes') && !!document.querySelector('.today details .turns-ask')", "the card of someone on turns");
+    },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4, "Temuco"));

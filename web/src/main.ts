@@ -659,6 +659,7 @@ function todaySection(d: Data): HTMLElement {
     forget.addEventListener("click", () => {
       forgetLedger(d);
       write("quick", null);
+      write("turns", null);
       write(forecastKey(d), null);
       useExample(d)
         .catch(() => {})
@@ -693,6 +694,7 @@ function todaySection(d: Data): HTMLElement {
       forgetLedger(d);
       write(`plot:${scene.id}`, null);
       write(`forecast:${scene.id}`, null);
+      write("turns", null);
       draft = null;
       useExample(d)
         .catch(() => {})
@@ -862,6 +864,34 @@ function figures(scene: Scene, dem: Int16Array) {
 }
 
 /** The one thing to read, and the one thing that prints: frost hour and watering minutes. */
+/**
+ * Whether water arrives by turns. The dose does not handle it yet, and whoever says yes is told
+ * before the figure. The answer stays on the phone.
+ */
+function waterTurns(): HTMLElement[] {
+  const tr = (k: Key) => t(lang, k);
+  const said = read("turns");
+  const ask = el("div", "", "turns-ask");
+  ask.setAttribute("role", "group");
+  ask.setAttribute("aria-label", tr("turnsAsk"));
+  for (const [value, label] of [["yes", "turnsYes"], ["no", "turnsNo"]] as const) {
+    const b = el("button", tr(label));
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(said === value));
+    b.addEventListener("click", () => {
+      write("turns", value);
+      render();
+      app.querySelector<HTMLElement>(".today .card")?.scrollIntoView();
+    });
+    ask.append(b);
+  }
+  if (said === null) return [el("p", tr("turnsAsk"), "ask"), ask];
+  // Once answered it folds away, still there to be changed.
+  const change = el("details");
+  change.append(el("summary", `${tr("turnsAsk")} ${tr(said === "yes" ? "turnsYes" : "turnsNo")}`), ask);
+  return said === "yes" ? [el("p", tr("turnsUnhandled"), "verdict frost"), change] : [change];
+}
+
 function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
@@ -871,6 +901,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     // Said before the figure: where the card has not been looked at.
     const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
+    if (kind === "today") box.append(...waterTurns());
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
     if (short) {
@@ -951,7 +982,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = cardText(lang, night, frost, w, kind);
+    const turns = kind === "today" && read("turns") === "yes" ? `${t(lang, "turnsUnhandled")}\n` : "";
+    const text = turns + cardText(lang, night, frost, w, kind);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
