@@ -67,6 +67,18 @@ Kc = 0.012 × intercepted radiation % − 0.1029) reach 1.2 on a full overhead t
 not ask for the canopy, so a very dense orchard can need 15 to 20% more than it says.
 No mid-season figure measured in Chile was found for walnut, olive or cherry.
 
+## Soil map
+
+`web/public/data/soil/`: texture class at 30 to 60 cm, about 300 m cells, Copiapó to Curicó,
+written by `scripts/make_soil.py` from CLSoilMaps (Dinamarca, Galleguillos, Seguel and Faúndez
+Urbina), [doi:10.5281/zenodo.7464210](https://doi.org/10.5281/zenodo.7464210), CC BY 4.0,
+downloaded 2026-12-29. Changes: cut to the region, resampled by majority, stored as raw bytes.
+
+The page only **proposes** a soil from it; the farmer confirms by hand, and until then the card
+treats the soil as unknown. Its authors report R² of 0.50 to 0.76 for clay, most farm land in
+these valleys reads as loam or clay loam, built-up areas have no value, and nothing here checks
+it against a soil pit.
+
 ## Comunas
 
 `web/public/data/comunas.json`: the 345 mainland and island comunas of Chile (the Antarctic one
