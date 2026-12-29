@@ -322,6 +322,15 @@ try {
   await until("/no es cuánto regar/.test(document.querySelector('.idea p:first-child')?.textContent ?? '')", "the first idea after two answers");
   checked++;
   if (!(await run("/entre \\d+(,\\d)? y \\d+(,\\d)? litros/.test(document.querySelector('.idea').textContent)"))) failures.push(`the first idea: ${await run("document.querySelector('.idea').textContent")}`);
+  // With the script off the page still says what it is for, the hand test and where frost is told.
+  await send("Emulation.setScriptExecutionDisabled", { value: true });
+  await send("Page.navigate", { url });
+  await wait(1500);
+  const bare = await run("document.body.innerText");
+  checked++;
+  if (!/toca regar/.test(bare) || !/Monitor de heladas/.test(bare) || /^English$/m.test(bare)) failures.push(`without the script: ${bare.slice(0, 200)}`);
+  await send("Emulation.setScriptExecutionDisabled", { value: false });
+  await open();
   // The message to WhatsApp carries the figure and no place.
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
