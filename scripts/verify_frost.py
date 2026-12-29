@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
-ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path.home() / "Projects/aporte/datos/riegocero"))
+ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.parent / "data"))
 NIGHTS = ROOT / "nights"
 YEARS = [2024, 2025, 2026]  # years with day-ahead forecasts
 HOURS = 16
