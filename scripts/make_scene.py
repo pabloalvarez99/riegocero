@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import glo30  # noqa: E402
 
-ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path.home() / "Projects/aporte/datos/riegocero"))
+ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.parent / "data"))
 OUT = HERE.parent / "web/public/data"
 FORECAST = "https://previous-runs-api.open-meteo.com/v1/forecast"
 CEAZA = "https://www.ceazamet.cl/ws/pop_ws.php"

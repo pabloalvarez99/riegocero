@@ -1,7 +1,9 @@
 # Data
 
-Checked on 2026-12-28. Raw files live outside the repository
-(`data`, or `$RIEGOCERO_DATA`); the scripts fetch them again.
+Checked on 2026-12-28. Raw downloads are not committed: the scripts fetch them again into
+`data/` (ignored by git), or into `$RIEGOCERO_DATA`.
+
+## Sources
 
 | What | Source | Licence | In the repository |
 |---|---|---|---|
@@ -12,11 +14,33 @@ Checked on 2026-12-28. Raw files live outside the repository
 | Soil texture | [SoilGrids](https://soilgrids.org) | CC BY 4.0 | Nothing; not used (see below) |
 | Crop and irrigation parameters | [FAO Irrigation and Drainage Paper 56](https://www.fao.org/4/x0490e/x0490e00.htm) | FAO publication; individual values cited | Numbers in `crates/water` |
 
-Required attributions:
+## Files in the repository
 
-- "Contains modified Copernicus DEM data. © DLR e.V. 2010-2014 and © Airbus Defence and
-  Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved."
+| File | What it holds | Origin | Date | Licence and redistribution | Attribution |
+|---|---|---|---|---|---|
+| `web/public/data/talhuen/dem.bin` | Terrain heights around Talhuén, 60 m cells | Cropped and averaged from Copernicus DEM GLO-30 by `scripts/make_scene.py` | 2026-12-28 | Copernicus DEM licence; adaptation and redistribution allowed with the texts below | Copernicus, below |
+| `web/public/data/talhuen/scene.json` | Night of 2026-06-29: day-ahead forecast, example parcel, station name and position, no station reading | Open-Meteo previous runs; CEAZA-Met station list; written by `scripts/make_scene.py` | 2026-12-28 | Forecast values: CC BY 4.0. Station name and position: cited from CEAZA-Met, which publishes no data licence | Open-Meteo; CEAZA-Met |
+| `crates/water/tests/fao56.rs` | Worked examples of FAO-56, and one day of forecast values for Talhuén | FAO Irrigation and Drainage Paper 56; Open-Meteo | 2026-12-28 | Numbers cited from an FAO publication; forecast values CC BY 4.0 | FAO; Open-Meteo |
+| `crates/water/src/crop.rs`, `plan.rs` | Crop coefficients, root depths, soil water, irrigation efficiencies | FAO-56 tables 12, 19, 20 and 22; efficiency sources below | 2026-12-28 | Individual values cited from the publications | FAO and the sources below |
+| `crates/bindings/tests/water.golden` | Bits of one result of our engine for an invented input | This project | 2026-12-28 | MIT, as the code | None |
+| `web/src/dev/fixture.ts` | An invented night, labelled as such on screen | This project | 2026-12-28 | MIT, as the code | None |
+| `crates/terreno/crates/cog/tests/data/*.tif` | Synthetic rasters to test the reader | `crates/terreno/scripts/make_fixtures.py` | 2026-12-28 | MIT, as the code | None |
+
+No station observation is committed.
+
+## Required attributions
+
 - "Weather data by Open-Meteo.com" (CC BY 4.0).
+- "Station: CEAZA-Met (ceazamet.cl)", wherever a station is named.
+- Copernicus DEM, article 6 of its licence. Anything published from it carries both texts:
+
+> produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus
+> Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European
+> Union and ESA; all rights reserved
+
+> The organisations in charge of the Copernicus programme by law or by
+> delegation do not incur any liability for any use of the Copernicus
+> WorldDEM-30
 
 ## What was found
 
