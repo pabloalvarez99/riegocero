@@ -395,5 +395,23 @@
     ],
     "es": "Revisa la humedad de la tierra",
     "en": "Check how moist the soil is"
+  },
+  {
+    "id": "furrow-is-typical",
+    "why": "the furrow figure rests on a typical efficiency that may not be this field's",
+    "scenes": [
+      "furrow"
+    ],
+    "es": "Es un valor típico y cambia mucho de un campo a otro",
+    "en": "It is a typical value and changes a lot from field to field"
+  },
+  {
+    "id": "furrow-goes-up-slowly",
+    "why": "a third more water at once confuses and can flood",
+    "scenes": [
+      "furrow"
+    ],
+    "es": "no subas de golpe: agrega de a poco y mira cada vez hasta dónde moja",
+    "en": "do not jump: add a little at a time and see each time how deep it wets"
   }
 ]

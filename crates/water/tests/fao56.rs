@@ -441,3 +441,30 @@ fn small_farm_crops_hold_the_printed_values() {
         assert!(!crop.local, "{id}");
     }
 }
+
+/// Furrows: 45 of every 100 litres reach the roots, the figure the Comisión Nacional de Riego
+/// uses (DATA.md), between the 40 and 70 that INIA gives.
+#[test]
+fn furrows_take_the_chilean_efficiency() {
+    let mut r = december();
+    r.system = Some(System::Furrow);
+    r.flow = Some(Flow::MmPerHour(10.0));
+    r.soil = Some(Soil::Loam);
+    let p = plan(&r).unwrap();
+    assert_eq!(p.efficiency, Some(0.45));
+    // Every figure uses the central value: what is put back today, over 0.45.
+    let gross = p.gross_mm.unwrap();
+    assert!(
+        (gross.mid - p.today_mm.mid / 0.45).abs() < 1e-9,
+        "{gross:?} {:?}",
+        p.today_mm
+    );
+    assert!(
+        (gross.low - p.today_mm.mid / 0.45).abs() < 1e-9,
+        "{gross:?} {:?}",
+        p.today_mm
+    );
+    // At 10 mm an hour, as long as that depth takes.
+    let minutes = p.minutes.unwrap();
+    assert!((minutes.mid - gross.mid * 6.0).abs() < 1e-9, "{minutes:?}");
+}

@@ -3,6 +3,7 @@ import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, sta
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
+import { furrowNote } from "./furrow.ts";
 import { soilCheck, soilWords } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
 import { comunaName } from "./comunaname.ts";
@@ -1036,6 +1037,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
         startLine = tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") });
         box.append(el("p", startLine, "start"));
       }
+      const furrow = furrowNote(lang, w.system);
+      if (furrow) box.append(el("p", furrow.card, "ease"));
       // Right beside the figure: whoever waters less and sees healthy plants should not jump.
       const ease = easeUp(lang, w.crop);
       if (ease) {
@@ -1115,6 +1118,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
     kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
     w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
+    w?.fits ? (furrowNote(lang, w.system)?.shared ?? null) : null,
   ];
   // When to open the water goes with how long.
   const leaving = (text: string) => (startLine ? `${text}\n${startLine}` : text);

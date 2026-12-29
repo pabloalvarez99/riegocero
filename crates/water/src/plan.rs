@@ -34,7 +34,7 @@ impl System {
             Self::Drip => (0.70, 0.90, 0.95),
             Self::Micro => (0.75, 0.85, 0.95),
             Self::Sprinkler => (0.65, 0.75, 0.85),
-            Self::Furrow => (0.50, 0.60, 0.90),
+            Self::Furrow => (0.40, 0.45, 0.70),
         };
         Range { low, mid, high }
     }

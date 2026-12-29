@@ -109,10 +109,20 @@ redistributable with attribution. The page credits it.
 - **Satellite freshness.** Over Ovalle the newest scene is from 2026-12-28 (11.5% cloud). A
   filter of "under 10% cloud" would skip it; cloud has to be judged per parcel, with the scene
   classification band.
-- **Irrigation efficiency.** Central values from the table INDAP publishes for law 18.450
-  ([guide, table 3](https://www.indap.gob.cl/sites/default/files/2022-06/Formato-Gu%C3%8Da-PRI-OT-2022--Biob%C3%ADo.pdf))
-  and [FAO training manual 4](https://www.fao.org/4/t7202e/t7202e08.htm); ranges from
-  [KSRE MF2243](https://wpcdn.web.wsu.edu/extension/uploads/sites/80/2025/11/efficiencies-and-water-losses-of-irrigation-systems.pdf).
+- **Irrigation efficiency.** Central values:
+  - Drip 90 %, micro-sprinkler 85 %, sprinkler 75 %: the table INDAP publishes for law 18.450
+    ([guide, table 3](https://www.indap.gob.cl/sites/default/files/2022-06/Formato-Gu%C3%8Da-PRI-OT-2022--Biob%C3%ADo.pdf), p. 7 of the file).
+    It has no furrow row.
+  - Furrow 45 %: Comisión Nacional de Riego, [bases of contest 10-2025](https://www.cnr.gob.cl/?mdocs-file=25352)
+    (Res. Exenta 2468, 2025-04-02), Anexo 3 (water balance for small reservoirs, Atacama to Valparaíso), "Eficiencias":
+    flood 30, furrow 45, borders 60, sprinkler 75, tape and drip 90. The same furrow figure stood in the older
+    regulation of law 18.450 ([D.S. 397 of 1996, art. 13](https://www.canalmaule.cl/wp-content/uploads/2024/08/Ley-18450-1.pdf),
+    p. 18 of the file) and in [INIA Kampenaike, Cartilla 2](https://biblioteca.inia.cl/server/api/core/bitstreams/df20711f-174e-4815-a0e3-a8356786f8a0/content) (1999), p. 8.
+    [FAO training manual 4](https://www.fao.org/4/t7202e/t7202e08.htm) gives 60 % for surface irrigation; the Chilean figure rules.
+  - Ranges: drip, micro-sprinkler and sprinkler from
+    [KSRE MF2243](https://wpcdn.web.wsu.edu/extension/uploads/sites/80/2025/11/efficiencies-and-water-losses-of-irrigation-systems.pdf);
+    furrow 40 to 70 % from [INIA, Serie Quilamapu 28](https://biblioteca.inia.cl/server/api/core/bitstreams/384c622b-ba4a-441c-b442-caef8558098b/content), p. 32.
+    The figures of the card use the central value only; the ranges are not applied.
 - **CEAZA-Met returns at most 24 rows in its default (CSV) answer**, silently. Ask with
   `tipo_resp=json`.
 - **Frost in the valley floor can be a short dip.** In some frosty nights at Talhuén the hourly
