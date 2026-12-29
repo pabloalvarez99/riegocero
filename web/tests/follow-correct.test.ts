@@ -200,20 +200,34 @@ interface Outcome {
   late: boolean;
   overfill: boolean;
   drains: number;
+  /** Share of the water we applied that was lost because we had applied it: drained at once, or
+   * in the room a later rain needed. */
+  ours: number;
+  /** Rain no card could have stored, more than the crop may ever lack, mm. */
+  rainItself: number;
 }
+
+/** The soil is full on the first morning, or short one day's use as the card assumes. */
+const START = process.env.START === "one-day" ? 1 : 0;
 
 /** Fourteen days of a soil that holds `raw`, following `cards`. */
 function live(s: Scenario, cards: ReturnType<typeof follow>[], rate: number, use: number, raw: number): Outcome {
   // The soil starts full: yesterday was watered, in pulses over the day.
-  let depletion = 0;
+  let depletion = START * use;
   let applied = 0;
   let drained = 0;
-  const out: Outcome = { stressed: false, late: false, overfill: false, drains: 0 };
+  let rainSpilled = 0;
+  let rainItself = 0;
+  const out: Outcome = { stressed: false, late: false, overfill: false, drains: 0, ours: 0, rainItself: 0 };
   for (let d = 1; d <= DAYS; d++) {
     const c = cards[d - 1]!;
     // Rain under 0.2 ET0 evaporates (FAO-56 chapter 8); the rest refills.
     const fell = s.rain(d).fell;
-    depletion = Math.max(0, depletion - (fell > 0.2 * use ? fell : 0));
+    const rain = fell > 0.2 * use ? fell : 0;
+    // A crop that is never stressed lacks at most `raw`: rain beyond that is lost whatever we do.
+    rainItself += Math.max(0, rain - raw);
+    rainSpilled += Math.max(0, rain - depletion);
+    depletion = Math.max(0, depletion - rain);
     const parts = Math.max(1, c.runs);
     const net = c.runs ? (c.minutes / 60) * rate * c.declared * GIVEN[s.answer(d)] : 0;
     for (let k = 0; k < parts; k++) {
@@ -231,12 +245,14 @@ function live(s: Scenario, cards: ReturnType<typeof follow>[], rate: number, use
     }
   }
   out.drains = applied > 0 ? drained / applied : 0;
+  out.ours = applied > 0 ? (drained + Math.max(0, rainSpilled - rainItself)) / applied : 0;
+  out.rainItself = rainItself;
   return out;
 }
 
 async function season(s: Scenario) {
   const engine = await load(readFileSync(new URL("../src/generated/engine.wasm", import.meta.url)));
-  const count = { runs: 0, refused: 0, stressed: 0, late: 0, idealStressed: 0, idealLate: 0, learnerStressed: 0, learnerLate: 0, avoidable: 0, refusedLater: 0, overDay: 0, silentShort: 0, overfill: 0, drains: 0 };
+  const count = { runs: 0, refused: 0, stressed: 0, late: 0, idealStressed: 0, idealLate: 0, learnerStressed: 0, learnerLate: 0, avoidable: 0, refusedLater: 0, overDay: 0, silentShort: 0, overfill: 0, drains: 0, ours: 0, rainItself: 0, idealOurs: 0, worse: 0 };
   const examples: Record<string, string> = {};
   const note = (kind: keyof typeof count, what: string) => {
     count[kind]++;
@@ -319,6 +335,11 @@ async function season(s: Scenario) {
                   if (got.stressed && !best.stressed) note("avoidable", what);
                   if (got.overfill) note("overfill", what);
                   if (got.drains > 0.05) note("drains", `${what}; ${(100 * got.drains).toFixed(0)} %`);
+                  if (got.ours > 0.05) note("ours", `${what}; ${(100 * got.ours).toFixed(0)} %`);
+                  if (got.rainItself > 0) note("rainItself", what);
+                  if (best.ours > 0.05) note("idealOurs", what);
+                  // More than five points of the water above what the reference card loses.
+                  if (got.ours > best.ours + 0.05) note("worse", what);
                 }
               }
             }
@@ -336,7 +357,7 @@ for (const s of SCENARIOS) {
   test(s.name, async (t) => {
     const { count, examples } = await season(s);
     const of = (n: number) => `${n} (${pct(n, count.runs)})`;
-    t.diagnostic(`${s.name}: stressed ${of(count.stressed)}, from day 4 ${of(count.late)}; ideal card ${of(count.idealStressed)}, from day 4 ${of(count.idealLate)}; avoidable ${count.avoidable}; also learning the bias ${of(count.learnerStressed)}, from day 4 ${of(count.learnerLate)}; drains over 5 % ${pct(count.drains, count.runs)}; overfills ${count.overfill}; refused after day one ${count.refusedLater}; over 24 h ${count.overDay}; short and silent ${count.silentShort}; of ${count.runs}`);
+    t.diagnostic(`${s.name}: stressed ${of(count.stressed)}, from day 4 ${of(count.late)}; ideal card ${of(count.idealStressed)}, from day 4 ${of(count.idealLate)}; avoidable ${count.avoidable}; also learning the bias ${of(count.learnerStressed)}, from day 4 ${of(count.learnerLate)}; drains over 5 % ${pct(count.drains, count.runs)}; lost by our watering over 5 % ${pct(count.ours, count.runs)}; some rain lost whatever we do ${pct(count.rainItself, count.runs)}; reference card loses over 5 % ${pct(count.idealOurs, count.runs)}; ours worse than it by 5 points ${pct(count.worse, count.runs)}; overfills ${count.overfill}; refused after day one ${count.refusedLater}; over 24 h ${count.overDay}; short and silent ${count.silentShort}; of ${count.runs}`);
     const report = Object.entries(examples).map(([k, v]) => `${k}: ${v}`).join("\n  ");
     assert.deepEqual(
       { avoidable: count.avoidable, overfill: count.overfill, refusedLater: count.refusedLater, overDay: count.overDay, silentShort: count.silentShort },
