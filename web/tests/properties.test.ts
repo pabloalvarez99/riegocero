@@ -294,19 +294,21 @@ test("inv11 what is short only drops for rain fallen, water counted or soil foun
   r.enough();
 });
 
-/** Card on day 1 has a day's use short; twenty days away, and it is gone. */
+/** The card of day 1 has a day's use short; twenty days away, it must still be owed. */
 const away = {
   weather: Array.from({ length: 120 }, () => ({ etc: 5, rain: 0 })),
   list: [
     { act: "sleep", days: 1 },
-    { act: "answer", did: "no", said: 0 },
+    { act: "open", said: 0 },
     { act: "sleep", days: 20 },
     { act: "correct", days: 1, rain: 0, said: 0 },
   ] as Act[],
 };
 
 test("known: a day short is forgotten after more days away than the forecast serves", () => {
-  walk(away.weather, away.list, { days: 1, rain: 0 }, false, new Set());
+  const checked = new Set<string>();
+  walk(away.weather, away.list, { days: 1, rain: 0 }, false, checked);
+  assert.ok(checked.has("correct after days away"), "the case no longer reaches its check");
 });
 
 /** The same use every day: the day no longer served is then taken at its true use. */
