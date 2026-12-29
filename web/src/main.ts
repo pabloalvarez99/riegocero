@@ -1,4 +1,6 @@
 import "./style.css";
+import { soilCheck } from "./soilcheck.ts";
+import { daysSince, readLast, type Last } from "./waited.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
@@ -6,7 +8,7 @@ import { cardText, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
-import { watchDay } from "./freshness.ts";
+import { chileDay, watchDay } from "./freshness.ts";
 import { instruction, tooSmall, turnsText } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
@@ -177,8 +179,21 @@ function ground(d: Data): { lat: number; lon: number; elevation_m: number } {
 async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const g = ground(d);
   const day = { ...f.day, latitude_deg: g.lat, elevation_m: g.elevation_m };
-  const irrigation = (d.plot ?? d.quick)?.irrigation ?? d.example!.irrigation;
-  d.today = { water: await computeWater(f.date, { day, irrigation }), asked: new Date(f.asked) };
+  const mine = d.plot ?? d.quick;
+  const irrigation = mine?.irrigation ?? d.example!.irrigation;
+  const water = await computeWater(f.date, { day, irrigation });
+  if (mine) write(lastKey(d), JSON.stringify({ date: f.date, since: irrigation.days_since_irrigation, wait: water.wait } satisfies Last));
+  d.today = { water, asked: new Date(f.asked) };
+}
+
+function lastKey(d: Data): string {
+  return d.quick ? "last:quick" : `last:${d.scene.id}`;
+}
+
+/** A new parcel, or the farmer deleting their data, replaces what the page remembered. */
+function forgetLast(d: Data): void {
+  write("last:quick", null);
+  write(`last:${d.scene.id}`, null);
 }
 
 /** Asks today's forecast, keeps it for the day and computes the irrigation on screen. */
@@ -423,6 +438,10 @@ function todaySection(d: Data): HTMLElement {
   const mine = d.own || d.quick !== undefined;
   const ask = (saved: Quick | null) =>
     quickForm(lang, d.comunas!, saved, async (q) => {
+      // Answering again does not water anything: a day the card said to wait still counts.
+      const since = daysSince(q.irrigation.days_since_irrigation, readLast(read("last:quick")), chileDay(new Date()));
+      q.irrigation = { ...q.irrigation, days_since_irrigation: since };
+      forgetLast(d);
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
       await useQuick(d, q).catch(() => {});
@@ -446,7 +465,7 @@ function todaySection(d: Data): HTMLElement {
       const box = el("section", "", "card");
       box.append(verdict);
       if (d.expired) box.append(el("p", tr("expired")));
-      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
+      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"), soilCheck(lang));
       if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
         again.type = "button";
@@ -463,6 +482,7 @@ function todaySection(d: Data): HTMLElement {
     const forget = el("button", tr("forgetAnswers"));
     forget.type = "button";
     forget.addEventListener("click", () => {
+      forgetLast(d);
       write("quick", null);
       write(forecastKey(d), null);
       useExample(d)
@@ -476,6 +496,7 @@ function todaySection(d: Data): HTMLElement {
   }
   draft ??= newDraft(scene);
   const steps = wizard(lang, scene, dem, draft, (plot) => {
+    forgetLast(d);
     write(`plot:${scene.id}`, JSON.stringify(plot));
     write("quick", null);
     usePlot(d, plot)
@@ -494,6 +515,7 @@ function todaySection(d: Data): HTMLElement {
     const forget = el("button", tr("forget"));
     forget.type = "button";
     forget.addEventListener("click", () => {
+      forgetLast(d);
       write(`plot:${scene.id}`, null);
       write(`forecast:${scene.id}`, null);
       draft = null;
@@ -563,7 +585,6 @@ function todayForm(d: Data): HTMLElement {
     l.htmlFor = id;
     const wrap = el("div", "", "field");
     wrap.append(l, i);
-    f.append(wrap);
     return i;
   };
   const days = number("today-days", "days", 60, "1");
@@ -572,7 +593,55 @@ function todayForm(d: Data): HTMLElement {
   ask.type = "submit";
   const failed = el("p");
   failed.setAttribute("role", "status");
-  f.append(ask, failed);
+  // Did you water yesterday? One tap when the answer is yes; the others ask only what they need.
+  const fields = [days.parentElement!, rain.parentElement!];
+  const answers = el("div", "", "ask-days");
+  answers.setAttribute("role", "group");
+  answers.setAttribute("aria-label", t(lang, "wateredAsk"));
+  const show = (withDays: boolean, withRain: boolean) => {
+    fields[0]!.hidden = !withDays;
+    fields[1]!.hidden = !withRain;
+    ask.hidden = !withDays && !withRain;
+  };
+  const answer = (label: Key, chosen: () => void) => {
+    const b = el("button", t(lang, label));
+    b.type = "button";
+    b.addEventListener("click", () => {
+      for (const other of answers.children) other.setAttribute("aria-pressed", String(other === b));
+      chosen();
+    });
+    b.setAttribute("aria-pressed", "false");
+    answers.append(b);
+  };
+  answer("wateredYes", () => {
+    days.value = "1";
+    rain.value = "0";
+    show(false, false);
+    f.requestSubmit();
+  });
+  answer("wateredNo", () => {
+    days.value = counted;
+    rain.value = "0";
+    show(true, false);
+    days.focus();
+  });
+  answer("wateredRain", () => {
+    days.value = counted;
+    rain.value = "";
+    show(true, true);
+    (counted ? rain : days).focus();
+  });
+  // After a wait the page knows a day more than the saved answer, and not whether it rained.
+  const today = chileDay(new Date());
+  const last = readLast(read(lastKey(d)));
+  let counted = "";
+  if (last?.wait && last.date < today) {
+    counted = String(daysSince(last.since, last, today));
+    f.append(el("p", t(lang, "waited", { d: day(last.date), n: counted }), "verdict"));
+  }
+  days.value = counted;
+  show(false, false);
+  f.append(el("p", t(lang, "wateredAsk"), "ask"), answers, ...fields, ask, failed);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     ask.disabled = true;
@@ -626,11 +695,16 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     if (short) {
       box.append(el("p", short, "verdict frost"));
     } else if (order) {
+      // Waiting: today nothing is done, and the figure below is tomorrow's.
+      if (w.wait) box.append(el("p", tr("waitHead"), "verdict"), el("p", tr("waitThen")));
+      if (w.wait && kind === "today") box.append(el("p", tr("waitReport")));
       const p = el("p", "", "minutes");
       p.append(el("span", tr(order.runs > 1 ? "runs" : "run", { n: order.runs }), "lead"), " ", el("span", order.figure, "big"), " ", el("span", order.unit));
       box.append(p);
-      const times = startTimes(w.pulses, w.minutes!.mid / w.pulses).map(clock);
-      box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
+      if (!w.wait) {
+        const times = startTimes(w.pulses, w.minutes!.mid / w.pulses).map(clock);
+        box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
+      }
       // How far off the figure may be, and what that leaves out.
       box.append(el("p", tr("mayErr", { p: w.error_pct }), "margin"));
     } else if (w.pulses === 0) {
@@ -638,6 +712,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
+    box.append(soilCheck(lang));
     const s = w.setup;
     const system = w.system ? tr(`system_${w.system}` as Key) : "";
     const q = kind === "today" ? data?.quick : undefined;
@@ -650,16 +725,16 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(el("p", tr("setup_emitters", v)));
     }
     box.append(el("p", s.days_since_irrigation === 1 ? tr("setup_yesterday") : tr("setup_since", { d: s.days_since_irrigation })));
-    if (w.fits && w.gross_mm) box.append(el("p", tr("mm", { v: num(lang, w.gross_mm.mid) })));
+    if (w.fits && !w.wait && w.gross_mm) box.append(el("p", tr("mm", { v: num(lang, w.gross_mm.mid) })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
     // Only the farmer's own parcel has a form to ask again with.
-    if (kind === "today" && w.fits && w.partial) box.append(el("p", tr("askTomorrow")));
+    if (kind === "today" && w.fits && !w.wait && w.partial) box.append(el("p", tr("askTomorrow")));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));
     }
   }
-  if (w?.fits) box.append(account(lang, w));
+  if (w?.fits && !w.wait) box.append(account(lang, w));
   // Printed on paper the card must still say what night it is about.
   box.append(el("p", kind === "example" ? `${tr("night")} ${day(night)}` : day(night), "print-only"));
   const print = el("button", tr("print"));

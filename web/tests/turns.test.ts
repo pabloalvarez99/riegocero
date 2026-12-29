@@ -114,3 +114,17 @@ test("the message carries the margin of its figure and stays one message", async
     }
   }
 });
+
+test("a figure for tomorrow says so in the message, which stays one message", async () => {
+  for (const change of [{}, { crop: "table_grape", days_since_irrigation: 30 }]) {
+    const w = { ...(await card(change)), wait: true };
+    for (const lang of ["es", "en"] as const) {
+      for (const kind of ["today", "exampleToday"] as const) {
+        const sms = cardText(lang, w.day, undefined, w, kind);
+        if (!w.fits) continue;
+        assert.match(sms, /Espera|Wait/);
+        assert.ok(sms.includes("+-30%") && sms.length <= 160, `${sms.length}: ${sms}`);
+      }
+    }
+  }
+});

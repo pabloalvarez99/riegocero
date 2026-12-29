@@ -99,7 +99,61 @@
       "example",
       "quick"
     ],
-    "es": "Eso no incluye lo que no sabemos de tu suelo, tu equipo ni la lluvia",
-    "en": "That leaves out what we do not know about your soil, your system and the rain"
+    "es": "Tu suelo y tu equipo pueden sumar más error",
+    "en": "Your soil and your system can add more error"
+  },
+  {
+    "id": "wait-today",
+    "why": "a figure that is tomorrow's must not be followed today",
+    "scenes": [
+      "wait"
+    ],
+    "es": "hoy no riegues",
+    "en": "do not water today",
+    "before": ".today .minutes"
+  },
+  {
+    "id": "wait-unless-rain",
+    "why": "the wait ends if the rain does not come",
+    "scenes": [
+      "wait"
+    ],
+    "es": "Si mañana no llovió",
+    "en": "If it has not rained by tomorrow",
+    "before": ".today .minutes"
+  },
+  {
+    "id": "rain-after-wait",
+    "why": "after a wait the rain that fell must be asked, or the card gives too much",
+    "scenes": [
+      "waited"
+    ],
+    "es": "Si llovió, toca «Llovió»",
+    "en": "If it rained, tap «It rained»",
+    "before": ".ask-days"
+  },
+  {
+    "id": "check-the-soil",
+    "why": "what saves the plant when the figure is wrong",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "wait"
+    ],
+    "es": "Revisa la humedad de la tierra",
+    "en": "Check how moist the soil is"
+  },
+  {
+    "id": "dry-soil-needs-water",
+    "why": "dry soil outranks the figure",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "wait"
+    ],
+    "es": "está seca. La planta puede necesitar agua",
+    "en": "it is dry. The plant may need water"
   }
 ]

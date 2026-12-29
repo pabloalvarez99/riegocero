@@ -110,3 +110,10 @@ the real efficiency and flow of the system, rain, and places outside that valley
 - Reading one field costs a few megabytes per date, because the files are tiled in blocks of
   1024 pixels (about 10 km). Too much for every visit on a poor signal.
 - `crates/terreno` is a subtree of the `terreno` repository at commit `18013863883981d8fc12932fd14db7363d6e4cfa`.
+
+## Soil moisture check (every card)
+
+`web/src/soilcheck.ts`: the two outcomes are a cut-down reading of "Estimating Soil Moisture by Feel
+and Appearance", USDA NRCS, as reproduced by University of Minnesota Extension
+(https://extension.umn.edu/irrigation/estimating-soil-moisture-feel-and-appearance-method), consulted
+2026-12-29. Wording and drawings are ours; no text or image is copied.

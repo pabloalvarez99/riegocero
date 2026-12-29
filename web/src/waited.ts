@@ -21,3 +21,14 @@ export function daysSince(answered: number, last: Last | null, today: string): n
   if (gap === 0) return last.since;
   return last.wait && gap > 0 ? Math.min(60, last.since + gap) : answered;
 }
+
+/** What was saved, or null when there is none or it cannot be trusted. */
+export function readLast(text: string | null): Last | null {
+  try {
+    const v = JSON.parse(text ?? "") as Partial<Last>;
+    const ok = typeof v.date === "string" && /^\d{4}-\d\d-\d\d$/.test(v.date) && Number.isFinite(v.since) && typeof v.wait === "boolean";
+    return ok ? (v as Last) : null;
+  } catch {
+    return null;
+  }
+}

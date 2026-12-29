@@ -26,9 +26,9 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 /** A forecast for today, so that the test needs no network and always has figures. */
-function forecast() {
+function forecast(rain) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-  const values = { temperature_2m_min: [14, "°C"], temperature_2m_max: [29, "°C"], dew_point_2m_mean: [12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"] };
+  const values = { temperature_2m_min: [rain ? 8 : 14, "°C"], temperature_2m_max: [rain ? 20 : 29, "°C"], dew_point_2m_mean: [rain ? 6 : 12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"], precipitation_sum: [rain ? 60 : 0, "mm"], precipitation_probability_max: [rain ? 100 : 0, "%"] };
   const answer = { daily_units: {}, daily: { time: [today] } };
   for (const [name, [v, unit]] of Object.entries(values)) {
     answer.daily[name] = [v];
@@ -42,6 +42,7 @@ const profile = mkdtempSync(join(tmpdir(), "safety-"));
 const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const failures = [];
 let checked = 0;
+let raining = false;
 try {
   let port;
   for (let i = 0; i < 200 && !port; i++) {
@@ -69,7 +70,7 @@ try {
         requestId: m.params.requestId,
         responseCode: 200,
         responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
-        body: forecast(),
+        body: forecast(raining),
       });
     }
   };
@@ -79,7 +80,13 @@ try {
       if (await run(expression)) return;
       await wait(100);
     }
-    throw new Error(`the page never showed ${what}`);
+    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}`);
+  };
+  // Page.navigate answers before the new page is there; a marker tells the old one apart.
+  const open = async () => {
+    await run("window.__old = true");
+    await send("Page.navigate", { url });
+    await until("!window.__old && document.readyState === 'complete'", "a new page");
   };
   await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }] });
   await send("Network.enable");
@@ -94,12 +101,24 @@ try {
     quick: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4));
-      await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('Ovalle')", "the reader's figure");
+      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('last:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the reader's figure");
     },
     "too-small": async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(1, 2));
-      await until("!!document.querySelector('.today .card .frost')", "the card with no figure");
+      await until("!!localStorage.getItem('last:quick') && !!document.querySelector('.today .card .frost')", "the card with no figure");
+    },
+    wait: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(8, 4));
+      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('last:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the figure for tomorrow");
+    },
+    waited: async () => {
+      await scenes.wait();
+      // The next day: the card that said to wait is yesterday's and its forecast is gone.
+      await run(`(()=>{const l=JSON.parse(localStorage.getItem('last:quick'));const y=new Date(Date.parse(l.date)-86400000).toISOString().slice(0,10);localStorage.setItem('last:quick',JSON.stringify({...l,date:y}));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`);
+      await open();
+      await until("document.querySelector('#today-days')?.value === '2'", "the question about rain, with the waited day counted");
     },
   };
 
@@ -108,10 +127,10 @@ try {
       for (const [scene, reach] of Object.entries(scenes)) {
         await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
         await send("Page.bringToFront");
-        await send("Page.navigate", { url });
-        await until("document.readyState === 'complete'", "itself");
+        raining = scene.startsWith("wait");
+        await open();
         await run(`localStorage.clear(); localStorage.setItem('lang', '${lang}')`);
-        await send("Page.navigate", { url });
+        await open();
         await until(`document.documentElement.lang.startsWith('${lang}') && !!document.querySelector('.today')`, "today");
         await reach();
         for (const w of warnings.filter((w) => w.scenes.includes(scene))) {
