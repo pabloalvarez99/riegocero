@@ -328,9 +328,19 @@ try {
   await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the card to print");
   await send("Emulation.setEmulatedMedia", { media: "print" });
   const paper = await run(`(()=>{let seen;window.print=()=>{const box=document.querySelector('.card.printing');const see=(q)=>{const e=box.querySelector(q);return !!e&&e.checkVisibility()};seen=['.minutes','.soil-check figcaption','.print-only'].filter((q)=>!see(q))};document.querySelector('.today .card .buttons button').click();return seen})()`);
-  await send("Emulation.setEmulatedMedia", { media: "" });
   checked++;
   if (!paper || paper.length) failures.push(`the printed card lacks: ${paper}`);
+  // Every word on the sheet is 12 points (16px) or more, and the card fits one A4.
+  await run("window.print=()=>{};document.body.classList.add('print-one');document.querySelector('.today .card').classList.add('printing')");
+  const small = await run(`(()=>{const out=[];const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=walk.nextNode());){const e=n.parentElement;if(!n.textContent.trim()||!e.checkVisibility()||e.closest('script'))continue;const px=parseFloat(getComputedStyle(e).fontSize);if(px<16)out.push(px+'px '+n.textContent.trim().slice(0,40))}return out.slice(0,5).join(' | ')})()`);
+  checked++;
+  if (small) failures.push(`printed under 12 points: ${small}`);
+  const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.69 });
+  const sheets = (Buffer.from(data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  checked++;
+  if (sheets !== 1) failures.push(`the printed card takes ${sheets} sheets`);
+  await run("document.body.classList.remove('print-one');document.querySelector('.today .card').classList.remove('printing')");
+  await send("Emulation.setEmulatedMedia", { media: "" });
   // Outside the reviewed area, what is copied says so too.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();
