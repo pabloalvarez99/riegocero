@@ -211,7 +211,8 @@ try {
       { act: "answer", did: "no" },
       { act: "correct", days: 1 },
       { act: "not wet" },
-      { act: "change answers" },
+      // To drippers so slow that the debt below never fits in a day, whatever was drawn before.
+      { act: "change answers", drippers: 2, litres: 2 },
       // So much short that it does not fit in a day: the card says none, and none is taken as watered.
       { act: "correct", days: 11 },
       { days: 20 },
@@ -287,8 +288,8 @@ try {
         await settle();
         trail.push("not wet");
       } else if (act === "change answers") {
-        const drippers = pick([2, 4, 8, 12]);
-        const litres = pick([2, 4, 8]);
+        const drippers = forced ? forced.drippers : pick([2, 4, 8, 12]);
+        const litres = forced ? forced.litres : pick([2, 4, 8]);
         await run(answers(drippers, litres));
         await settle();
         await card();
