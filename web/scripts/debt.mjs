@@ -174,7 +174,7 @@ try {
     return there;
   };
 
-  /** The use of one day, read from what eleven days without water leave short. */
+  /** The use of one day, read from what three days without water leave short. */
   let use;
   const past = () => served().slice(0, -1).map((date) => ({ date, etc_mm: use, rain_mm: rainOn(date) }));
 
@@ -189,8 +189,8 @@ try {
     await run(answers(8, 4));
     await until("!!localStorage.getItem('ledger:quick')", "the first card");
     await settle();
-    if (!(await correct(11, 0))) throw new Error("no form to correct the date");
-    use = (await ledger()).owed0_mm / 10;
+    if (!(await correct(3, 0))) throw new Error("no form to correct the date");
+    use = (await ledger()).owed0_mm / 2;
     if (!(use > 1)) throw new Error(`no use to speak of: ${use}`);
 
     // What the last card had short, as computed then.
@@ -204,14 +204,31 @@ try {
       if (l.log.at(-1)?.date === today()) shown = owed(l, past(), today());
     };
     await remember();
+    // Every walk first goes through each act once, in an order where each has something to compare,
+    // and then wanders. An act the script asks for and the page does not offer is a failure.
+    const script = [
+      { days: 1 },
+      { act: "answer", did: "no" },
+      { act: "correct", days: 1 },
+      { act: "not wet" },
+      { act: "change answers" },
+      // So much short that it does not fit in a day: the card says none, and none is taken as watered.
+      { act: "correct", days: 11 },
+      { days: 20 },
+      { act: "correct", days: 1 },
+      { act: "clock back" },
+      { act: "wet" },
+      { act: "open" },
+    ];
     const trail = [];
-    for (let step = 0; step < 14; step++) {
+    for (let step = 0; step < script.length + 8; step++) {
+      const forced = script[step];
       const l = await ledger();
       const state = status(l, today());
       const yesterday = l.log.find((e) => e.date === dayBefore(today()));
       const last = l.log.at(-1);
       // Days pass between most acts; the clock sometimes goes back.
-      const passing = random() < 0.45 ? pick([1, 1, 1, 1, 2, 3, 20]) : 0;
+      const passing = forced ? (forced.act ? 0 : forced.days) : random() < 0.45 ? pick([1, 1, 1, 1, 2, 3, 20]) : 0;
       if (passing) {
         ahead += passing;
         await run(`localStorage.setItem('test:ahead','${ahead}')`);
@@ -228,7 +245,11 @@ try {
       if (await offers(".today .card .did button:not([aria-pressed])")) can.push("wet", "not wet", "not wet", "not wet");
       // Half of the time the act checked least so far, so that none is left to luck.
       const wanting = [...can].sort((x, y) => checked.get(x === "correct" && state === "gap" ? "correct after days away" : x) - checked.get(y === "correct" && state === "gap" ? "correct after days away" : y));
-      const act = random() < 0.5 ? wanting[0] : pick(can);
+      const act = forced ? forced.act : random() < 0.5 ? wanting[0] : pick(can);
+      if (!can.includes(act)) {
+        failures.push(`walk ${walk}: the page does not offer «${act}» after: ${trail.join("; ")}`);
+        break;
+      }
       let before = await short();
       let allowed = 0;
       let what = act;
@@ -237,16 +258,18 @@ try {
         await card();
         trail.push("open");
       } else if (act === "answer") {
-        const i = pick([0, 1, 2, 2, 2]);
+        const i = forced ? ["yes", "less", "no"].indexOf(forced.did) : pick([0, 1, 2, 2, 2]);
         const did = ["yes", "less", "no"][i];
-        allowed = yesterday.said_net_mm * Math.max(0, SHARE[did] - SHARE[yesterday.did ?? "yes"]);
+        // Negative when less went in than was taken: that much must be owed again, less the rain.
+        allowed = yesterday.said_net_mm * (SHARE[did] - SHARE[yesterday.did ?? "yes"]);
+        if (allowed < 0) allowed = Math.min(0, allowed + effectiveRain(rainOn(yesterday.date)));
         await run(`document.querySelectorAll('.today .did button[aria-pressed]')[${i}].click()`);
         await settle();
         await card();
         trail.push(`answer ${did}`);
       } else if (act === "correct") {
-        const days = pick([0, 1, 1, 2, 5, 7]);
-        const rain = pick([0, 0, 0, 15]);
+        const days = forced ? forced.days : pick([0, 1, 1, 2, 5, 7]);
+        const rain = forced ? 0 : pick([0, 0, 0, 15]);
         if (state === "gap") {
           what = "correct after days away";
           before = shown;
