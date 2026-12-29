@@ -13,13 +13,14 @@ compares amounts of water; it does not say which amount the crop needed.
 | Mandarin, Camarico, 2007-09 | 8,173 | 10,561 | 1.29 | 0.79 |
 | Avocado, Sotaquí, 2006-09 | 11,059 | 12,066 | 1.09 | 0.87 |
 | Avocado, Huallillinga, 2007-09 | 10,350 | 11,862 | 1.15 | 0.66 |
-| Avocado, Tabalí, 2008-09 | 7,158 | 11,621 | 1.62 | not given |
+| Avocado, Tabalí, 2008-09 | 7,158 | 11,621 | 1.62 | 0.57 |
 | Table grape, Santa María, 1998-2000 | 5,428 to 5,438 | 9,543 to 9,597 | 1.76 | not given |
 
 Mandarins and avocados: what the grower applied (treatment T1) on drip, Limarí, from
 [INIA Boletín 240](https://biblioteca.inia.cl/handle/20.500.14001/7513) (Osorio and others, 2012,
-tables 6 and 28). The bulletin reports that cutting that water to 75 or 50% lowered yield by a
-varying amount, more in the first season than in the second. Table grape: Thompson Seedless on an
+tables 6 and 28). Cutting that water to 75 or 50%: for mandarins the bulletin reports a varying
+loss of yield, larger in the first season; for avocado it lowered yield at Huallillinga and Tabalí
+and not at Sotaquí, and the bulletin calls the response unclear and erratic. Table grape: Thompson Seedless on an
 overhead trellis, [Sellés and others, Agricultura Técnica 63(2), 2003](https://oes.chileanjar.cl/files/V63I2A07_es.pdf)
 (table 2; all three treatments applied the same total, with a crop coefficient of 0.25 to 0.7).
 

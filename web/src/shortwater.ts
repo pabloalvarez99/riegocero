@@ -102,8 +102,8 @@ const NONE = {
   en: "We found no source for this crop. Ask your adviser before cutting.",
 };
 const AVOCADO = {
-  es: "En palto no conocemos un momento seguro para recortar: en el Limarí, regar 75 o 50 % bajó la producción (INIA, Boletín 240).",
-  en: "For avocado we know no safe moment to cut: in Limarí, watering 75 or 50% lowered the crop (INIA, Boletín 240).",
+  es: "En palto no conocemos un momento seguro para recortar: en tres ensayos en el Limarí, regar menos bajó la producción en dos y no en uno, con resultados muy variables (INIA, Boletín 240).",
+  en: "For avocado we know no safe moment to cut: in three Limarí trials, less water lowered the crop in two and not in one, with very uneven results (INIA, Boletín 240).",
 };
 const LABEL = {
   es: { keep: "Que no falte: ", less: "Donde menos duele: ", none: "La fuente no señala un momento seguro para recortar.", note: "Es información de ensayos, no una orden; en tu huerto puede ser distinto." },

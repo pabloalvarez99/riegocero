@@ -22,7 +22,7 @@ Sellés), table 1 and the chapter of each species. Avocado:
 | Walnut | Fruit growth, kernel filling | Not established | No field trials |
 | Almond | Fruit growth, kernel filling | End of shoot growth to harvest, with a yield loss | One Spanish trial |
 | Kiwi | Set to ripening | Not stated | — |
-| Avocado | — | No safe moment known | Cuts lowered yield in Limarí |
+| Avocado | — | No safe moment known | Three Limarí trials: less water lowered yield in two, not in one; very uneven |
 | Blueberry, alfalfa, tomato, potato | — | No source found | — |
 
 The bulletin is about twenty years old and much of it reports foreign trials. For FAO's account by
