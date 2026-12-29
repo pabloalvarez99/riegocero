@@ -3,6 +3,8 @@ import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, sta
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
+import { saltNote } from "./salt.ts";
+import { shortWater, SOURCE as SHORT_SOURCE } from "./shortwater.ts";
 import { notReviewed } from "./reviewed.ts";
 import { SOURCE as SOIL_SOURCE } from "./soilmap.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
@@ -882,7 +884,15 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
-    box.append(el("p", cropSource(lang, w.crop), "soft"));
+    box.append(el("p", cropSource(lang, w.crop), "soft"), el("p", saltNote(lang), "soft salt"));
+    // For whoever has less water than this: what trials found, for who asks.
+    const less = el("details", "", "short-water");
+    const from = el("a", tr("shortSource"));
+    from.href = w.crop === "avocado" ? "https://biblioteca.inia.cl/handle/20.500.14001/7513" : SHORT_SOURCE;
+    const origin = el("p", "", "soft");
+    origin.append(from);
+    less.append(el("summary", tr("lessWater")), ...shortWater(lang, w.crop).map((line) => el("p", line)), origin);
+    box.append(less);
     const trial = el("p");
     const protocol = el("a", tr("tryOneRow"));
     protocol.href = "./prueba-en-campo.html";
