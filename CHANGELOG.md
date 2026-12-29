@@ -15,3 +15,13 @@ The count used 60 of every 100 litres reaching the roots in furrows.
 The page did have a step of its own, with a record: with drippers just short of the crop's use, slightly warmer weather
 could turn about a day's run into "this system cannot keep up", with a number of hours that included the shortfall.
 No irrigation time was shown there. The same change removes it.
+
+### Furrow irrigation asks for a third more water (29 December 2026)
+
+The card now takes 45 of every 100 litres applied in furrows to reach the roots, not 60, so for the same water to put
+back it asks for a third more. 45 is the figure the Comisión Nacional de Riego uses
+([sources](DATA.md)); 60 came from a general FAO manual and was wrongly credited to an INDAP table.
+
+This changes the largest "less" case above (table grape at Peumo, clay, furrow, 30 days without water). Before the two
+changes the card asked for 155 mm gross; after the first one, 121 mm; now, 161 mm. It puts back 72 of the 93 mm missing
+and keeps the other 21 counted as short.
