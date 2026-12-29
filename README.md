@@ -30,7 +30,12 @@ Para quien tiene un huerto chico y no tiene sensores ni estación del tiempo. Di
 
 Es una comparación con el clima de esas temporadas, no una prueba en terreno.
 
+**Cuándo se queda corta:**
+- En un huerto muy denso puede necesitar **15 a 20 % más** agua de la que dice ([detalle](DATA.md#crop-coefficients)).
+- Si pasan 7 días sin agua (riego por turnos), al volver pide solo el **49 %** de lo que la planta gastó desde el riego anterior: cerca de la mitad. Con 4 días, el 70 %; con 2, el 86 %. En la simulación, casi todas las parcelas (94 %) pasaron sed en algún momento con 7 días ([detalle](docs/water-turns.md)).
+
 **Además:**
+- En una temporada simulada gastó 16,5 % más agua de la que usó el cultivo (14,9 % escurrió bajo las raíces), con 0,6 días de sed en promedio y algunos casos mucho peores ([detalle](docs/season-test.md)).
 - El total del día casi no se distingue de una multiplicación simple ([detalle](docs/dose-comparison.md)).
 - Solo por el pronóstico del tiempo puede errar en torno a 30 % ([detalle](DATA.md#how-far-the-cards-figure-may-be-off)).
 - Las heladas siguen apagadas porque el cálculo deja pasar cerca de 4 de cada 10 y 7 de cada 8 alarmas serían falsas ([detalle](docs/frost-simple.md)).
@@ -39,6 +44,7 @@ Es una comparación con el clima de esas temporadas, no una prueba en terreno.
 
 - **No considera la sal** del agua ni del suelo ([detalle](docs/saline-water.md)).
 - No avisa heladas.
+- No considera el riego por turnos.
 - No pregunta cuánta sombra da tu huerto: si es joven o abierto, pide de más.
 - No mide tus goteros ni tu tierra, y no reemplaza a tu asesor de riego.
 
@@ -58,7 +64,7 @@ npm ci
 npm run dev
 ```
 
-Todas las pruebas: `./ci.sh`.
+Todas las pruebas: `./ci.sh` (pide además Python 3 y Chromium).
 
 ## Licencia
 

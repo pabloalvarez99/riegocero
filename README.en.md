@@ -30,7 +30,12 @@ For small growers with no soil sensors or weather station. It says how many minu
 
 This compares calculations with those seasons' weather. It is not a field test.
 
+**When it falls short:**
+- A very dense orchard can need **15 to 20 % more** water than it says ([details](DATA.md#crop-coefficients)).
+- After 7 days without water (water by turns), it asks for only **49 %** of what the crop used since the last turn: about half. After 4 days, 70 %; after 2, 86 %. In the simulation, nearly all plots (94 %) went thirsty at some point with 7 days ([details](docs/water-turns.md)).
+
 **Also:**
+- In a simulated season it gave 16.5 % more water than the crop used (14.9 % drained below the roots), with 0.6 thirsty days on average and a few far worse cases ([details](docs/season-test.md)).
 - The daily amount is close to a simple multiplication ([details](docs/dose-comparison.md)).
 - The weather forecast alone can put it off by about 30 % ([details](DATA.md#how-far-the-cards-figure-may-be-off)).
 - Frost warnings stay off because the model misses about 4 in 10 frosts and 7 in 8 alarms would be false ([details](docs/frost-simple.md)).
@@ -39,6 +44,7 @@ This compares calculations with those seasons' weather. It is not a field test.
 
 - **It does not consider salt** in water or soil ([details](docs/saline-water.md)).
 - It gives no frost warnings.
+- It does not handle water by turns.
 - It does not ask how much shade your orchard casts: young or open orchards get too much.
 - It does not measure your drippers or soil, and does not replace an irrigation adviser.
 
@@ -58,7 +64,7 @@ npm ci
 npm run dev
 ```
 
-All checks: `./ci.sh`.
+All checks: `./ci.sh` (also needs Python 3 and Chromium).
 
 ## License
 
