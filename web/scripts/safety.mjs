@@ -38,13 +38,19 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${server.address().port}${BASE}`;
 
 /** A forecast for today, so that the test needs no network and always has figures. */
-function forecast(rain) {
+function forecast(rain, fellBefore) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
   const values = { temperature_2m_min: [rain ? 8 : 14, "°C"], temperature_2m_max: [rain ? 17 : 29, "°C"], dew_point_2m_mean: [rain ? 6 : 12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"], precipitation_sum: [rain ? 60 : 0, "mm"], precipitation_probability_max: [rain ? 100 : 0, "%"] };
   const answer = { daily_units: {}, daily: { time: [today] } };
   for (const [name, [v, unit]] of Object.entries(values)) {
     answer.daily[name] = [v];
     answer.daily_units[name] = unit;
+  }
+  // Six days before, with 30 mm two days ago, for the test of rain the orchard did not get.
+  if (fellBefore) {
+    const before = [6, 5, 4, 3, 2, 1].map((n) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10));
+    answer.daily.time = [...before, today];
+    for (const [name, [v]] of Object.entries(values)) answer.daily[name] = [...before.map((_, i) => (name === "precipitation_sum" ? (i === 4 ? 30 : 0) : v)), v];
   }
   return Buffer.from(JSON.stringify(answer)).toString("base64");
 }
@@ -56,6 +62,7 @@ const failures = [];
 let checked = 0;
 let current = "es";
 let raining = false;
+let fellBefore = false;
 /** Requests the page made to the photo provider. */
 let asked = 0;
 let attackForecast;
@@ -95,7 +102,7 @@ try {
         responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
         body: attackForecast
           ? Buffer.from(JSON.stringify(attackForecast(new URL(m.params.request.url)))).toString("base64")
-          : forecast(raining),
+          : forecast(raining, fellBefore),
       });
     }
   };
@@ -134,7 +141,7 @@ try {
   await send("Network.setBypassServiceWorker", { bypass: true });
 
   const answers = (drippers, litres, comuna = 'Ovalle', crop = 'citrus') =>
-    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('since','1');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
   /** The reader's card to water, left unanswered and made `ago` days old. */
   const dated = async (ago) => {
     await scenes.quick();
@@ -407,6 +414,118 @@ try {
   if (!/toca regar/.test(bare) || !/Monitor de heladas/.test(bare) || /^English$/m.test(bare)) failures.push(`without the script: ${bare.slice(0, 200)}`);
   await send("Emulation.setScriptExecutionDisabled", { value: false });
   await open();
+  // Without knowing when it was last watered there are no hours, only the hand test and what next.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the question of the last watering");
+  // On to that question, as a reader gets there.
+  const onward = "[...document.querySelectorAll('.quick button')].find((b) => b.textContent === 'Siguiente').click()";
+  await run("(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value})()");
+  await run(onward);
+  await run("(()=>{const c=document.querySelector('#quick-crop');c.value='citrus';c.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await run(onward);
+  for (const [label, said] of [["No sé", /toca regar.*regaste ayer/s], ["Más de 7 días", /no te damos horas/], ["Hoy", /espera a mañana.*termina de regar/]]) {
+    const got = await run(`(()=>{[...document.querySelectorAll('.when button')].find((b) => b.textContent === '${label}').click();const q=document.querySelector('.quick');return [q.querySelector('.hand').textContent, [...q.querySelectorAll('button')].some((b) => /Siguiente|Calcular/.test(b.textContent) && !b.hidden && b.closest('.field') === null && b.parentElement === q)]})()`);
+    checked++;
+    if (!said.test(got[0]) || got[1]) failures.push(`last watering «${label}»: ${got}`);
+  }
+  // Three days without water ask for more than one, and the card says how long it has been.
+  const hours = [];
+  for (const since of [1, 3]) {
+    await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+    await open();
+    await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the form again");
+    await run(answers(8, 4).replace("set('since','1')", `set('since','${since}')`));
+    await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .card .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", `the card ${since} days after`);
+    hours.push(await run("(()=>{const m=document.querySelector('.today .card .minutes');return [Number(m.querySelector('.lead').textContent.match(/\\d+/)[0]) * parseFloat(m.querySelector('.big').textContent.replace(',','.')), document.querySelector('.today .card').textContent]})()"));
+  }
+  checked++;
+  if (!(hours[1][0] > hours[0][0]) || !hours[1][1].includes("hace 3 días")) failures.push(`three days without water: ${hours[0][0]} then ${hours[1][0]}`);
+  // More than a week, however it is said, leaves no hours on the page and gives the true reason.
+  const noHours = async (what) => {
+    await wait(500);
+    const [figure, text] = await run("[!!document.querySelector('.today .minutes'), document.querySelector('.today .card').textContent]");
+    checked++;
+    if (figure || !/más de 7 días/.test(text) || /Falta el pronóstico/.test(text)) failures.push(`${what}: ${figure} ${text.slice(0, 300)}`);
+  };
+  const oneDay = "(()=>{const i=document.querySelector('#today-days');i.value='1';document.querySelector('#today-rain').value='0';i.form.querySelector('button[type=submit]').click()})()";
+  await dated(20);
+  await until("!!document.querySelector('#today-days')", "asked again after twenty days");
+  await run("(()=>{const i=document.querySelector('#today-days');i.value='20';document.querySelector('#today-rain').value='0';i.form.querySelector('button[type=submit]').click()})()");
+  await noHours("twenty days, over a record");
+  await run(oneDay);
+  await until("!!document.querySelector('.today .minutes')", "hours again after a day");
+  // Correcting a card with its hours takes them away, also after opening the page again.
+  await run("document.querySelector('#today-days').closest('details')?.setAttribute('open','')");
+  await run("(()=>{const i=document.querySelector('#today-days');i.value='20';i.dispatchEvent(new Event('input',{bubbles:true}))})()");
+  await noHours("twenty typed, no button pressed");
+  await run(oneDay);
+  await until("!!document.querySelector('.today .minutes')", "hours back after typing");
+  await run("document.querySelector('#today-days').closest('details')?.setAttribute('open','')");
+  await run("[...document.querySelectorAll('.today form button')].find((b) => b.textContent === 'No sé cuándo regué').click()");
+  await noHours("«No sé cuándo regué»");
+  await open();
+  await until("!!document.querySelector('.today .card') && !!document.querySelector('#quick-since')", "opened again");
+  await noHours("opened again after correcting");
+  await run(oneDay);
+  await until("!!document.querySelector('.today .minutes')", "hours back");
+  await run("[...document.querySelectorAll('.when button')].find((b) => b.textContent === 'Más de 7 días').click()");
+  await noHours("answers changed to more than a week");
+  // No record and a date gone old: the reason is the date, not a missing forecast.
+  await run("(()=>{const q=JSON.parse(localStorage.getItem('quick'));q.watered=new Date(Date.now()-10*86400000).toISOString().slice(0,10);localStorage.setItem('quick',JSON.stringify(q));localStorage.removeItem('ledger:quick')})()");
+  await open();
+  await until("!!document.querySelector('.today .card') && !!document.querySelector('#quick-since')", "opened with an old date");
+  await noHours("an old date and no record");
+  // A drawn parcel follows the same rule.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await scenes.draw();
+  await run(`(()=>{const c=document.querySelector('.wizard canvas');const key=(k,n=1)=>{while(n--)c.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}))};key('Enter');key('ArrowRight',4);key('Enter');key('ArrowDown',4);key('Enter');[...document.querySelectorAll('.wizard button')].find((b)=>b.textContent==='Siguiente').click()})()`);
+  await until("!!document.querySelector('#plot-crop')", "the crop of a drawn parcel");
+  await run(`(()=>{const set=(id,v)=>{const e=document.querySelector(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};set('#plot-crop','citrus');set('#plot-stage','mid');document.querySelector('.wizard form').requestSubmit()})()`);
+  await until("!!document.querySelector('#plot-days_since_irrigation')", "the last step of a drawn parcel");
+  await run(`(()=>{const set=(id,v)=>{const e=document.querySelector(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};set('#plot-system','unknown');set('#plot-soil','unknown');set('#plot-days_since_irrigation','20');set('#plot-rain_mm','0');document.querySelector('.wizard form').requestSubmit()})()`);
+  await until("/más de 7 días/.test(document.querySelector('.today .card')?.textContent ?? '')", "a drawn parcel without water for twenty days");
+  await noHours("a drawn parcel");
+  // Rain the model gave is said, with its day, and can be taken back at once.
+  fellBefore = true;
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the form before rain");
+  await run(answers(8, 4).replace("set('since','1')", "set('since','4')"));
+  await until("!!document.querySelector('.today .card') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the card after rain");
+  const wet = await run("[document.querySelector('.today .card').textContent, JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm]");
+  checked++;
+  if (!/dio lluvia para Ovalle[^.]*30 mm el/.test(wet[0]) || /lluvia tampoco/.test(wet[0])) failures.push(`the rain taken off is not said: ${wet[0].slice(0, 500)}`);
+  await run("[...document.querySelectorAll('.today .card button')].find((b) => b.textContent === 'En mi huerto no llovió').click()");
+  await wait(1500);
+  const notHere = await run("[document.querySelector('.today .card').textContent, JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm]");
+  checked++;
+  if (/dio lluvia/.test(notHere[0]) || !(notHere[1] > wet[1])) failures.push(`no rain on my orchard: ${wet[1]} then ${notHere[1]}`);
+  fellBefore = false;
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the form again after rain");
+  await run(answers(8, 4));
+  await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .minutes')", "a card again");
+  // Changing the answers on the same crop and comuna forgives nothing that was short.
+  await run("(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));l.owed0_mm=15;localStorage.setItem('ledger:quick',JSON.stringify(l))})()");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the form under the card");
+  await run(answers(8, 4));
+  await wait(1500);
+  const still = await run("JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm");
+  checked++;
+  if (!(still >= 15)) failures.push(`answers changed, the water short was forgiven: ${still}`);
+  // A card left unanswered after the date now given was not watered.
+  await run("(()=>{const d=new Date(Date.parse(new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'})+'T12:00:00Z')-86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify({owed0_mm:30,log:[{date:d,said_net_mm:10,did:null}]}))})()");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.ask-days')", "the unanswered card and the form");
+  await run(answers(8, 4).replace("set('since','1')", "set('since','3')"));
+  await wait(1500);
+  const unanswered = await run("JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm");
+  checked++;
+  if (!(unanswered >= 30)) failures.push(`an unanswered card taken as watered: ${unanswered}`);
   // The message to WhatsApp carries the figure and no place.
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
