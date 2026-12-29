@@ -1,9 +1,9 @@
 import "./style.css";
-import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected } from "./history.ts";
+import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected, foundWet } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
-import { soilCheck } from "./soilcheck.ts";
+import { soilCheck, soilWords } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
 import { comunaName } from "./comunaname.ts";
 import { NOT_YET, PREVIEW_STAGES, previewRange, previewRequest, previewText } from "./preview.ts";
@@ -862,6 +862,32 @@ function todayForm(d: Data): HTMLElement {
   return f;
 }
 
+/**
+ * What was short is forgiven only by the hand in the soil. «No», or no answer, keeps it; the
+ * answer is about this card and is not remembered for another.
+ */
+function isItWet(d: Data): HTMLElement {
+  const tr = (k: Key) => t(lang, k);
+  const box = el("div", "", "did");
+  const soil = (d.plot ?? d.quick)?.irrigation.soil;
+  box.append(el("p", tr("wetAsk"), "ask"), el("p", soilWords(lang, soil).has));
+  const answers = el("div", "", "ask-days");
+  answers.setAttribute("role", "group");
+  answers.setAttribute("aria-label", tr("wetAsk"));
+  const wet = el("button", tr("wetYes"));
+  wet.type = "button";
+  wet.addEventListener("click", () => {
+    write(ledgerKey(d), JSON.stringify(foundWet()));
+    refresh(d, wet);
+  });
+  const dry = el("button", tr("wetNo"));
+  dry.type = "button";
+  dry.addEventListener("click", () => box.replaceChildren(el("p", tr("wetKept"))));
+  answers.append(wet, dry);
+  box.append(answers);
+  return box;
+}
+
 /** «Did you water yesterday what it said?» One tap answers and asks for today's figure. */
 function didYouWater(d: Data, ledger: Ledger, before: Ledger["log"][number]): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
@@ -1061,7 +1087,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     if (kept?.noPast) box.append(el("p", tr("noPast"), "verdict"));
     if (kept?.noRain) box.append(el("p", tr("noRain"), "verdict"));
     if (kept?.rainWhen) box.append(el("p", tr("rainWhen"), "verdict"));
-    if (kept?.owedKept) box.append(el("p", tr("owedKept"), "verdict"));
+    if (kept?.owedKept) box.append(el("p", tr("owedKept"), "verdict"), ...(data ? [isItWet(data)] : []));
     if (w.fits && !w.wait && w.gross_mm) box.append(el("p", tr("mm", { v: num(lang, w.gross_mm.mid) })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
     // Only the farmer's own parcel has a form to ask again with.

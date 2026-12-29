@@ -213,6 +213,22 @@ try {
       await run("(()=>{document.querySelector('#today-days').value='1';document.querySelector('#today-rain').value='0';document.querySelector('#today-days').form.requestSubmit()})()");
       await until("/lo que faltaba|what was missing/.test(document.querySelector('.today .card')?.textContent ?? '') && JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm >= 29", "the card that keeps what was short");
     },
+    "corrected-wet": async () => {
+      const owed0 = "JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm";
+      const said = "JSON.parse(localStorage.getItem('ledger:quick')).log.at(-1).said_net_mm";
+      const press = (i) => run(`[...document.querySelectorAll('.today .card .did button')][${i}].click()`);
+      await scenes.corrected();
+      // Unanswered, and after a reload: nothing is forgiven.
+      await open();
+      await until(`document.querySelectorAll('.today .card .did button').length === 2 && ${owed0} >= 29`, "the question, still owing");
+      const owing = await run(said);
+      await press(1);
+      if (!(await run(`${owed0} >= 29 && ${said} === ${owing}`))) throw new Error("«no» forgave water");
+      await open();
+      await until("document.querySelectorAll('.today .card .did button').length === 2", "the question again");
+      await press(0);
+      await until(`${owed0} === 0 && ${said} < ${owing} && !document.querySelector('.today .card .did') && !!document.querySelector('.today .card .minutes')`, "the day's use once the soil is wet");
+    },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4, "Temuco"));
