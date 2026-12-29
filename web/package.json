@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "lint": "tsc --noEmit",
+    "test:safety": "node scripts/safety.mjs",
     "test": "node --experimental-strip-types --test 'tests/*.test.ts'",
     "wasm": "cargo build --locked --release --target wasm32-unknown-unknown -p riegocero-bindings --target-dir ../target && mkdir -p src/generated && cp ../target/wasm32-unknown-unknown/release/riegocero_bindings.wasm src/generated/engine.wasm",
     "predev": "npm run wasm",

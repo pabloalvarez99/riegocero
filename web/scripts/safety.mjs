@@ -1,0 +1,159 @@
+// The words in safety.json protect people. This opens the built page in Chromium, on a phone and
+// on a desktop, in both languages, and fails when one of them is missing, cannot be seen, or sits
+// below the thing it warns about. Run `npm run build` first.
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+
+const root = new URL("../", import.meta.url).pathname;
+const warnings = JSON.parse(readFileSync(join(root, "safety.json"), "utf8"));
+const chromium =
+  process.env.CHROME ??
+  ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find((p) => existsSync(p));
+// Never skip: a check that does not run protects nothing.
+if (!chromium) throw new Error("no Chromium found; set CHROME");
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+const server = createServer((request, response) => {
+  const path = normalize(new URL(request.url, "http://x").pathname);
+  const file = join(root, "dist", path === "/" ? "index.html" : path);
+  if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+/** A forecast for today, so that the test needs no network and always has figures. */
+function forecast() {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+  const values = { temperature_2m_min: [14, "°C"], temperature_2m_max: [29, "°C"], dew_point_2m_mean: [12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"] };
+  const answer = { daily_units: {}, daily: { time: [today] } };
+  for (const [name, [v, unit]] of Object.entries(values)) {
+    answer.daily[name] = [v];
+    answer.daily_units[name] = unit;
+  }
+  return Buffer.from(JSON.stringify(answer)).toString("base64");
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const profile = mkdtempSync(join(tmpdir(), "safety-"));
+const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const failures = [];
+let checked = 0;
+try {
+  let port;
+  for (let i = 0; i < 200 && !port; i++) {
+    await wait(100);
+    try {
+      port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
+    } catch {}
+  }
+  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let id = 0;
+  const pending = new Map();
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      pending.set(++id, resolve);
+      ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => reject(new Error(`${method} did not answer`)), 30_000).unref();
+    });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id) pending.get(m.id)?.(m.result);
+    else if (m.method === "Fetch.requestPaused") {
+      send("Fetch.fulfillRequest", {
+        requestId: m.params.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
+        body: forecast(),
+      });
+    }
+  };
+  const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
+  const until = async (expression, what) => {
+    for (let i = 0; i < 300; i++) {
+      if (await run(expression)) return;
+      await wait(100);
+    }
+    throw new Error(`the page never showed ${what}`);
+  };
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }] });
+  await send("Network.enable");
+  await send("Network.setBypassServiceWorker", { bypass: true });
+
+  const answers = (drippers, litres) =>
+    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+  const scenes = {
+    example: async () => {
+      await until("!!document.querySelector('.today .minutes') && !!document.querySelector('.night-side')", "the example figure and night");
+    },
+    quick: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(8, 4));
+      await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('Ovalle')", "the reader's figure");
+    },
+    "too-small": async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(1, 2));
+      await until("!!document.querySelector('.today .card .frost')", "the card with no figure");
+    },
+  };
+
+  for (const lang of ["es", "en"]) {
+    for (const [screen, width, height] of [["phone", 360, 740], ["desktop", 1280, 900]]) {
+      for (const [scene, reach] of Object.entries(scenes)) {
+        await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+        await send("Page.bringToFront");
+        await send("Page.navigate", { url });
+        await until("document.readyState === 'complete'", "itself");
+        await run(`localStorage.clear(); localStorage.setItem('lang', '${lang}')`);
+        await send("Page.navigate", { url });
+        await until(`document.documentElement.lang.startsWith('${lang}') && !!document.querySelector('.today')`, "today");
+        await reach();
+        for (const w of warnings.filter((w) => w.scenes.includes(scene))) {
+          checked++;
+          const found = await run(`(()=>{
+            const w = ${JSON.stringify(w)};
+            const text = w[${JSON.stringify(lang)}];
+            const seen = (e) => {
+              const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+              return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width > 1 && r.height > 1
+                && r.left >= -1 && r.right <= innerWidth + 1 && parseFloat(s.fontSize) >= 11 && s.color !== 'rgba(0, 0, 0, 0)';
+            };
+            // The smallest elements that hold the whole text.
+            const holding = [...document.querySelectorAll('#app *')].filter((e) => e.textContent.includes(text)
+              && ![...e.children].some((c) => c.textContent.includes(text)));
+            if (!holding.length) return 'is missing';
+            let shown = holding.filter(seen);
+            if (!shown.length) return 'cannot be seen';
+            if (w.href) shown = shown.filter((e) => e.closest('a')?.href === w.href || [...(e.closest('p')?.querySelectorAll('a') ?? [])].some((a) => a.href === w.href && seen(a)));
+            if (!shown.length) return 'lacks its link to ' + w.href;
+            if (w.before) {
+              const target = document.querySelector(w.before);
+              if (!target) return 'has nothing to stand before: no ' + w.before;
+              const top = target.getBoundingClientRect().top;
+              if (!shown.some((e) => e.getBoundingClientRect().top < top)) return 'sits below ' + w.before;
+            }
+            return '';
+          })()`);
+          if (found !== "") failures.push(`${w.id}: ${found ?? "could not be checked"} [${lang}, ${screen}, ${scene}]`);
+        }
+      }
+    }
+  }
+  ws.close();
+} finally {
+  chrome.kill();
+  server.close();
+  await wait(300);
+  rmSync(profile, { recursive: true, force: true });
+}
+if (failures.length || !checked) {
+  console.error(`safety: ${failures.length} of ${checked} checks failed\n${failures.join("\n")}`);
+  process.exit(1);
+}
+console.log(`safety: ${checked} checks passed`);

@@ -15,4 +15,6 @@ if [ -f web/package.json ]; then
   npm run lint
   npm test
   npm run build
+  # The warnings that protect people, in a real browser.
+  npm run test:safety
 fi

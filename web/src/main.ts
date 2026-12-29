@@ -49,6 +49,9 @@ interface Data {
 /** Frost probability from which the page names an hour. */
 const ALERT = 0.3;
 
+/** Chile's weather office: the official word on frost. */
+const OFFICIAL_URL = "https://www.meteochile.gob.cl/";
+
 const app = document.querySelector<HTMLElement>("#app")!;
 const langButton = document.querySelector<HTMLButtonElement>("#lang")!;
 
@@ -431,6 +434,9 @@ function todaySection(d: Data): HTMLElement {
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
     const verdict = el("p", tr("noFrostToday"), "soft");
+    const office = el("a", "Dirección Meteorológica de Chile");
+    office.href = OFFICIAL_URL;
+    verdict.append(" ", office, ".");
     if (d.today) {
       const box = card(verdict, d.today.water, d.today.water.day, undefined, mine ? "today" : "exampleToday");
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -694,7 +700,7 @@ function day(iso: string): string {
 function official(): HTMLElement {
   const p = el("p", "", "soft");
   const a = el("a", t(lang, "official"));
-  a.href = "https://www.meteochile.gob.cl/";
+  a.href = OFFICIAL_URL;
   p.append(a);
   return p;
 }
