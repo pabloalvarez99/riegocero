@@ -1,30 +1,30 @@
 {
- "frost_engine_commit": "730568b",
+ "frost_engine_commit": "a890132",
  "stations": 27,
- "station_nights": 11793,
+ "station_nights": 11631,
  "frost_nights": 142,
- "evenings": 456,
+ "evenings": 450,
  "winters": [
   2024,
   2025,
   2026
  ],
  "minimum_temperature_mae_c": {
-  "common forecast": 3.1241192232680404,
-  "forecast + its usual error": 2.8838149987164625,
-  "ours": 2.5447272160166796
+  "common forecast": 3.110885994325509,
+  "forecast + its usual error": 2.876792830461209,
+  "ours": 2.5354408587870187
  },
  "minimum_temperature_bias_c": {
-  "common forecast": 1.8187994573051809,
-  "forecast + its usual error": 0.40775435325607245,
-  "ours": 0.49651781594781175
+  "common forecast": 1.8028093027254748,
+  "forecast + its usual error": 0.4063581436288775,
+  "ours": 0.3693483583461624
  },
  "frost_nights_caught_by_false_alarm_rate": {
   "common forecast": {
    "0.01": 15,
    "0.02": 32,
    "0.05": 63,
-   "0.1": 91,
+   "0.1": 89,
    "0.2": 110
   },
   "forecast + its usual error": {
@@ -35,11 +35,11 @@
    "0.2": 110
   },
   "ours": {
-   "0.01": 30,
+   "0.01": 28,
    "0.02": 55,
-   "0.05": 86,
-   "0.1": 108,
-   "0.2": 119
+   "0.05": 87,
+   "0.1": 106,
+   "0.2": 120
   }
  },
  "common_forecast_below_zero": {
@@ -49,14 +49,14 @@
  },
  "at_30_percent_probability": {
   "forecast + its usual error": {
-   "hits": 49,
-   "missed": 93,
-   "false_alarms": 344
+   "hits": 48,
+   "missed": 94,
+   "false_alarms": 332
   },
   "ours": {
-   "hits": 64,
-   "missed": 78,
-   "false_alarms": 320
+   "hits": 61,
+   "missed": 81,
+   "false_alarms": 324
   }
  },
  "by_winter": {
@@ -64,27 +64,27 @@
    "frost_nights": 61,
    "common forecast": 25,
    "forecast + its usual error": 26,
-   "ours": 38
+   "ours": 36
   },
   "2025": {
    "frost_nights": 33,
    "common forecast": 14,
    "forecast + its usual error": 14,
-   "ours": 16
+   "ours": 15
   },
   "2026": {
    "frost_nights": 48,
    "common forecast": 25,
    "forecast + its usual error": 27,
-   "ours": 28
+   "ours": 27
   }
  },
  "rule": {
   "false_alarm_rate": 0.05,
-  "difference_in_share_caught": 0.14084507042253522,
+  "difference_in_share_caught": 0.14788732394366197,
   "interval_95": [
-   0.0639909090909091,
-   0.21014608141788976
+   0.04891304347826087,
+   0.22379406307977726
   ],
   "warnings_allowed": true
  }

@@ -89,8 +89,12 @@ Ours beats both rivals, and the whole 95% interval of each difference is above z
 1.1 to 10.5 points of frost nights. **By the rule committed beforehand, warnings may be switched
 on. They have not been.**
 
+**«Ours» is the night physics plus a statistical fit** that uses where the station sits in the
+terrain. The test does not separate how much the physics adds.
+
 What that does not mean:
 
+- The interval resamples dates, not stations, and the spread between stations was not looked at.
 - It still misses 93 frost nights in 217, about 4 in 10.
 - At that threshold about 7 warnings in 10 (278 of 402) are followed by no frost.
 - The gain over the simple rivals is small, 12 or 13 frost nights, and the lower end of each

@@ -107,6 +107,8 @@ def main():
     difference = (at_rate["ours"][str(ALLOWED)] - at_rate[rival][str(ALLOWED)]) / total
     bounds = interval(scores["ours"], scores[rival], frost, dates, ALLOWED)
     phone_warns = raw_low < 0
+    warned = at_rate["ours"][str(ALLOWED)] + int(ALLOWED * (count - total))
+    false_share = int(ALLOWED * (count - total)) / warned
     commit = subprocess.run(["git", "log", "-1", "--format=%h", "--", "crates/frost"],
                             capture_output=True, text=True, cwd=DOCS.parent).stdout.strip()
     result = {
@@ -151,6 +153,10 @@ def main():
         f"usual error catches {at_rate[rival][str(ALLOWED)]}. Difference "
         f"{100 * difference:+.1f} points (95%: {100 * rule['interval_95'][0]:+.1f} to "
         f"{100 * rule['interval_95'][1]:+.1f}).", "",
+        "«Ours» is the night physics plus a statistical fit that uses where the station sits in the "
+        "terrain; this comparison does not separate how much the physics adds. These stations "
+        "were used to correct the engine: the test on unseen ones is in "
+        "[frost-holdout.md](frost-holdout.md).", "",
         "## Frost nights caught, at equal false alarms", "",
         "| False alarms on frost-free nights | " + " | ".join(names) + " |",
         "|---" * (len(names) + 1) + "|",
@@ -174,9 +180,8 @@ def main():
     for y, v in result["by_winter"].items():
         lines.append(f"| {y} | {v['frost_nights']} | " + " | ".join(str(v[n]) for n in names) + " |")
     lines += ["", "## Limits", "",
-              "- Provisional: the engine has two errors under correction (no sun after sunrise; "
-              "the soil starts at air temperature). No frost warning is to be switched on from these figures.",
-              "- Frost is rare: at equal false alarms of 5% most warnings, about 7 in 8 here, are followed by no frost.",
+              "- No frost warning is switched on.",
+              f"- Frost is rare: at equal false alarms of {pct(ALLOWED)} most warnings, {pct(false_share)} here, are followed by no frost.",
               "- One region, winter months only. It says nothing about spring frosts after September.",
               "- Stations stand where someone installed them, seldom in the worst frost hollows.",
               "- Thresholds for equal false alarms are read off the scored nights, for every method alike.",
