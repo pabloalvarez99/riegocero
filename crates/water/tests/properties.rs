@@ -60,7 +60,7 @@ fn wetted(system: Option<System>) -> f64 {
 
 fn day() -> impl Strategy<Value = Day> {
     (
-        (-56.0..-17.0f64, 0.0..3000.0f64, 1u32..=366),
+        (-45.0..-17.0f64, 0.0..3000.0f64, 1u32..=366),
         (-5.0..25.0f64, 2.0..20.0f64),
         proptest::option::of(0.0..15.0f64),
         proptest::option::of(0.0..10.0f64),
@@ -174,9 +174,12 @@ fn water(r: &Request) -> f64 {
     run(r).today_mm.mid
 }
 
-/// Warmer weather never cuts today's water, except by what FAO-56 itself takes off the daily use:
-/// over the days the shortfall adds up. The bound on the daily fall is ours, above the 0.12 mm a
-/// day that random search has found.
+/// Warmer weather never cuts today's water, except by what FAO-56 itself takes off the daily use.
+/// Why it can fall: with weak sun and little wind the warmer ground sends out more long-wave heat
+/// (and, when the sun is estimated from tmax - tmin, a wider range reads as a clearer sky), so net
+/// radiation drops by more than the rest rises. `inv03_the_fall_...` checks one such day against
+/// an independent calculation. Between 17 and 45 S, three million random days gave no fall over
+/// 0.2 mm a day; further south, in winter and high up, it reaches 0.35.
 fn not_cut(before: &Request, after: &Request) -> Result<(), TestCaseError> {
     let (a, b) = (run(before), run(after));
     let fall = (a.etc_mm.mid - b.etc_mm.mid).max(0.0);
@@ -187,7 +190,7 @@ fn not_cut(before: &Request, after: &Request) -> Result<(), TestCaseError> {
     } else {
         0.0
     };
-    prop_assert!(fall <= 0.5, "the daily use fell {fall}");
+    prop_assert!(fall <= 0.2, "the daily use fell {fall}");
     prop_assert!(
         b.today_mm.mid >= a.today_mm.mid - fall * days - evaporated - 1e-9,
         "{} -> {}, use {} -> {}",
@@ -401,6 +404,37 @@ proptest! {
         let use_mm = run(&r).etc_mm.mid;
         let (a, b) = (water(&r), water(&later));
         prop_assert!((a - b).abs() <= use_mm + 0.1, "{a} -> {b}, use {use_mm}");
+    }
+}
+
+/// A winter day whose use falls when only the maximum rises. The expected figures come from a
+/// separate Python calculation written from FAO-56 chapters 3 and 4, which gives 3.88 mm for the
+/// manual's example 18 (printed: 3.9).
+#[test]
+fn inv03_the_fall_of_use_with_warmth_is_what_fao_56_gives() {
+    let cool = Day {
+        latitude_deg: -45.0,
+        elevation_m: 2000.0,
+        day_of_year: 178,
+        tmin_c: 9.0,
+        tmax_c: 11.0,
+        dew_c: Some(3.0),
+        rh_max: None,
+        rh_min: None,
+        wind_ms: Some(0.0),
+        wind_height_m: 10.0,
+        solar_mj_m2: None,
+    };
+    let warm = Day {
+        tmax_c: 16.0,
+        ..cool
+    };
+    for (day, want) in [
+        (cool, 0.616_936_912_532_123),
+        (warm, 0.521_872_356_797_947_3),
+    ] {
+        let got = riegocero_water::et0(&day).unwrap().mm.mid;
+        assert!((got - want).abs() < 1e-9, "{got} {want}");
     }
 }
 
