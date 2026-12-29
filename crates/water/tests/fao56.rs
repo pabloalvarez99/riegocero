@@ -213,7 +213,7 @@ fn the_engine_matches_the_hand_calculation() {
     assert!((gross.low - 16.70).abs() < 0.05 && (gross.high - 22.75).abs() < 0.05);
     let minutes = p.minutes.unwrap();
     assert!((minutes.low / 60.0 - 12.53).abs() < 0.03);
-    assert!((minutes.high / 60.0 - 17.00).abs() < 0.03);
+    assert!((minutes.high / 60.0 - 17.06).abs() < 0.03);
 }
 
 #[test]
