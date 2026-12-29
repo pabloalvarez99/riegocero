@@ -135,7 +135,7 @@ try {
   await send("Network.setBypassServiceWorker", { bypass: true });
 
   const answers = (drippers, litres, comuna = 'Ovalle', crop = 'citrus') =>
-    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('since','1');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
   /** The reader's card to water, left unanswered and made `ago` days old. */
   const dated = async (ago) => {
     await scenes.quick();
@@ -398,6 +398,53 @@ try {
   if (!/toca regar/.test(bare) || !/Monitor de heladas/.test(bare) || /^English$/m.test(bare)) failures.push(`without the script: ${bare.slice(0, 200)}`);
   await send("Emulation.setScriptExecutionDisabled", { value: false });
   await open();
+  // Without knowing when it was last watered there are no hours, only the hand test and what next.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the question of the last watering");
+  // On to that question, as a reader gets there.
+  const onward = "[...document.querySelectorAll('.quick button')].find((b) => b.textContent === 'Siguiente').click()";
+  await run("(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value})()");
+  await run(onward);
+  await run("(()=>{const c=document.querySelector('#quick-crop');c.value='citrus';c.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await run(onward);
+  for (const [label, said] of [["No sé", /toca regar.*regaste ayer/s], ["Más de 7 días", /no te damos horas/], ["Hoy", /espera a mañana.*termina de regar/]]) {
+    const got = await run(`(()=>{[...document.querySelectorAll('.when button')].find((b) => b.textContent === '${label}').click();const q=document.querySelector('.quick');return [q.querySelector('.hand').textContent, [...q.querySelectorAll('button')].some((b) => /Siguiente|Calcular/.test(b.textContent) && !b.hidden && b.closest('.field') === null && b.parentElement === q)]})()`);
+    checked++;
+    if (!said.test(got[0]) || got[1]) failures.push(`last watering «${label}»: ${got}`);
+  }
+  // Three days without water ask for more than one, and the card says how long it has been.
+  const hours = [];
+  for (const since of [1, 3]) {
+    await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+    await open();
+    await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the form again");
+    await run(answers(8, 4).replace("set('since','1')", `set('since','${since}')`));
+    await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .card .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", `the card ${since} days after`);
+    hours.push(await run("(()=>{const m=document.querySelector('.today .card .minutes');return [Number(m.querySelector('.lead').textContent.match(/\\d+/)[0]) * parseFloat(m.querySelector('.big').textContent.replace(',','.')), document.querySelector('.today .card').textContent]})()"));
+  }
+  checked++;
+  if (!(hours[1][0] > hours[0][0]) || !hours[1][1].includes("hace 3 días")) failures.push(`three days without water: ${hours[0][0]} then ${hours[1][0]}`);
+  // Asked again after some days, more than a week gives no hours; one day does.
+  await dated(20);
+  await until("!!document.querySelector('#today-days')", "asked again after twenty days");
+  await run("(()=>{const i=document.querySelector('#today-days');i.value='20';document.querySelector('#today-rain').value='0';i.form.querySelector('button[type=submit]').click()})()");
+  await wait(500);
+  const late = await run("[document.querySelector('.today .hand')?.textContent ?? '', !!document.querySelector('.today .minutes')]");
+  checked++;
+  if (!/toca regar/.test(late[0]) || late[1]) failures.push(`twenty days later: ${late}`);
+  await run("(()=>{const i=document.querySelector('#today-days');i.value='1';i.form.querySelector('button[type=submit]').click()})()");
+  checked++;
+  await until("!!document.querySelector('.today .minutes')", "hours again after a day");
+  // Changing the answers on the same crop and comuna forgives nothing that was short.
+  await run("(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));l.owed0_mm=15;localStorage.setItem('ledger:quick',JSON.stringify(l))})()");
+  await open();
+  await until("!!document.querySelector('#quick-since') && !!document.querySelector('.today .minutes')", "the form under the card");
+  await run(answers(8, 4));
+  await wait(1500);
+  const still = await run("JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm");
+  checked++;
+  if (!(still >= 15)) failures.push(`answers changed, the water short was forgiven: ${still}`);
   // The message to WhatsApp carries the figure and no place.
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");

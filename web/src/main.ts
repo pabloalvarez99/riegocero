@@ -1,6 +1,6 @@
 import "./style.css";
-import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected, foundWet } from "./history.ts";
-import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
+import { dayBefore, daysBetween, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected, foundWet } from "./history.ts";
+import { answer, mayWait, owed, rainSince, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { soilCheck, soilWords } from "./soilcheck.ts";
@@ -30,7 +30,7 @@ import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
 import { coldView } from "./coldview.ts";
 import type { Job } from "./worker.ts";
 import { irrigation, type WaterRequest } from "./engine.ts";
-import { quickForm, readQuick, type Comuna, type Quick } from "./quick.ts";
+import { handLines, HOURS_UP_TO, quickForm, readQuick, type Comuna, type Quick } from "./quick.ts";
 import { parseDem, parseScene } from "./load.ts";
 
 /** What the record on the phone adds to a card. */
@@ -277,10 +277,17 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const uses = await inWorker<number[]>({ kind: "uses", reqs: gone.map((p) => p.req) });
   const past: PastDay[] = gone.map((p, i) => ({ date: p.date, etc_mm: uses[i]!, rain_mm: p.rain_mm }));
   let ledger = ledgerOf(d);
+  // The form keeps the day of the last watering: opened later, more days have gone by.
+  const days = d.quick?.watered ? daysBetween(d.quick.watered, f.date) : answered.days_since_irrigation;
+  // Rain is the weather there was, unless the farmer typed it; missing from the data, it is said.
+  const since = d.quick && !d.quick.rainTyped ? rainSince(past, f.date, days) : { mm: answered.rain_mm, known: true };
+  const rainUnknown = (!ledger || !!ledger.corrected) && !since.known;
+  // Too long ago to give hours: the hand test comes first, and the farmer is asked again.
+  if (!ledger && d.quick && days > HOURS_UP_TO) return;
   if (!ledger || ledger.corrected) {
     const first = await computeWater(f.date, { day, irrigation: base });
-    const claimed = startOwed(answered.days_since_irrigation, answered.rain_mm, first.etc_mm);
-    ledger = ledger ? corrected(ledger, past, f.date, claimed, answered.rain_mm) : { owed0_mm: claimed, log: [] };
+    const claimed = startOwed(days, since.mm, first.etc_mm);
+    ledger = ledger ? corrected(ledger, past, f.date, claimed, since.mm, d.quick && !d.quick.rainTyped ? since.mm : undefined) : { owed0_mm: claimed, log: [] };
   }
   const noPast = missingPast(ledger, past, f.date);
   ledger = rebase(ledger, past, f.date);
@@ -290,10 +297,10 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const water = withinDay(await computeWater(f.date, { day: { ...day, rain_chance_pct }, irrigation }), zoneOf(d));
   if (stale()) return;
   const history = ledger.log.some((e) => e.date < f.date);
-  const noRain = missingRain(ledger, past, f.date);
-  const rainWhen = !history && answered.days_since_irrigation > 2 && answered.rain_mm > 5;
+  const noRain = rainUnknown || missingRain(ledger, past, f.date);
+  const rainWhen = !history && days > 2 && answered.rain_mm > 5;
   write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm)));
-  d.today = { water, asked: new Date(f.asked), record: { days: answered.days_since_irrigation, history, noPast, noRain, rainWhen, owedKept: ledger.kept === f.date } };
+  d.today = { water, asked: new Date(f.asked), record: { days, history, noPast, noRain, rainWhen, owedKept: ledger.kept === f.date } };
 }
 
 function ledgerKey(d: Data): string {
@@ -622,7 +629,15 @@ function todaySection(d: Data): HTMLElement {
   if (blocked()) section.append(el("p", tr("notKept"), "verdict"));
   const ask = (saved: Quick | null) =>
     quickForm(lang, d.comunas!, saved, async (q) => {
+      // Another crop or comuna is another record. On the same one the new answer replaces the
+      // date, and forgives nothing that was short.
+      const ledger = ledgerOf(d);
       if (!saved || saved.irrigation.crop !== q.irrigation.crop || saved.comuna[0] !== q.comuna[0]) forgetLedger(d);
+      else if (ledger) {
+        asked++;
+        delete d.today;
+        write(ledgerKey(d), JSON.stringify({ ...ledger, corrected: true }));
+      }
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
       blankFigure();
@@ -835,14 +850,28 @@ function todayForm(d: Data): HTMLElement {
   ask.type = "submit";
   const failed = el("p");
   failed.setAttribute("role", "status");
-  f.append(ask, failed);
+  const unknown = el("button", tr("noIdea"));
+  unknown.type = "button";
+  const hand = el("div", "", "hand");
+  hand.setAttribute("aria-live", "polite");
+  /** No hours: the hand test, and how to go on after it. */
+  const noHours = () => {
+    failed.textContent = tr("noHoursSaid");
+    hand.replaceChildren(...handLines(lang).map((line) => el("p", line)));
+    ask.disabled = false;
+  };
+  unknown.addEventListener("click", noHours);
+  f.append(ask, unknown, failed, hand);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     ask.disabled = true;
     failed.textContent = tr("asking");
     const plot = (d.plot ?? d.quick)!;
     const value = (id: string) => f.querySelector<HTMLInputElement>(`#${id}`)!.valueAsNumber;
-    plot.irrigation = { ...plot.irrigation, days_since_irrigation: value("today-days"), rain_mm: value("today-rain") };
+    const days = value("today-days");
+    if (days > HOURS_UP_TO) return noHours();
+    plot.irrigation = { ...plot.irrigation, days_since_irrigation: days, rain_mm: value("today-rain") };
+    if (d.quick) Object.assign(d.quick, { watered: chileDay(new Date(Date.now() - days * 86_400_000), zoneOf(d)), rainTyped: true });
     // The typed date replaces the record's, but forgives nothing that was short.
     const ledger = ledgerOf(d);
     asked++;

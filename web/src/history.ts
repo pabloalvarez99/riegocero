@@ -78,7 +78,7 @@ export function missingRain(ledger: Ledger, past: PastDay[], today: string): boo
  * `claimed` is `startOwed` for the typed date. After days without a card only what the last one
  * left short is kept: the days since are covered by the typed date.
  */
-export function corrected(ledger: Ledger, past: PastDay[], today: string, claimed: number, rain_mm: number): Ledger {
+export function corrected(ledger: Ledger, past: PastDay[], today: string, claimed: number, rain_mm: number, counted = effectiveRain(rain_mm)): Ledger {
   const last = ledger.log.at(-1);
   let left = owed(ledger, past, today);
   if (last && last.date < dayBefore(today)) {
@@ -88,7 +88,7 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
     for (let d = dayBefore(last.date); d >= ledger.log[0]!.date; d = dayBefore(d)) {
       if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: past[0]?.etc_mm ?? 0, rain_mm: 0 });
     }
-    left = owed(ledger, seen, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - effectiveRain(rain_mm);
+    left = owed(ledger, seen, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - counted;
   } else if (last?.date === today && last.did) {
     left -= last.said_net_mm * SHARE[last.did];
   }
@@ -100,4 +100,9 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
 /** The farmer felt the soil and it is wet down to the roots: nothing is owed, whatever was. */
 export function foundWet(): Ledger {
   return { owed0_mm: 0, log: [] };
+}
+
+/** Days from a date to another, both YYYY-MM-DD. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 }

@@ -5,6 +5,7 @@ import { ideaKey } from "./preview.ts";
 import { chileDay, zoneAt } from "./freshness.ts";
 import { enterChoice, findNames } from "./search.ts";
 import { comunaName } from "./comunaname.ts";
+import { soilWords } from "./soilcheck.ts";
 
 /** Name, region, latitude, longitude and height of the comuna's seat. */
 export type Comuna = [string, string, number, number, number];
@@ -16,6 +17,10 @@ export interface Quick {
   litres: number;
   plant_m: number;
   row_m: number;
+  /** The day of the last watering, as answered. */
+  watered?: string;
+  /** The farmer typed the rain since then, so it is not taken from the weather. */
+  rainTyped?: boolean;
   irrigation: WaterRequest["irrigation"];
 }
 
@@ -32,12 +37,14 @@ export interface Answers {
   litres: number;
   plant_m: number;
   row_m: number;
+  /** Days since the last watering, asked on the form. */
+  since?: number;
 }
 
 /**
  * The engine takes drippers along a line: several on a plant are the same water as one every
- * `plant_m / drippers` metres. It is assumed watered yesterday and without rain, and the soil
- * unknown, which the card says.
+ * `plant_m / drippers` metres. The soil is unknown, which the card says. Rain since the last
+ * watering comes from the weather there was.
  */
 export function quickPlot(comuna: Comuna, a: Answers): Quick {
   return {
@@ -55,7 +62,7 @@ export function quickPlot(comuna: Comuna, a: Answers): Quick {
       line_spacing_m: a.row_m,
       mm_per_hour: null,
       soil: null,
-      days_since_irrigation: 1,
+      days_since_irrigation: a.since ?? 1,
       rain_mm: 0,
     },
   };
@@ -88,6 +95,16 @@ const TEXT = {
     comuna: "Comuna",
     search: "Escribe 3 letras de tu comuna",
     pickOne: "Toca tu comuna en la lista.",
+    since: "¿Cuándo regaste por última vez?",
+    today: "Hoy",
+    yesterday: "Ayer",
+    ago: "Hace {d} días",
+    longer: "Más de 7 días",
+    dunno: "No sé",
+    pickAnswer: "Toca una respuesta.",
+    watered: "Si ya regaste hoy, espera a mañana: entra y toca «Ayer». Si hoy regaste poco, haz la prueba de la mano: si la tierra está seca donde están las raíces, termina de regar.",
+    handFirst: "Primero la prueba de la mano: sin saber cuándo regaste, o después de más de 7 días, no te damos horas.",
+    handThen: "Si la tierra tiene agua: no riegues hoy y vuelve a probar mañana. Si toca regar: riega como acostumbras, al día siguiente escarba y mira que haya mojado hasta las raíces (si no, riega otra vez), y vuelve aquí a decir que regaste ayer: te damos las horas.",
     none: "Ninguna comuna se escribe así. Revisa o elígela en la lista.",
     drippers: "Goteros por planta",
     litres: "Litros por hora de cada gotero",
@@ -107,6 +124,16 @@ const TEXT = {
     comuna: "Comuna",
     search: "Type 3 letters of your comuna",
     pickOne: "Tap your comuna in the list.",
+    since: "When did you last water?",
+    today: "Today",
+    yesterday: "Yesterday",
+    ago: "{d} days ago",
+    longer: "More than 7 days",
+    dunno: "I do not know",
+    pickAnswer: "Tap an answer.",
+    watered: "If you have watered today, wait until tomorrow: come back and tap «Yesterday». If you watered only a little today, do the hand test: if the soil is dry where the roots are, finish watering.",
+    handFirst: "The hand test first: not knowing when you watered, or after more than 7 days, we give no hours.",
+    handThen: "If the soil has water: do not water today and test again tomorrow. If it is time: water as you usually do, the next day dig and see that it wet down to the roots (if not, water again), then come back and say you watered yesterday: we give you the hours.",
     none: "No comuna is spelt like that. Check it or pick it from the list.",
     drippers: "Drippers per plant",
     litres: "Litres per hour of each dripper",
@@ -126,6 +153,15 @@ const TEXT = {
 let unsent: { step: number; values: string[]; typed: string } | null = null;
 /** The first idea already worked out, kept across redraws: whom it is for and what it says. */
 let idea: { key: string; lines: string[] } | null = null;
+
+/** More days than this since the last watering and there are no hours: the hand test first. */
+export const HOURS_UP_TO = 7;
+
+/** What is said instead of hours: the hand test, and how to go on. */
+export function handLines(lang: Lang): string[] {
+  const said = soilWords(lang, null);
+  return [TEXT[lang].handFirst, said.bounce!, said.water, said.has, TEXT[lang].handThen];
+}
 
 /** `done` computes and shows the figure; if it fails the form says so and stays. `glance` gives the lines of a first idea from the comuna and crop alone. */
 
@@ -171,6 +207,15 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     return s;
   };
   const crop = select("crop", t(lang, "crop"), CROPS.map((id) => [id, cropName(lang, id)]));
+  const since = field("since", words.since, document.createElement("select"));
+  const WHEN: [string, string][] = [
+    ["0", words.today],
+    ["1", words.yesterday],
+    ...[2, 3, 4, 5, 6, 7].map((d): [string, string] => [String(d), words.ago.replace("{d}", String(d))]),
+    ["more", words.longer],
+    ["unknown", words.dunno],
+  ];
+  since.append(option("", words.choose), ...WHEN.map(([v, x]) => option(v, x)));
   const stage = select("stage", t(lang, "stage"), STAGES.map((id) => [id, t(lang, `stage_${id}` as Key)]));
   const number = (name: string, label: string, min: number, max: number, step: string) => {
     const i = field(name, label, document.createElement("input"));
@@ -210,6 +255,39 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   // One question per screen.
   const questions = [...f.querySelectorAll<HTMLElement>(".field")];
   const control = (i: number) => questions[i]!.querySelector<HTMLInputElement | HTMLSelectElement>("input, select")!;
+  const SINCE = questions.findIndex((q) => q.contains(since));
+  // Big buttons for the same answers; the select only holds the one chosen.
+  since.hidden = true;
+  const when = document.createElement("div");
+  when.className = "when";
+  const after = document.createElement("div");
+  after.className = "hand";
+  after.setAttribute("aria-live", "polite");
+  questions[SINCE]!.append(when, after);
+  /** Without the days there are no hours: today, too long ago or not known. */
+  const noHours = () => ["0", "more", "unknown"].includes(since.value);
+  const answered = () => {
+    when.replaceChildren(
+      ...WHEN.map(([v, x]) => {
+        const b = button("button", x);
+        b.setAttribute("aria-pressed", String(since.value === v));
+        b.addEventListener("click", () => {
+          since.value = v;
+          status.textContent = "";
+          keep();
+          if (noHours()) {
+            answered();
+            show();
+          } else forward();
+        });
+        return b;
+      }),
+    );
+    const line = (text: string) => Object.assign(document.createElement("p"), { textContent: text });
+    if (since.value === "0") return after.replaceChildren(line(words.watered));
+    if (!noHours()) return after.replaceChildren();
+    after.replaceChildren(...handLines(lang).map(line));
+  };
   let step = unsent?.step ?? 0;
   unsent?.values.forEach((v, i) => v && (control(i).value = v));
   const keep = () => (unsent = { step, values: questions.map((_, i) => control(i).value), typed: typed.value });
@@ -217,8 +295,8 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     questions.forEach((q, i) => (q.hidden = i !== step));
     count.textContent = `${step + 1} / ${questions.length}`;
     back.hidden = step === 0;
-    next.hidden = step === questions.length - 1;
-    submit.hidden = !next.hidden;
+    next.hidden = step === questions.length - 1 || (step === SINCE && noHours());
+    submit.hidden = step !== questions.length - 1;
   };
   // Shown from the third question on; a failed one says nothing and the questions go on.
   const first = document.createElement("div");
@@ -257,6 +335,10 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     return true;
   };
   const forward = () => {
+    if (step === SINCE && (since.value === "" || noHours())) {
+      if (since.value === "") status.textContent = words.pickAnswer;
+      return;
+    }
     if (missingComuna() || !control(step).reportValidity()) return;
     if (step < questions.length - 1) go(step + 1);
   };
@@ -317,6 +399,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   });
   typed.value = unsent?.typed || (comuna.value === "" ? "" : comunaName(comunas[Number(comuna.value)]![0]));
   list();
+  answered();
   // What happens to the answers goes under the buttons, which have to fit on a small screen.
   f.append(next, submit, back, first, status, lead);
   show();
@@ -325,6 +408,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     e.preventDefault();
     // The Enter key on an early question moves on to the next one.
     const missing = questions.findIndex((_, i) => !control(i).checkValidity());
+    if (noHours()) return go(SINCE);
     if (missing >= 0) {
       if (missing === step) void (missingComuna() || control(step).reportValidity());
       else forward();
@@ -339,7 +423,9 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
       litres: litres.valueAsNumber,
       plant_m: plant.valueAsNumber,
       row_m: row.valueAsNumber,
+      since: Number(since.value),
     });
+    q.watered = chileDay(new Date(Date.now() - Number(since.value) * 86_400_000), zoneAt(q.comuna[2], q.comuna[3]));
     // Refused before anything is saved over the parcel that worked.
     if (!usable(q)) {
       status.textContent = words.impossible;
