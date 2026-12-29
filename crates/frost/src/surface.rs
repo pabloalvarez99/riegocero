@@ -167,8 +167,6 @@ mod tests {
         assert!(b.surface_c < 3.0 && b.surface_c > -12.0, "{b:?}");
         assert!(b.net_longwave < -30.0 && b.net_longwave > -110.0, "{b:?}");
         assert!(b.sensible > 0.0 && b.ground < 0.0, "{b:?}");
-        let sum = b.net_longwave + b.sensible + b.latent - b.ground;
-        assert!(sum.abs() < 1e-9);
     }
 
     #[test]
@@ -278,5 +276,24 @@ mod tests {
         assert!((stability(-1.0) - (1.0 + 15.0 / 7.046)).abs() < 0.002);
         assert!((stability(-1.0e-12) - stability(0.0)).abs() < 1.0e-9);
         assert!(stability(-0.25) > 1.5 && stability(0.25) < 0.3);
+    }
+
+    /// Worked by hand, ending at a surface of exactly 0 °C under 5 °C air, dew point -3, 1 m/s:
+    /// sky 236.33 W/m² (clear-sky emissivity 0.69629), net longwave 0.96 (236.33 - 315.66) =
+    /// -76.155; Richardson number 0.35269, damping 1 / (1 + 4.7 Ri)² = 0.14158, so the air gives
+    /// 1.2 * 1005 * 0.004 * 0.14158 * 5 = 3.415; no dew at this humidity. One 0.1 m soil layer
+    /// with 2e6 J/(m³ K) and 1 W/(m K) loses 72.740 W/m² for 600 s: it must start at 3.855199 °C
+    /// and end at 3.636980 °C.
+    #[test]
+    fn one_step_closes_the_balance_worked_by_hand() {
+        let air = clear_calm();
+        let mut column = Column::new(0.1, 1.0, 0.1, 3.855_199, 1.0, 2.0e6);
+        let b = step(&mut column, &air, 0.0, 600.0);
+        assert!(b.surface_c.abs() < 1e-4, "{b:?}");
+        assert!((b.net_longwave + 76.155).abs() < 1e-3, "{b:?}");
+        assert!((b.sensible - 3.415).abs() < 1e-3, "{b:?}");
+        assert!(b.latent == 0.0 && b.net_shortwave == 0.0, "{b:?}");
+        assert!((b.ground + 72.740).abs() < 1e-3, "{b:?}");
+        assert!((column.top() - 3.636_980).abs() < 1e-4, "{}", column.top());
     }
 }
