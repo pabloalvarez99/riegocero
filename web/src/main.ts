@@ -573,7 +573,22 @@ function askExample(d: Data): void {
     .then(() => {
       d.asking = false;
       render();
+      arrive();
     });
+}
+
+/**
+ * On opening, whoever has already answered lands on their card: in the orchard the figure, or the
+ * question it waits for, has to be on the screen without looking for it. Once, and never after the
+ * reader has moved the page.
+ */
+let arrived_at_card = false;
+function arrive(): void {
+  if (arrived_at_card || !(data?.quick || data?.own)) return;
+  const card = app.querySelector(".today .card:has(.minutes, .ask-days)");
+  if (!card) return;
+  arrived_at_card = true;
+  if (scrollY === 0) card.scrollIntoView();
 }
 
 function parcelWord(): Key {
@@ -1128,6 +1143,7 @@ load().then(
   (d) => {
     data = d;
     render();
+    arrive();
     if (d) askExample(d);
     // A tab left open overnight must not pass yesterday's figure off as today's.
     watchDay(() => {

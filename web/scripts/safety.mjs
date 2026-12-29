@@ -337,6 +337,13 @@ try {
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
   checked++;
   if (!/\nv \d{4}-\d\d-\d\d [0-9a-f]{7}\n/.test(message) || !message.startsWith("https://wa.me/?text=") || !/\d+(,\d+)? (h|min)/.test(message) || !message.includes("revisa la humedad") || /Ovalle|-3\d\.\d|-7\d\.\d/.test(message)) failures.push(`the WhatsApp message: ${message}`);
+  // Opened again, the reader's figure is on the screen without looking for it.
+  await open();
+  await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the card opened again");
+  await wait(300);
+  const figure = await run("(()=>{const r=document.querySelector('.today .card .minutes').getBoundingClientRect();return [Math.round(r.top), Math.round(r.bottom), innerHeight]})()");
+  checked++;
+  if (!(figure[0] >= 0 && figure[1] <= figure[2])) failures.push(`opened again, the figure is off the screen: ${figure}`);
   // What «copy» puts on the clipboard asks to look at the soil too, in both languages.
   for (const [code, line] of [["es", "Antes de regar, revisa la humedad de la tierra."], ["en", "Check the soil moisture before you water."]]) {
     await run(`localStorage.setItem('lang', '${code}')`);
