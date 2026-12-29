@@ -66,4 +66,11 @@ By submitting a contribution, you agree that your work is licensed under the rep
 
 Short guides, for people and for coding assistants:
 
+- [A linear branch](.agents/skills/linear-branch/SKILL.md)
+- [Test on GitHub](.agents/skills/test-on-github/SKILL.md)
+- [Add a test without leaving a hole](.agents/skills/add-a-test/SKILL.md)
 - [A wait that runs out is a failure](.agents/skills/timeouts-fail/SKILL.md)
+- [What protects people](.agents/skills/protective-warning/SKILL.md)
+- [Advice must not jump](.agents/skills/advice-does-not-jump/SKILL.md)
+- [No answer is not a yes](.agents/skills/not-found-is-a-claim/SKILL.md)
+- [Blind review](.agents/skills/blind-review/SKILL.md)
