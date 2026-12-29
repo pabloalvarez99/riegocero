@@ -31,20 +31,20 @@ was too optimistic (9 % instead of 15 % for a card that learns the bias).
 Lost because of our watering: what drains at once, plus what a later rain could not store because we
 had filled the soil. Rain beyond all the soil could ever lack is lost whatever anyone does, and is
 left out. The reference card knows exactly what rain fell, and nothing about rain to come. Share of
-parcels losing more than 5 % of the water applied, measured on `8794439`:
+parcels losing more than 5 % of the water applied, measured on `main` `cbff180`:
 
 | Scenario, soil on the first morning | Ours | Reference card | Ours worse by 5 points | Rain lost whatever we do |
 |---|---|---|---|---|
-| Announced, never falls; full | 19 % | 0 % | 19 % | none falls |
+| Announced, never falls; full | 20 % | 0 % | 20 % | none falls |
 | Announced, never falls; one day short | 0 % | 0 % | 0 % | none falls |
-| 20 mm on days 4 and 9; full | 77 % | 70 % | 0 % | 67 % of parcels |
-| 20 mm on days 4 and 9; one day short | 68 % | 66 % | 0 % | 67 % of parcels |
+| 20 mm on days 4 and 9; full | 80 % | 74 % | 0 % | 64 % of parcels |
+| 20 mm on days 4 and 9; one day short | 72 % | 70 % | 0 % | 64 % of parcels |
 
 - With rain that falls, our card never loses much more than one that had watered knowing only the
   past: the loss comes from watering before a rain that could not be counted on.
 - With rain that never falls, the loss is ours. After «wait», the card gives the day waited and the
   day ahead. If the soil was full the morning it said to wait, one of the two does not fit. It
   assumes a day's use was already missing; `START=one-day` runs the test that way, where the
-  crops that hold less than a day's use are then stressed from the first morning (21 %).
-- An earlier count (19 % and 55 %) saw only the water that drained as it was applied.
+  crops that hold less than a day's use are then stressed from the first morning (19 %).
+- An earlier count on older crop tables (19 % and 55 %) saw only the water that drained as it was applied.
 
