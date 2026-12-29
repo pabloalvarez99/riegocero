@@ -413,5 +413,41 @@
     ],
     "es": "no subas de golpe: agrega de a poco y mira cada vez hasta dónde moja",
     "en": "do not jump: add a little at a time and see each time how deep it wets"
+  },
+  {
+    "id": "clock-back-fix-the-date",
+    "why": "a wrong phone date has a way out that keeps the record",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "¿Está mala? Corrígela y la cuenta sigue.",
+    "en": "Is it wrong? Set it right and the count goes on."
+  },
+  {
+    "id": "clock-back-or-delete",
+    "why": "a right phone date has a way out too, and the soil is checked before watering",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "¿Está bien? Toca «Borrar mis datos» y responde de nuevo; antes de regar, toca la tierra.",
+    "en": "Is it right? Tap «Delete my answers» and answer again; before watering, feel the soil."
+  },
+  {
+    "id": "clock-right-again",
+    "why": "once the date is right the record goes on as it was",
+    "scenes": [
+      "clock-right-again"
+    ],
+    "es": "Revisa la humedad de la tierra",
+    "en": "Check how moist the soil is"
+  },
+  {
+    "id": "wiped-after-bad-date",
+    "why": "after deleting over a bad date what was short is unknown, never nothing",
+    "scenes": [
+      "clock-year-ahead"
+    ],
+    "es": "no sabemos cuánta agua faltaba",
+    "en": "we do not know how much water was missing"
   }
 ]

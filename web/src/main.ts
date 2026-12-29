@@ -268,9 +268,11 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
     if (!stale()) d.today = { water, asked: new Date(f.asked) };
     return;
   }
-  // No figure over an unanswered card, or over days nobody has told us about.
-  const state = ledgerOf(d)?.corrected ? "ready" : status(ledgerOf(d), f.date);
-  if (state === "ask" || state === "gap" || state === "future") return;
+  // No figure over an unanswered card, or over days nobody has told us about. With the phone's
+  // date behind the record's there is none either, whatever was typed: nothing is written.
+  const saved = status(ledgerOf(d), f.date);
+  if (saved === "future" || (!ledgerOf(d)?.corrected && (saved === "ask" || saved === "gap"))) return;
+  if (read("owed-lost") === f.date) return;
   const answered = mine.irrigation;
   // With a record the engine is told what is owed, not how many days went by.
   const base = { ...answered, days_since_irrigation: 1, rain_mm: 0 };
@@ -307,6 +309,8 @@ function ledgerOf(d: Data): Ledger | null {
 
 /** A new parcel or crop, or the farmer deleting their data, starts the record again. */
 function forgetLedger(d: Data): void {
+  // Deleted with days ahead of the phone: what was short is no longer known, so today has no hours.
+  if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", todayOf(d));
   asked++;
   write("ledger:quick", null);
   write(`ledger:${d.scene.id}`, null);
@@ -656,8 +660,9 @@ function todaySection(d: Data): HTMLElement {
       if (silent) box.append(el("p", silent, "verdict frost"));
       const since = d.asking ? null : noForecastSince(readOutage(read("outage")), todayOf(d));
       if (since) box.append(el("p", tr("noForecastSince", { d: day(since) }), "verdict frost"));
-      if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
-      else if (state === "future") box.append(el("p", tr("clockBack"), "verdict frost"));
+      if (mine && read("owed-lost") === todayOf(d)) box.append(el("p", tr("owedLost"), "verdict frost"));
+      else if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
+      else if (state === "future") box.append(el("p", tr("clockBack", { b: tr(d.quick ? "forgetAnswers" : "forget") }), "verdict frost"));
       else if (state !== "ask" && !since) box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
       box.append(soilCheck(lang, (d.plot ?? d.quick ?? d.example)!.irrigation.soil));
       if (!mine && !d.asking) {
@@ -680,7 +685,7 @@ function todaySection(d: Data): HTMLElement {
         if (check) check.before(question);
         else section.append(question);
       }
-      if (state === "new" || state === "gap" || state === "future") section.append(todayForm(d));
+      if ((state === "new" || state === "gap") && read("owed-lost") !== today) section.append(todayForm(d));
       else if (state === "ready") {
         const other = el("details");
         other.append(el("summary", tr("correctDays")), todayForm(d));
@@ -713,7 +718,9 @@ function todaySection(d: Data): HTMLElement {
           askExample(d);
         });
     });
-    section.append(change, forget);
+    // New answers would be dated by the wrong clock.
+    if (status(ledgerOf(d), todayOf(d)) !== "future") section.append(change);
+    section.append(forget);
   }
   draft ??= newDraft(scene);
   const steps = wizard(lang, scene, dem, draft, (plot) => {
