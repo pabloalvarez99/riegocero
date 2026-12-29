@@ -37,14 +37,16 @@ not which one the crop prefers.
 
 ## The change of 29-12-2026: today's water no longer jumps
 
-Before, a shortfall that stopped fitting dropped to one day's use: 0.25 °C more could turn 24 mm into 3.5 mm.
-Against the engine before it, on the 780 cases above (gross depth, no record of past days):
+In the engine called without a record of past days, a shortfall that stopped fitting dropped to one day's use:
+0.25 °C more could turn 24 mm into 3.5 mm. The page's card always passes a record and did not do this
+(see the [changelog](../CHANGELOG.md) for what changed there).
+Against the engine before it, on the 780 cases above (gross depth, no record of past days, so not the page's cards):
 
-| Days since watering | Cards that change | Ask more | Ask less | Median ratio of those that change | Range |
+| Days since watering | Cases that change | Ask more | Ask less | Median ratio of those that change | Range |
 |---|---|---|---|---|---|
 | 1 | 0 | 0 | 0 | 1 | 1 |
 | 3 | 325 | 275 | 50 | 1.59 | 0.55 to 3.0 |
 | 7 | 542 | 475 | 67 | 2.25 | 0.48 to 6.8 |
 
 The ones that ask less are cold days: the soil gives up more of its water before the crop feels it, and the
-old card asked for all of a shortfall that this rule caps at the tabulated application. The rest stays owed.
+old engine asked for all of a shortfall that this rule caps at the tabulated application. The rest stays owed.
