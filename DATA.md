@@ -133,3 +133,13 @@ read 2026-12-29. Wording and drawings are ours; no image is copied.
 
 The table's "fine sand" stands here for any sand. The 50-75 % row is read as time to water too,
 which errs towards more water.
+
+## Satellite photo behind the drawing (`web/src/tiles.ts`)
+
+EOxCloudless 2016, layer `s2cloudless_3857` of `tiles.maps.eox.at`, licence CC BY 4.0, read
+2026-12-29 in the service's WMTS capabilities and at https://cloudless.eox.at/documentation/faq,
+which allows commercial use of the 2016 layer and its free endpoint for reasonable traffic, with no
+guarantee of service. **Mosaics from 2018 on are CC BY-NC-SA and must not be used here.** Required
+credit, shown with the map: "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains
+modified Copernicus Sentinel data 2016)". Nothing is redistributed: the images are asked for only
+after a tap, since the request tells EOX which area is looked at.

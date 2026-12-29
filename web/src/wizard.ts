@@ -5,7 +5,7 @@ import { shade } from "./draw.ts";
 import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { areaHa, type Plot, type Point } from "./plot.ts";
 import type { Scene } from "./scene.ts";
-import { ATTRIBUTION, drawTiles } from "./tiles.ts";
+import { ATTRIBUTION, drawTiles, LICENCE_URL, PROVIDER_URL } from "./tiles.ts";
 
 const STAGES = ["initial", "development", "mid", "late"];
 const SYSTEMS = ["drip", "micro", "sprinkler", "furrow"];
@@ -144,7 +144,13 @@ export function wizard(
           : tr("area", { n: draft.corners.length, a: num(lang, ha, ha < 10 ? 1 : 0) });
       next.disabled = draft.corners.length < 3 || ha === 0;
       undo.disabled = draft.corners.length === 0;
-      credit.textContent = draft.photo ? ATTRIBUTION : "";
+      if (draft.photo) {
+        const source = el("a", ATTRIBUTION);
+        source.href = PROVIDER_URL;
+        const licence = el("a", "CC BY 4.0");
+        licence.href = LICENCE_URL;
+        credit.replaceChildren(source, ", ", licence);
+      } else credit.replaceChildren();
     };
     const add = (p: Point) => {
       draft.corners.push([
@@ -206,11 +212,12 @@ export function wizard(
       photo.textContent = tr(draft.photo ? "noPhoto" : "photo");
       paint();
     });
+    photo.className = "photo";
     const tools = el("div", "", "buttons");
     tools.append(button(tr("zoomIn"), zoom(1 / 1.6)), button(tr("zoomOut"), zoom(1.6)), undo, photo);
     const nav = el("div", "", "buttons");
     nav.append(button(tr("cancel"), () => go(0)), next);
-    box.append(canvas, tools, el("p", tr("photoNote"), "soft"), credit, status, nav);
+    box.append(canvas, credit, el("p", tr("photoNote"), "photo-note"), tools, status, nav);
     new ResizeObserver(paint).observe(canvas);
   };
 

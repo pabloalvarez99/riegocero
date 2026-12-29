@@ -214,5 +214,15 @@
     ],
     "es": "no deja guardar",
     "en": "does not allow saving"
+  },
+  {
+    "id": "photo-tells-the-provider",
+    "why": "asking for the photo reveals where the orchard is: said before the button",
+    "scenes": [
+      "draw"
+    ],
+    "es": "que así sabe qué zona miras: dónde está tu huerto",
+    "en": "EOX learns which area you look at: where your orchard is",
+    "before": ".wizard .photo"
   }
 ]

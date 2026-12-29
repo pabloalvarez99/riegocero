@@ -44,6 +44,8 @@ const failures = [];
 let checked = 0;
 let current = "es";
 let raining = false;
+/** Requests the page made to the photo provider. */
+let asked = 0;
 try {
   let port;
   for (let i = 0; i < 600 && !port; i++) {
@@ -67,7 +69,11 @@ try {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id) pending.get(m.id)?.(m.result);
-    else if (m.method === "Fetch.requestPaused") {
+    else if (m.method === "Fetch.requestPaused" && m.params.request.url.includes("eox.at")) {
+      // Counted and refused: the test never reaches the provider.
+      asked++;
+      send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "Failed" });
+    } else if (m.method === "Fetch.requestPaused") {
       send("Fetch.fulfillRequest", {
         requestId: m.params.requestId,
         responseCode: 200,
@@ -90,7 +96,7 @@ try {
     await send("Page.navigate", { url });
     await until("!window.__old && document.readyState === 'complete'", "a new page");
   };
-  await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }] });
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }, { urlPattern: "*eox.at*" }] });
   await send("Network.enable");
   await send("Page.enable");
   await send("Network.setBypassServiceWorker", { bypass: true });
@@ -152,6 +158,14 @@ try {
         await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
       }
     },
+    draw: async () => {
+      await until("!!document.querySelector('.wizard button')", "the way into drawing");
+      asked = 0;
+      await run("document.querySelector('.wizard button').click()");
+      await until("!!document.querySelector('.wizard canvas') && !!document.querySelector('.wizard .photo')", "the drawing");
+      await wait(800);
+      if (asked) throw new Error(`the photo provider was asked ${asked} times before any tap`);
+    },
   };
 
   for (const lang of ["es", "en"]) {
@@ -166,6 +180,8 @@ try {
         await open();
         await until(`document.documentElement.lang.startsWith('${lang}') && !!document.querySelector('.today')`, "today");
         await reach();
+        const words = await run("document.querySelector('#app').textContent");
+        if (/sin abrir esta página|without opening this page/.test(words)) failures.push(`the page claims it was not opened [${lang}, ${screen}, ${scene}]`);
         for (const w of warnings.filter((w) => w.scenes.includes(scene))) {
           checked++;
           const found = await run(`(()=>{
@@ -197,6 +213,15 @@ try {
       }
     }
   }
+  // Only the tap asks for the photo, and its credit appears with it.
+  await open();
+  await scenes.draw();
+  await run("document.querySelector('.wizard .photo').click()");
+  for (let i = 0; i < 50 && !asked; i++) await wait(100);
+  checked++;
+  if (!asked) failures.push("the photo was not asked for after the tap");
+  checked++;
+  if (!(await run(`[...document.querySelectorAll('.wizard a')].some((a) => a.href === "https://creativecommons.org/licenses/by/4.0/")`))) failures.push("the photo has no licence beside it");
   ws.close();
 } finally {
   chrome.kill();
