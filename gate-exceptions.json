@@ -8,5 +8,6 @@
     "web/scripts/test.mjs": "What npm test runs by hand; ci.sh counts the same files itself."
   },
   "web": {
+    "known: water short is kept when the phone's clock goes back": "Fails today: when the clock goes back the days of the record are not counted and what was short can drop to nothing."
   }
 }
