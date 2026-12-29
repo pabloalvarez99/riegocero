@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
 import { rebase, startOwed } from "../src/history.ts";
 import { answer, owed, recentUse, record, type Ledger, type PastDay } from "../src/ledger.ts";
+import { thirstyDays } from "../src/thirst.ts";
 
 // id, root min and max m, depletion p (FAO-56 table 22).
 const CROPS: [string, number, number, number][] = [
@@ -29,7 +30,7 @@ const TURNS = 6;
 const engine = await load(readFileSync(new URL("../src/generated/engine.wasm", import.meta.url)));
 const date = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
 
-interface Card { etc: number; pulses: number; net: number; fits: boolean }
+interface Card { etc: number; pulses: number; net: number; fits: boolean; holds: number }
 
 /** The cards of `TURNS` cycles of `off` days without water and one with it. */
 function cards(crop: string, soil: string, e: (typeof EMITTERS)[number], off: number, opened: boolean): Card[] {
@@ -45,7 +46,7 @@ function cards(crop: string, soil: string, e: (typeof EMITTERS)[number], off: nu
     const turn = i % (off + 1) === off;
     // Never opened: nothing is recorded between turns, and on the turn the page asks how long it has been.
     if (!opened && !turn) {
-      out.push({ etc, pulses: 0, net: 0, fits: true });
+      out.push({ etc, pulses: 0, net: 0, fits: true, holds: 0 });
       continue;
     }
     if (!opened) ledger = { owed0_mm: startOwed(off + 1, 0, etc), log: [] };
@@ -57,7 +58,7 @@ function cards(crop: string, soil: string, e: (typeof EMITTERS)[number], off: nu
     past.push({ date: date(i), etc_mm: w.etc_mm, rain_mm: 0 });
     const net = w.fits && w.pulses ? (w.minutes!.mid / 60) * rate * w.efficiency! : 0;
     assert.ok(!w.fits || net <= 24 * rate * w.efficiency! + 1e-6, "more than a day of running");
-    out.push({ etc: w.etc_mm, pulses: w.pulses, net, fits: w.fits });
+    out.push({ etc: w.etc_mm, pulses: w.pulses, net, fits: w.fits, holds: w.holds_days });
   }
   return out;
 }
@@ -69,6 +70,10 @@ for (const off of [2, 4, 7]) {
       let asked = 0;
       let owedAll = 0;
       let turns = 0;
+      /** Days of a round: what the warning says less what happens with a full root zone. */
+      const errors: number[] = [];
+      let told = 0;
+      let happened = 0;
       /** Per parcel, the mean turn: what was asked and what went below the roots, mm over the whole ground. */
       const each: { name: string; asked: number; lost: number; holds: number; use: number }[] = [];
       let draining = 0;
@@ -100,6 +105,7 @@ for (const off of [2, 4, 7]) {
               const hit = { overfill: false, thirsty: false, short: false, unavoidable: false };
               // The same days with the root zone filled to the top on every turn: the best any card can do.
               let best = 0;
+              let bestDays = 0;
               for (const [i, c] of all.entries()) {
                 const raw = total * Math.min(0.8, Math.max(0.1, p + 0.04 * (5 - c.etc)));
                 const turn = i % (off + 1) === off;
@@ -107,10 +113,13 @@ for (const off of [2, 4, 7]) {
                 const net = turn ? c.net / parts : 0;
                 const all_ = turn ? (best + c.etc) / Math.max(parts, Math.ceil((best + c.etc) / raw)) : 0;
                 const fills = turn ? Math.max(parts, Math.ceil((best + c.etc) / raw)) : 1;
+                let dryToday = false;
                 for (let k = 0; k < fills; k++) {
-                  if (best > raw * 1.05) hit.unavoidable = true;
+                  if (best > raw * 1.05) dryToday = hit.unavoidable = true;
                   best = Math.min(total, Math.max(0, best - all_) + c.etc / fills);
                 }
+                // Days are counted over whole rounds, from the first turn on.
+                if (i > off && dryToday) bestDays++;
                 if (turn && net > raw * 1.05) hit.overfill = true;
                 // What would not fit even if the whole day's use were already gone from the ground.
                 if (turn) turn_.over += Math.max(0, c.net - Math.min(total, depletion + c.etc));
@@ -146,6 +155,11 @@ for (const off of [2, 4, 7]) {
               if (hit.thirsty) n.thirsty++;
               if (hit.short) n.short++;
               if (hit.unavoidable) n.unavoidable++;
+              const x = thirstyDays(off + 1, { holds_days: all[off]!.holds });
+              const real = bestDays / (TURNS - 1);
+              errors.push(x - real);
+              told += x;
+              happened += real;
             }
           }
         }
@@ -161,6 +175,8 @@ for (const off of [2, 4, 7]) {
       console.log(`  turn: asks median ${mm(q(each.map((x) => x.asked), 0.5))} mm (9 in 10 under ${mm(q(each.map((x) => x.asked), 0.9))}, most ${mm(q(each.map((x) => x.asked), 1))}); lost median ${mm(q(each.map((x) => x.lost), 0.5))} mm, 9 in 10 under ${mm(q(each.map((x) => x.lost), 0.9))}, parcels losing nothing ${((100 * each.filter((x) => x.lost < 0.05).length) / each.length).toFixed(0)} %`);
       console.log(`  largest share lost: ${worst_.name}: asks ${mm(worst_.asked)}, loses ${mm(worst_.lost)} (${((100 * worst_.lost) / worst_.asked).toFixed(0)} %), root zone holds ${mm(worst_.holds)}, day's use ${mm(worst_.use)}`);
       console.log(`  largest volume lost: ${most.name}: asks ${mm(most.asked)}, loses ${mm(most.lost)}, holds ${mm(most.holds)}; median asker asks ${mm(mid.asked)}; of ${draining} losing over 5 %, ${tooSmallGround} could not take it even bone dry; still over 5 % if the day's use were all gone first: ${stillDraining}`);
+      const within = (d: number) => `${((100 * errors.filter((v) => Math.abs(v) <= d).length) / errors.length).toFixed(0)} %`;
+      console.log(`  warning: says ${(told / errors.length).toFixed(1)} thirsty days of ${off + 1}, a full zone gives ${(happened / errors.length).toFixed(1)}; within 1 day in ${within(1)} of parcels, within 2 in ${within(2)}; says too few by over 1 day in ${((100 * errors.filter((v) => v < -1).length) / errors.length).toFixed(0)} %`);
       assert.equal(n.overfill, 0, "a run larger than the soil holds");
       assert.equal(n.overDay, 0, "a day larger than the soil can hold");
     });

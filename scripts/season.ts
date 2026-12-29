@@ -9,7 +9,8 @@
 //
 // With CAUSES=1 it turns one thing off at a time, to find where the water over and the potato's
 // thirst come from. With ZONE=1 it fits and tries one factor for the zone, by the rule written in
-// docs/zone-correction.md.
+// docs/zone-correction.md. With SPLIT=1 it tries finer runs with the same water, by the rule in
+// docs/split-runs.md.
 import { readFileSync } from "node:fs";
 import { irrigation, load, waterInput, type WaterRequest } from "../web/src/engine.ts";
 import { missingPast, rebase, startOwed, status } from "../web/src/history.ts";
@@ -133,6 +134,14 @@ const HALVES: [string, number][][] = [
 const half = (code: string, year: number) => HALVES.findIndex((h) => h.some(([c, y]) => c === code && y === year));
 /** Parcels of each half, as the card says and with the other half's factor. */
 const tried = new Map<string, Tally>();
+const SPLIT = process.env.SPLIT === "1";
+const RULES: [string, (runs: number) => number][] = [
+  ["as is", (n) => n],
+  ["doubled, to 6 at most", (n) => (n < 2 ? n : Math.max(n, Math.min(2 * n, 6)))],
+  ["doubled, no cap", (n) => (n < 2 ? n : 2 * n)],
+];
+const splits = new Map<string, Tally>();
+const changed = { days: 0, all: 0, most: 0 };
 const tallies = new Map(MODES.map((m) => [m.name, new Map<string, Tally>()]));
 /** One parcel through one season. */
 const parcels: { name: string; thirsty: number; extra: number }[] = [];
@@ -232,7 +241,7 @@ for (const code of STATIONS) {
                 own.get(m.name)!.truth += truth[i]!;
               });
               for (const aw of [awLow, awHigh]) for (const root of [rootMin, rootMax]) for (const wetted of WETTED) {
-                const live = (split: number, k = 1) => {
+                const live = (split: number, k = 1, rule = (n: number) => n) => {
                   let depletion = 0;
                   const out = { thirsty: 0, applied: 0, used: 0, drained: 0 };
                   s.days.forEach((d, i) => {
@@ -241,7 +250,7 @@ for (const code of STATIONS) {
                     const rain = m.rain === "none" ? 0 : d.rain;
                     depletion = Math.max(0, depletion - (rain > 0.2 * u ? rain : 0));
                     const c = cards[i]!;
-                    const parts = Math.max(1, c.runs) * split;
+                    const parts = Math.max(1, rule(c.runs)) * split;
                     let thirsty = false;
                     for (let n = 0; n < parts; n++) {
                       thirsty ||= depletion > raw * 1.05;
@@ -256,6 +265,26 @@ for (const code of STATIONS) {
                   return out;
                 };
                 const got = live(1);
+                if (SPLIT) {
+                  for (const [name, rule] of RULES) {
+                    const o = live(1, 1, rule);
+                    const key = `${m.name},${name},${crop},${soil}${known ? "" : " not told"}`;
+                    const z = splits.get(key) ?? empty();
+                    splits.set(key, z);
+                    z.seasons++;
+                    z.days += s.days.length;
+                    z.thirsty += o.thirsty;
+                    if (o.thirsty) z.any++;
+                    z.applied += o.applied;
+                    z.used += o.used;
+                    z.drained += o.drained;
+                  }
+                  for (const c of cards) {
+                    changed.all++;
+                    if (RULES[1]![1](c.runs) !== c.runs) changed.days++;
+                    changed.most = Math.max(changed.most, c.runs);
+                  }
+                }
                 if (ZONE) {
                   const h = half(code, year);
                   for (const [name, o] of [["as is", got], ["corrected", live(1, factor[1 - h]!)]] as const) {
@@ -307,6 +336,21 @@ const figures = (t: Tally) => ({
   drained: (100 * t.drained) / t.applied,
   short: (100 * t.short) / t.days,
 });
+if (SPLIT) {
+  for (const m of MODES) {
+    console.log(`Weather ${m.name}\n\n| Rule | Thirsty days | Potato in sand | Water beyond use | Drained | Crop and soil gaining most |\n|---|---|---|---|---|---|`);
+    const keys = [...splits.keys()].filter((k) => k.startsWith(`${m.name},as is,`)).map((k) => k.split(",").slice(2).join(","));
+    for (const [name] of RULES) {
+      const of = (ks: string[]) => figures(sum(ks.map((k) => splits.get(`${m.name},${name},${k}`)!)));
+      const f = of(keys);
+      const gains = keys.map((k) => [k, of([k]).thirsty - figures(splits.get(`${m.name},as is,${k}`)!).thirsty] as const).sort((a, b) => b[1] - a[1])[0]!;
+      console.log(`| ${name} | ${f.thirsty.toFixed(2)} | ${of(["potato,sand", "potato,sand not told"]).thirsty.toFixed(1)} | ${f.extra.toFixed(2)} % | ${f.drained.toFixed(1)} % | ${gains[1] > 0 ? `${gains[0]} +${gains[1].toFixed(2)}` : "none"} |`);
+    }
+    console.log("");
+  }
+  console.log(`Card days changed by the capped rule: ${((100 * changed.days) / changed.all).toFixed(1)} %. Most runs the card asks today: ${changed.most}.`);
+  process.exit(0);
+}
 if (ZONE) {
   console.log(`Factors: fit half ${factor[0]}, test half ${factor[1]}. Seasons run: ${covered.join("; ")}\n`);
   for (const [h, title] of [[1, `Test half, with the factor of the fit half (${factor[0]})`], [0, `Swapped: fit half, with the factor of the test half (${factor[1]})`]] as const) {

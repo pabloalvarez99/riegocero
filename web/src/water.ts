@@ -48,6 +48,8 @@ export interface Irrigation {
   /** The real use is more than the system gives in a day: the figure is its
    * most, and the crop goes short. The card must say so. */
   falls_short: boolean;
+  /** Days a full root zone lasts at today's use before the crop goes thirsty. */
+  holds_days: number;
   missing: string[];
 }
 
