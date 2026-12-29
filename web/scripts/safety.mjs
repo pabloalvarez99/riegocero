@@ -313,6 +313,16 @@ try {
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
   checked++;
   if (!message.startsWith("https://wa.me/?text=") || !/\d+(,\d+)? (h|min)/.test(message) || !message.includes("revisa la humedad") || /Ovalle|-3\d\.\d|-7\d\.\d/.test(message)) failures.push(`the WhatsApp message: ${message}`);
+  // What «copy» puts on the clipboard asks to look at the soil too, in both languages.
+  for (const [code, line] of [["es", "Antes de regar, revisa la humedad de la tierra."], ["en", "Check the soil moisture before you water."]]) {
+    await run(`localStorage.setItem('lang', '${code}')`);
+    await open();
+    await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", `the card to copy (${code})`);
+    const copied = await run("new Promise((done) => { navigator.clipboard.writeText = async (text) => done(text); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
+    checked++;
+    if (!copied?.endsWith(line)) failures.push(`the copied message [${code}]: ${copied}`);
+  }
+  await run("localStorage.setItem('lang', 'es')");
   // Without signal the page and today's card are still there.
   await send("Network.setBypassServiceWorker", { bypass: false });
   await open();

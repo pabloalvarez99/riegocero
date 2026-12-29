@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { irrigationFixture } from "../src/dev/fixture.ts";
-import { cardText } from "../src/sms.ts";
+import { cardText, shareText } from "../src/sms.ts";
 
 test("today's card is not called an example", () => {
   const text = cardText("es", "2000-07-01", undefined, irrigationFixture(), "today");
@@ -20,5 +20,12 @@ test("the message fits in one SMS and keeps the caveats", () => {
     assert.match(text, lang === "es" ? /No es un aviso/ : /Not a warning/);
     // Forwarded, it must still read as an example from a past night.
     assert.match(text, lang === "es" ? /ejemplo, noche del 01\/07/ : /example, night of 01\/07/);
+  }
+});
+
+test("what is copied or sent ends by asking to look at the soil before watering", () => {
+  for (const [lang, line] of [["es", "Antes de regar, revisa la humedad de la tierra."], ["en", "Check the soil moisture before you water."]] as const) {
+    const card = cardText(lang, "2000-07-01", undefined, irrigationFixture(), "today");
+    assert.equal(shareText(lang, card, ["first"]), `first\n${card}\n${line}`);
   }
 });

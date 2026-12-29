@@ -46,9 +46,17 @@ export function cardText(lang: Lang, night: string, frost: string | null | undef
 }
 
 /**
- * A link that opens WhatsApp with the card written out; nothing is sent until the person sends
- * it. The text carries no comuna and no position. `extra` are the warnings that travel with it.
+ * The card as it leaves the page, copied or sent: the warnings that travel with it, the card and,
+ * last, to look at the soil before watering.
  */
-export function whatsappLink(text: string, extra: string[]): string {
-  return `https://wa.me/?text=${encodeURIComponent([...extra, text].join("\n"))}`;
+export function shareText(lang: Lang, card: string, extra: string[]): string {
+  return [...extra, card, t(lang, "shareSoil")].join("\n");
+}
+
+/**
+ * A link that opens WhatsApp with the card written out; nothing is sent until the person sends
+ * it. The text carries no comuna and no position.
+ */
+export function whatsappLink(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

@@ -12,7 +12,7 @@ import { SOURCE as SOIL_SOURCE } from "./soilmap.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
-import { cardText, whatsappLink, type Kind } from "./sms.ts";
+import { cardText, shareText, whatsappLink, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
@@ -1032,7 +1032,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   copy.addEventListener("click", () => {
     const turns = kind === "today" && w && read("turns") === "yes" ? `${turnsWarning(w)}\n` : "";
     const ease = w?.fits ? easeUp(lang, w.crop) : null;
-    const text = turns + (ease ? `${ease.text}\n` : "") + cardText(lang, night, frost, w, kind);
+    const text = turns + shareText(lang, cardText(lang, night, frost, w, kind), ease ? [ease.text] : []);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1048,7 +1048,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
     ].filter((line): line is string => line !== null);
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(`${cardText(lang, night, frost, w, kind, false)}\n${tr("shareSoil")}`, extra);
+    send.href = whatsappLink(shareText(lang, cardText(lang, night, frost, w, kind, false), extra));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);
