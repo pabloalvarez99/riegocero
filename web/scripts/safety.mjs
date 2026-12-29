@@ -308,6 +308,14 @@ try {
   await run(`(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value;c.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await run(press);
   if ((await run(asked1)) !== "quick-crop") failures.push(`the second question: ${await run(asked1)}`);
+  // Typing three letters offers the comuna, and tapping it goes on to the next question.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('#quick-search') && !!document.querySelector('.today .minutes')", "the comuna search");
+  await run("(()=>{const s=document.querySelector('#quick-search');s.value='ova';s.dispatchEvent(new Event('input',{bubbles:true}))})()");
+  checked++;
+  await run("[...document.querySelectorAll('.matches button')].find((b) => b.textContent.startsWith('Ovalle'))?.click()");
+  if ((await run(asked1)) !== "quick-crop") failures.push(`after picking a comuna by typing: ${await run(asked1)}`);
   // The message to WhatsApp carries the figure and no place.
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
