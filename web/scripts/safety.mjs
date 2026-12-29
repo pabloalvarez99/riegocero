@@ -244,6 +244,16 @@ try {
       await press(0);
       await until(`${owed0} === 0 && ${said} < ${owing} && !document.querySelector('.today .card .did') && !!document.querySelector('.today .card .minutes')`, "the day's use once the soil is wet");
     },
+    furrow: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      const irrigation = { crop: "citrus", stage: "mid", system: "furrow", litres_per_hour: null, emitter_spacing_m: null, line_spacing_m: null, mm_per_hour: 10, soil: null, days_since_irrigation: 3, rain_mm: 0 };
+      await run(`localStorage.setItem('plot:talhuen-2026-06-29', JSON.stringify(${JSON.stringify({ corners: [[60, 60], [70, 60], [70, 70]], irrigation })}))`);
+      await open();
+      // A saved plot has no forecast until it is asked for again.
+      await until("!!document.querySelector('#today-days')", "the form to ask for the plot");
+      await run("(()=>{document.querySelector('#today-days').value='3';document.querySelector('#today-rain').value='0';document.querySelector('#today-days').form.requestSubmit()})()");
+      await until("!!document.querySelector('.today .card .minutes') && document.querySelector('.today .card').textContent.includes('45')", "the furrow card");
+    },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4, "Temuco"));
