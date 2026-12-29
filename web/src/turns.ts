@@ -63,6 +63,10 @@ export function unconfirmed(lang: Lang, days: number): string | null {
 export function turnsShort(lang: Lang, w: Irrigation): string {
   const es = lang === "es";
   if (!w.fits) return es ? ". No caben en un día: equipo insuficiente" : ". Over a day: system too small";
-  const pulses = w.pulses > 1 ? (es ? ` en ${w.pulses} pulsos` : ` in ${w.pulses} pulses`) : "";
-  return pulses + (w.partial ? (es ? ". Falta agua: ve manana" : ". Short: see tomorrow") : "");
+  // With water still missing the message says so and what to do; the pulses give up two
+  // characters so that it stays one message.
+  const pulses = w.pulses > 1
+    ? (w.partial ? `, ${w.pulses} ${es ? "pulsos" : "pulses"}` : es ? ` en ${w.pulses} pulsos` : ` in ${w.pulses} pulses`)
+    : "";
+  return pulses + (w.partial ? (es ? ". Falta agua: mira mañana" : ". Still short: look tomorrow") : "");
 }

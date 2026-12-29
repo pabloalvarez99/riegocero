@@ -28,7 +28,7 @@ test("on sand or unknown soil today covers the day's use, in pulses", async () =
       assert.match(es, /Repartidos en el día/);
       assert.doesNotMatch(es, /recuperar/);
       const sms = cardText("es", w.day, undefined, w, "today");
-      assert.match(sms, /en 2 pulsos/);
+      assert.match(sms, /(en |, )2 pulsos/);
       assert.ok(sms.length <= 160, `${sms.length}: ${sms}`);
     }
   }
@@ -126,5 +126,14 @@ test("a figure for tomorrow says so in the message, which stays one message", as
         assert.ok(sms.includes("+-30%") && sms.length <= 160, `${sms.length}: ${sms}`);
       }
     }
+  }
+});
+
+test("with water still missing, the message says to look again tomorrow and never to repeat", async () => {
+  const w = await card({ days_since_irrigation: 30 });
+  assert.match(cardText("es", w.day, undefined, w, "today"), /Falta agua: mira mañana/);
+  for (const lang of ["es", "en"] as const) {
+    const said = [...turnsText(lang, w), cardText(lang, w.day, undefined, w, "today")].join(" ");
+    assert.doesNotMatch(said, /Repetir a diario|repítelo|Repeat daily|repeat it every day/i);
   }
 });
