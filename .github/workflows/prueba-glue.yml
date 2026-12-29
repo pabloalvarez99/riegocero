@@ -1,0 +1,32 @@
+# Temporary: defects in main.ts against the browser walk. Not to be merged.
+name: prueba-glue
+on:
+  push:
+    branches: ['cola/prueba-glue-2']
+permissions:
+  contents: read
+jobs:
+  glue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # The version, components and target come from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            crates/terreno/target
+          key: ${{ runner.os }}-web-${{ hashFiles('rust-toolchain.toml', '**/Cargo.lock') }}
+      # The browser checks need it; fail here rather than halfway through.
+      - run: |
+          google-chrome --version
+          echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - run: ./ci.sh web
+      - run: python3 .github/glue.py
