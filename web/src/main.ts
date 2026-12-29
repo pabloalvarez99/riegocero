@@ -98,6 +98,10 @@ function render(): void {
   const verdict = el("p", "", frost ? "verdict frost" : "verdict");
   verdict.textContent = !result ? tr("noFrostYet") : frost ? tr("risk", { t: frost }) : tr("noRisk");
   app.append(card(verdict, water, scene.night, result ? frost : undefined));
+  if (scene.forecast) {
+    app.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
+  }
+  if (scene.selection_note) app.append(el("p", tr("picked"), "soft"));
   if (!result) {
     app.append(...footer(scene), official());
     return;

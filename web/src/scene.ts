@@ -31,6 +31,8 @@ export interface Scene {
   parcel: { lat: number; lon: number; col: number; row: number };
   station: { name: string; col: number; row: number; url: string };
   obs: Obs[];
+  /** Present when the night was chosen on purpose, which the page must say. */
+  selection_note?: string;
   forecast: { source: string; issued: string; url: string; tmin_c: number } | null;
   sources: Source[];
 }
