@@ -74,7 +74,8 @@ before that.
 
 Run once on 2026-12-29 with engine a890132. `frost-holdout.json` has the figures.
 
-15 of the 17 stations contributed, 5,784 station nights, 217 with frost. Each method was allowed the
+15 of the 17 stations contributed (INIA220 has no air temperature; CT gave no usable night), 5,784
+station nights, 217 with frost. Each method was allowed the
 same 278 false alarms.
 
 | | Frost nights caught, of 217 | Mean error of the night minimum |
