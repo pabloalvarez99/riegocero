@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { cell, proposeSoil } from "../src/soilmap.ts";
 
 const read = async (tile: string) => {
-  const url = new URL(`../public/data/soil/${tile}.bin`, import.meta.url);
+  const url = new URL(`../public/soil/${tile}.bin`, import.meta.url);
   return existsSync(url) ? new Uint8Array(readFileSync(url)) : null;
 };
 

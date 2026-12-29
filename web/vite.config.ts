@@ -25,6 +25,8 @@ function offline(): Plugin {
       }
       for (const path of walk("public").sort()) {
         const name = relative("public", path);
+        // Soil map tiles are fetched one at a time, only for the point asked.
+        if (name.startsWith("soil/")) continue;
         files.add(name);
         hash.update(name).update(readFileSync(path));
       }

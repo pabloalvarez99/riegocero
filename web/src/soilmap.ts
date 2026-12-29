@@ -45,7 +45,7 @@ export async function proposeSoil(lat: number, lon: number, read: (tile: string)
 
 export async function readTile(tile: string): Promise<Uint8Array | null> {
   try {
-    const r = await fetch(`./data/soil/${tile}.bin`);
+    const r = await fetch(`./soil/${tile}.bin`);
     return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
   } catch {
     return null;

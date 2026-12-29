@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes web/public/data/soil/: the soil texture class of CLSoilMaps at 30 to 60 cm, where
+"""Writes web/public/soil/: the soil texture class of CLSoilMaps at 30 to 60 cm, where
 roots drink, cut to the irrigated valleys from Copiapó to Curicó. The page only proposes from
 it; the farmer confirms by hand.
 
@@ -22,7 +22,7 @@ WEST, NORTH, PIXEL = -75.995306662, -17.317874680, 0.001
 BOX = dict(south=-35.4, north=-27.0, west=-72.0, east=-69.6)
 CELL, SIDE, FACTOR = 0.003, 200, 3
 TILE = CELL * SIDE
-OUT = Path(__file__).resolve().parent.parent / "web/public/data/soil"
+OUT = Path(__file__).resolve().parent.parent / "web/public/soil"
 
 
 def main():

@@ -69,7 +69,7 @@ No mid-season figure measured in Chile was found for walnut, olive or cherry.
 
 ## Soil map
 
-`web/public/data/soil/`: texture class at 30 to 60 cm, about 300 m cells, Copiapó to Curicó,
+`web/public/soil/`: texture class at 30 to 60 cm, about 300 m cells, Copiapó to Curicó,
 written by `scripts/make_soil.py` from CLSoilMaps (Dinamarca, Galleguillos, Seguel and Faúndez
 Urbina), [doi:10.5281/zenodo.7464210](https://doi.org/10.5281/zenodo.7464210), CC BY 4.0,
 downloaded 2026-12-29. Changes: cut to the region, resampled by majority, stored as raw bytes.
