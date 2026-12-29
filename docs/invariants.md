@@ -22,6 +22,9 @@ fails (see below).
 
 ## What failed on `b1f5889`
 
+These are failures of the engine. For 3, the call with no record of past days: the page always hands the engine a record,
+so its card never showed the step below.
+
 **3.** Today's water dropped from the whole shortfall to one day's use when the shortfall stopped
 fitting. Citrus, loam, drip 4 L/h at 1 x 3 m, 7 days without water, mid season, tmin 14, dew point 11,
 wind 2 m/s at 10 m, sun 30 MJ/m2, latitude -30.6, 281 m, day 10: 24.1 mm at tmax 23.25, 3.5 mm at 23.50.
@@ -30,7 +33,8 @@ The same step, from the rain side: a little more rain asked for more water.
 **5.** An unknown soil was taken as the average of all, so it lasted longer than sand: 2.2 days of
 table grape against 1.4.
 
-With a record and a system just short of the use, 0.1 C moved the figure from 4.3 to 48 mm.
+With a record and a system just short of the use, 0.1 C moved the engine's figure from 4.3 to 48 mm. The page reaches the
+engine this way; at 48 mm it printed no irrigation time, only that the system cannot keep up, with too many hours.
 
 ## What still fails
 
