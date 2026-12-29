@@ -16,8 +16,10 @@ description: Write waits that fail instead of passing or hanging. Use when a che
   touching `localStorage`.
 - `until` in the same file throws after 30 s and names what never showed and the
   last error. A script that fails while the page loads is "not yet". Keep that.
-- Close with `ended` and `removed` (`web/scripts/cleanup.mjs`): they wait for
-  the browser to die and never turn a cleanup into a result.
+- Start a browser with `launch` and close it with `finished`
+  (`web/scripts/cleanup.mjs`): however the script ends, the browser goes with it.
+  Only SIGKILL of the script cannot be covered. Cleaning up never changes a
+  result.
 
 ## Always
 
