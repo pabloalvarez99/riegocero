@@ -166,7 +166,8 @@ type Act =
   | { act: "answer"; did: Did; said: number | null }
   | { act: "correct"; days: number; rain: number; said: number | null }
   | { act: "wet"; said: number | null }
-  | { act: "sleep"; days: number };
+  | { act: "sleep"; days: number }
+  | { act: "rewind"; days: number };
 
 /** What the card says to put back: nothing, what is short, or some other figure of the engine. */
 const said = fc.oneof(fc.constant(null), fc.constant(0), mm(30));
@@ -248,8 +249,8 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       if (state() === "ask") return;
       // Over days without a card, the rain typed and the last card's water count.
       const counted = state() === "gap" ? effectiveRain(a.rain) + last!.said_net_mm * SHARE[last!.did ?? "yes"] : 0;
-      const what = state() === "gap" ? "correct after days away" : "correct";
-      const had = !capped && state() === "gap" ? shown : before;
+      const what = state() === "gap" ? "correct after days away" : state() === "future" ? "correct with the clock back" : "correct";
+      const had = (!capped && state() === "gap") || state() === "future" ? shown : before;
       typed = { days: a.days, rain: a.rain };
       if (ledger) save({ ...ledger, corrected: true });
       open(a.said);
@@ -259,6 +260,8 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       if (ledger?.kept !== day(today) || !["ready", "new"].includes(state())) return;
       save(foundWet());
       open(a.said);
+    } else if (a.act === "rewind") {
+      today = Math.max(0, today - a.days);
     } else {
       const since = ledger?.log[0] ? dayNumber(ledger.log[0].date) : today;
       const days = capped ? Math.min(a.days, Math.max(0, since + SERVED - today)) : a.days;
@@ -305,7 +308,7 @@ const away = {
   ] as Act[],
 };
 
-test("known: a day short is forgotten after more days away than the forecast serves", () => {
+test("known: a day short is still owed after more days away than the forecast serves", () => {
   const checked = new Set<string>();
   walk(away.weather, away.list, { days: 1, rain: 0 }, false, checked);
   assert.ok(checked.has("correct after days away"), "the case no longer reaches its check");
@@ -325,4 +328,17 @@ test("inv11 also after more days away than the forecast serves", async () => {
     many,
   );
   r.enough();
+});
+
+/** 5 mm short on day 1; the phone's clock goes back a day and the date is typed again. */
+test("known: water short is kept when the phone's clock goes back", broken("fails today: what was short drops to nothing"), () => {
+  const checked = new Set<string>();
+  const list: Act[] = [
+    { act: "sleep", days: 1 },
+    { act: "open", said: 0 },
+    { act: "rewind", days: 1 },
+    { act: "correct", days: 1, rain: 0, said: 0 },
+  ];
+  walk(away.weather, list, { days: 1, rain: 0 }, true, checked);
+  assert.ok(checked.has("correct with the clock back"), "the case no longer reaches its check");
 });
