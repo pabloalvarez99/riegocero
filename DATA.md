@@ -79,6 +79,12 @@ treats the soil as unknown. Its authors report R² of 0.50 to 0.76 for clay, mos
 these valleys reads as loam or clay loam, built-up areas have no value, and nothing here checks
 it against a soil pit.
 
+## Trial comparison
+
+`scripts/compare_trials.ts` downloads daily weather from the [Open-Meteo archive](https://open-meteo.com/en/docs/historical-weather-api)
+(CC BY 4.0) into `data/trials/`, not committed. Trial figures in `docs/trials-comparison.md` are
+individual numbers quoted from the publications named there.
+
 ## Comunas
 
 `web/public/data/comunas.json`: the 345 mainland and island comunas of Chile (the Antarctic one
