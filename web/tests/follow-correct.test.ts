@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
-import { answer, owed, recentUse, record, type Ledger, type PastDay } from "../src/ledger.ts";
+import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "../src/ledger.ts";
 
 interface Weather {
   tmin: number;
@@ -59,7 +59,7 @@ function follow(engine: Engine, crop: string, today: Today, request: Ask) {
   });
   const req = request(today);
   req.day.rain_forecast_mm = today.rainForecastMm;
-  req.day.rain_chance_pct = today.rainChancePct;
+  req.day.rain_chance_pct = mayWait(phone, today.date) ? today.rainChancePct : 0;
   req.irrigation.owed_mm = owed(phone, past, today.date);
   req.irrigation.recent_etc_mm = recentUse(past, today.date);
   const w = run(req);

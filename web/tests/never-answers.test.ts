@@ -46,6 +46,7 @@ for (const rain of RAIN) {
                 day: { latitude_deg: -30.6, elevation_m: 281, day_of_year, tmin_c: 10, tmax_c: 26, dew_c: 8, wind_ms: 2, wind_height_m: 10, rain_forecast_mm: rain.mm, rain_chance_pct: rain.chance },
                 irrigation: { crop, stage: "mid", soil, days_since_irrigation: 1, rain_mm: 0, ...system },
               };
+              if (!ledger.mayWait(book, date)) req.day.rain_chance_pct = 0;
               req.irrigation.owed_mm = ledger.owed(book, past, date);
               req.irrigation.recent_etc_mm = ledger.recentUse(past, date);
               const w = irrigation(engine.water(waterInput(req), crop), date, req);

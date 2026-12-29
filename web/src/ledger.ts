@@ -64,3 +64,16 @@ export function record(ledger: Ledger, date: string, said_net_mm: number): Ledge
 export function answer(ledger: Ledger, date: string, did: Did): Ledger {
   return { ...ledger, log: ledger.log.map((e) => (e.date === date ? { ...e, did } : e)) };
 }
+
+/**
+ * Whether the card may tell the farmer to wait for rain: not on top of a watering
+ * nobody has confirmed. When false, the page leaves the rain forecast out.
+ */
+export function mayWait(ledger: Ledger, today: string): boolean {
+  const before = ledger.log.filter((e) => e.date < today);
+  // The first card rests on what the farmer has just typed.
+  if (before.length === 0) return true;
+  const told = before.filter((e) => e.said_net_mm > 0);
+  const last = told[told.length - 1];
+  return last !== undefined && last.did !== null;
+}
