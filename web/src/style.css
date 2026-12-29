@@ -109,10 +109,12 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 @media print {
   .past { border: 0; padding: 0; margin: 0; }
   .past > :not(.card):not(.stamp), .today > :not(.card):not(h2), .wizard, form { display: none; }
-  body.print-one .card:not(.printing), body.print-one section:not(:has(.printing)) { display: none; }
+  /* Not the other card, nor other sections; the card being printed and what is inside it stay. */
+  body.print-one .card:not(.printing), body.print-one section:not(.printing):not(.printing *):not(:has(.printing)) { display: none; }
   :root { --paper: #fff; --ink: #000; --soft: #222; --frost: #000; }
   body { padding: 0; }
-  header button, .controls, figure, button, .buttons, details, main > h1, .reading { display: none; }
+  /* The drawings of the soil check carry the words «time to water», so they print. */
+  header button, .controls, figure:not(.soil-check figure), button, .buttons, details, main > h1, .reading { display: none; }
   .print-only { display: block; }
 }
 
@@ -137,3 +139,7 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
 .turns-every input { display: block; margin: 0.25rem 0 0.5rem; }
 .turns-every button { width: 100%; font-weight: 700; }
 .ease { font-weight: 700; border-left: 4px solid var(--frost); padding-left: 0.6rem; }
+@media print { .ask:has(+ .turns-ask) { display: none; } }
+/* The card on one sheet: the licences of the maps, which it does not show, stay off it. */
+@media print { body.print-one footer { display: none; } }
+@media print { @page { margin: 10mm; } html { font-size: 11px; } }
