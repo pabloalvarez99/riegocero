@@ -69,3 +69,30 @@ test("a day waited is added until the farmer answers again", () => {
   assert.equal(daysSince(1, waited, "2027-01-01"), 3);
   assert.equal(daysSince(1, { ...waited, wait: false }, "2026-12-31"), 1);
 });
+
+test("a day waited is replaced in full even if the next day is much hotter", async () => {
+  const engine = await load(readFileSync(new URL("../src/generated/engine.wasm", import.meta.url)));
+  let waits = 0;
+  for (const [crop] of CROPS) {
+    for (const soil of ["loam", "clay", null]) {
+      for (const tmax of [14, 18, 22, 26]) {
+        const card = (since: number, hot: number, rain: boolean) => {
+          const req: WaterRequest = {
+            day: { latitude_deg: -30.6, elevation_m: 281, day_of_year: 288, tmin_c: 6 + hot, tmax_c: tmax + hot, dew_c: 5, wind_ms: 2, wind_height_m: 10, rain_forecast_mm: rain ? 60 : 0, rain_chance_pct: rain ? 100 : 0 },
+            irrigation: { crop, stage: "mid", system: "sprinkler", mm_per_hour: 6, soil, days_since_irrigation: since, rain_mm: 0 },
+          };
+          return irrigation(engine.water(waterInput(req), crop), "2026-10-15", req);
+        };
+        const first = card(1, 0, true);
+        if (!first.wait) continue;
+        // Hotter the next day, by as much as keeps the crop's use within half again.
+        let hot = 0;
+        while (card(2, hot + 1, false).etc_mm <= 1.5 * first.etc_mm && hot < 20) hot++;
+        const next = card(2, hot, false);
+        waits++;
+        assert.equal(next.partial, false, `${crop} ${soil} ${tmax}+${hot}: ${next.net_mm} of ${next.short_mm}`);
+      }
+    }
+  }
+  assert.ok(waits > 20, `the rule never waited: ${waits}`);
+});
