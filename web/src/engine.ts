@@ -91,7 +91,7 @@ export async function load(wasm: BufferSource) {
       const name = new TextEncoder().encode(crop);
       const nIn = input.length;
       const nName = Math.max(1, Math.ceil(name.length / 8));
-      const nOut = 10;
+      const nOut = 14;
       const inPtr = x.rc_alloc(nIn);
       const namePtr = x.rc_alloc(nName);
       const outPtr = x.rc_alloc(nOut);
@@ -128,6 +128,9 @@ export function irrigation(out: number[], day: string, req: WaterRequest): Irrig
     et0_mm: out[6]!,
     etc_mm: out[7]!,
     split: out[8] === 1,
+    turns: { low: out[10]!, high: out[11]! },
+    interval_days: out[12]!,
+    capped: out[13] === 1,
     missing: MISSING.filter((_, b) => out[9]! & (1 << b)),
   };
 }

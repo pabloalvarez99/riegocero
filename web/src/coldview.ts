@@ -34,7 +34,9 @@ function side(c: HTMLCanvasElement, scene: Scene, tr: Transect, cold: Cold, pos:
     lo = Math.min(lo, z);
     hi = Math.max(hi, z);
   }
-  const perM = (h * 0.66) / Math.max(30, hi - lo);
+  // Scaled to the valley floor: the cold layer is tens of metres, and higher hills may leave
+  // the picture at the top.
+  const perM = (h * 0.66) / Math.max(30, Math.min(160, hi - lo));
   const X = (i: number) => (i / (n - 1)) * w;
   const Y = (z: number) => h - 14 - (z - lo) * perM;
   const depth = Array.from({ length: n }, (_, i) => {
@@ -105,15 +107,16 @@ function side(c: HTMLCanvasElement, scene: Scene, tr: Transect, cold: Cold, pos:
   return Math.max(1, Math.round(perM / (w / ((n - 1) * tr.step_m))));
 }
 
-/** Terrain from above with the light from the north-west, drawn once. */
-function relief(scene: Scene, dem: Int16Array): Float32Array {
+/** Terrain from above with the light from the north-west, on the cold air's grid, drawn once. */
+function relief(scene: Scene, dem: Int16Array, cold: Cold): Float32Array {
   const { nx, ny, cell_m } = scene.grid;
-  const out = new Float32Array(nx * ny);
-  for (let y = 0; y < ny; y++) {
-    for (let x = 0; x < nx; x++) {
-      const east = dem[y * nx + Math.min(x + 1, nx - 1)]! - dem[y * nx + Math.max(x - 1, 0)]!;
-      const south = dem[Math.min(y + 1, ny - 1) * nx + x]! - dem[Math.max(y - 1, 0) * nx + x]!;
-      out[y * nx + x] = Math.max(0.55, Math.min(1.9, 1 - ((east + south) / (2 * cell_m)) * 1.8));
+  const out = new Float32Array(cold.nx * cold.ny);
+  for (let j = 0; j < cold.ny; j++) {
+    for (let i = 0; i < cold.nx; i++) {
+      const [x, y] = [i * COARSEN, j * COARSEN];
+      const east = dem[y * nx + Math.min(x + COARSEN, nx - 1)]! - dem[y * nx + Math.max(x - COARSEN, 0)]!;
+      const south = dem[Math.min(y + COARSEN, ny - 1) * nx + x]! - dem[Math.max(y - COARSEN, 0) * nx + x]!;
+      out[j * cold.nx + i] = Math.max(0.55, Math.min(1.9, 1 - ((east + south) / (4 * cell_m)) * 1.8));
     }
   }
   return out;
@@ -122,21 +125,25 @@ function relief(scene: Scene, dem: Int16Array): Float32Array {
 function above(c: HTMLCanvasElement, scene: Scene, light: Float32Array, tr: Transect, cold: Cold, pos: number): void {
   const [g, w, h] = surface(c);
   const { nx, ny } = scene.grid;
-  const img = new ImageData(nx, ny);
-  for (let y = 0; y < ny; y++) {
-    for (let x = 0; x < nx; x++) {
-      const i = y * nx + x;
-      const d = depthAt(cold, x, y, pos);
-      // Opacity grows fast for the first metres and saturates around thirty.
-      const a = d < 0.5 ? 0 : Math.min(0.92, Math.sqrt(d / 34));
-      const land = [52, 47, 38].map((v) => v * light[i]!);
-      [111, 192, 255].forEach((air, ch) => (img.data[i * 4 + ch] = land[ch]! * (1 - a) + air * a));
-      img.data[i * 4 + 3] = 255;
-    }
+  // One pixel per computed cell, stretched by the browser: a phone redraws this every frame.
+  const cells = cold.nx * cold.ny;
+  const k = Math.min(cold.frames - 1, Math.floor(pos));
+  const next = Math.min(cold.frames - 1, k + 1);
+  const f = pos - k;
+  const img = new ImageData(cold.nx, cold.ny);
+  for (let i = 0; i < cells; i++) {
+    const d = cold.depth[k * cells + i]! * (1 - f) + cold.depth[next * cells + i]! * f;
+    // Opacity grows fast for the first metres and saturates around thirty.
+    const a = d < 0.5 ? 0 : Math.min(0.92, Math.sqrt(d / 34));
+    const shade = light[i]! * (1 - a);
+    img.data[i * 4] = 52 * shade + 111 * a;
+    img.data[i * 4 + 1] = 47 * shade + 192 * a;
+    img.data[i * 4 + 2] = 38 * shade + 255 * a;
+    img.data[i * 4 + 3] = 255;
   }
   const off = document.createElement("canvas");
-  off.width = nx;
-  off.height = ny;
+  off.width = cold.nx;
+  off.height = cold.ny;
   off.getContext("2d")!.putImageData(img, 0, 0);
   g.drawImage(off, 0, 0, w, h);
   const at = (col: number, row: number): [number, number] => [((col + 0.5) / nx) * w, ((row + 0.5) / ny) * h];
@@ -190,7 +197,7 @@ export function coldView(
     (cold) => {
       if (gone) return;
       const cut = bestTransect(dem, scene.grid.nx, scene.grid.ny, scene.grid.cell_m, scene.parcel.col, scene.parcel.row);
-      const light = relief(scene, dem);
+      const light = relief(scene, dem, cold);
       const sideCanvas = el("canvas", "", "night-side");
       sideCanvas.setAttribute("role", "img");
       const planCanvas = el("canvas", "", "night-plan");

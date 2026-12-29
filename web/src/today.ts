@@ -1,5 +1,6 @@
 // Today's forecast for the farmer's parcel. The only thing sent is a position rounded to a
-// tenth of a degree, about 11 km, and only when the button is pressed.
+// tenth of a degree, about 11 km: for the farmer's parcel only when a button is pressed, and on
+// opening the page for the example parcel, whose position is the same for every reader.
 import type { WaterRequest } from "./engine.ts";
 
 const FIELDS = [

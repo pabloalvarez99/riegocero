@@ -69,6 +69,9 @@ export function irrigationFixture(): Irrigation {
     gross_mm: { low: 1, mid: 1.2, high: 1.5 },
     minutes: { low: 18, mid: 22, high: 27 },
     split: false,
+    turns: { low: 1, high: 1 },
+    interval_days: 2,
+    capped: false,
     missing: ["soil"],
   };
 }

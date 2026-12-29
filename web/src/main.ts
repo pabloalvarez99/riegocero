@@ -2,8 +2,9 @@ import "./style.css";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
-import { cardText } from "./sms.ts";
+import { cardText, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
+import { dose, turnsText } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
@@ -24,7 +25,7 @@ interface Data {
   waterFailed?: boolean;
   invented: boolean;
   /** The scene's own parcel and request, kept so the farmer's parcel can be swapped in and out. */
-  example?: { parcel: Scene["parcel"]; water: Irrigation | null; day: WaterRequest["day"] };
+  example?: { parcel: Scene["parcel"]; day: WaterRequest["day"]; irrigation: WaterRequest["irrigation"] };
   /** The replayed night's cold air, computed once. */
   cold?: { night: Promise<Cold>; startMin: number };
   /** The farmer's parcel is on screen. */
@@ -32,6 +33,8 @@ interface Data {
   plot?: Plot;
   /** Irrigation for today, from a forecast asked at `asked`. Replaces the card of the replayed night. */
   today?: { water: Irrigation; asked: Date };
+  /** The request for today's forecast is on its way. */
+  asking?: boolean;
 }
 
 /** Frost probability from which the page names an hour. */
@@ -67,17 +70,8 @@ async function load(): Promise<Data | null> {
   const terrain = await fetch(`./data/${__SCENE__}/dem.bin`);
   if (!terrain.ok) throw new Error(`dem.bin: ${terrain.status}`);
   const dem = parseDem(await terrain.arrayBuffer(), scene.grid.nx, scene.grid.ny);
-  let water: Irrigation | null = null;
-  let waterFailed = false;
-  if (raw.irrigation) {
-    // A failure here must not take the rest of the page with it.
-    await computeWater(scene.night, { day: raw.day, irrigation: raw.irrigation }).then(
-      (w) => (water = w),
-      () => (waterFailed = true),
-    );
-  }
-  const loaded: Data = { scene, dem, result: null, water, waterFailed, invented: false };
-  if (raw.day) loaded.example = { parcel: scene.parcel, water, day: raw.day };
+  const loaded: Data = { scene, dem, result: null, water: null, invented: false };
+  if (raw.day && raw.irrigation) loaded.example = { parcel: scene.parcel, day: raw.day, irrigation: raw.irrigation };
   const night = raw as unknown as { forecast?: { model_elev_m?: number; hourly?: Hourly[] } };
   const { hourly, model_elev_m: elevation } = night.forecast ?? {};
   if (hourly && hourly.length > 1 && elevation !== undefined) {
@@ -90,6 +84,7 @@ async function load(): Promise<Data | null> {
   }
   const saved = readPlot(read(`plot:${scene.id}`), scene.grid);
   if (saved) await usePlot(loaded, saved).catch(() => {});
+  else await useExample(loaded).catch(() => {});
   return loaded;
 }
 
@@ -118,27 +113,53 @@ async function usePlot(d: Data, plot: Plot): Promise<void> {
   d.own = true;
   d.plot = plot;
   delete d.today;
-  // A forecast asked earlier today still stands, also without signal.
-  const kept = readForecast(read(`forecast:${d.scene.id}`), new Date());
+  await useKept(d);
+}
+
+async function useExample(d: Data): Promise<void> {
+  d.own = false;
+  delete d.plot;
+  delete d.today;
+  if (!d.example) return;
+  d.scene = { ...d.scene, parcel: d.example.parcel };
+  await useKept(d);
+}
+
+/** A forecast asked earlier today still stands, also without signal. */
+async function useKept(d: Data): Promise<void> {
+  const kept = readForecast(read(forecastKey(d)), new Date());
   if (kept) await applyForecast(d, kept);
 }
 
-async function applyForecast(d: Data, f: Forecast): Promise<void> {
-  const plot = d.plot!;
-  const at = footprint(plot.corners, d.dem, d.scene.grid);
-  const day = { ...f.day, latitude_deg: latitude(d.scene.grid, at.row + 0.5), elevation_m: at.elevation_m };
-  d.today = { water: await computeWater(f.date, { day, irrigation: plot.irrigation }), asked: new Date(f.asked) };
+function forecastKey(d: Data): string {
+  return d.own ? `forecast:${d.scene.id}` : `forecast:${d.scene.id}:example`;
 }
 
-/** Asks today's forecast, keeps it for the day and computes the parcel's irrigation. */
+/** The terrain under the parcel on screen. */
+function ground(d: Data): { lat: number; lon: number; elevation_m: number } {
+  const { grid, parcel } = d.scene;
+  if (!d.plot) return { lat: d.example!.day.latitude_deg!, lon: longitude(grid, parcel.col + 0.5), elevation_m: d.example!.day.elevation_m! };
+  const at = footprint(d.plot.corners, d.dem, grid);
+  return { lat: latitude(grid, at.row + 0.5), lon: longitude(grid, at.col + 0.5), elevation_m: at.elevation_m };
+}
+
+async function applyForecast(d: Data, f: Forecast): Promise<void> {
+  const g = ground(d);
+  const day = { ...f.day, latitude_deg: g.lat, elevation_m: g.elevation_m };
+  const irrigation = d.plot?.irrigation ?? d.example!.irrigation;
+  d.today = { water: await computeWater(f.date, { day, irrigation }), asked: new Date(f.asked) };
+}
+
+/** Asks today's forecast, keeps it for the day and computes the irrigation on screen. */
 async function askToday(d: Data): Promise<void> {
-  const at = footprint(d.plot!.corners, d.dem, d.scene.grid);
-  const lat = latitude(d.scene.grid, at.row + 0.5);
-  const url = forecastUrl(lat, longitude(d.scene.grid, at.col + 0.5));
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  const g = ground(d);
+  const own = d.own;
+  const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(String(response.status));
-  const forecast = { ...todayDay(await response.json(), lat, at.elevation_m), asked: Date.now() };
-  write(`forecast:${d.scene.id}`, JSON.stringify(forecast));
+  const forecast = { ...todayDay(await response.json(), g.lat, g.elevation_m), asked: Date.now() };
+  // The farmer may have drawn or deleted a parcel while the answer was on its way.
+  if (d.own !== own) return;
+  write(forecastKey(d), JSON.stringify(forecast));
   await applyForecast(d, forecast);
 }
 
@@ -188,9 +209,16 @@ function render(): void {
   const past = el("section", "", "past");
   past.append(
     el("p", tr(data.invented ? "invented" : "stamp"), data.invented ? "banner" : "stamp"),
-    el("h2", `${tr("night")} ${day(scene.night)}`),
-    el("p", `${scene.name}. ${tr("replay")}`, "soft"),
+    el("h2", tr("frostNight")),
+    el("p", `${day(scene.night)} · ${scene.name}. ${tr("replay")}`, "soft"),
   );
+  if (!result && scene.forecast) {
+    const p = el("p", `${tr("usual", { t: num(lang, scene.forecast.tmin_c) })} ${tr("itFroze")} `);
+    const a = el("a", "CEAZA-Met");
+    a.href = scene.station.url;
+    p.append(a, ".");
+    past.append(p);
+  }
   app.append(past);
   let view: ReturnType<typeof coldView> | null = null;
   if (!result && data.cold) {
@@ -198,18 +226,17 @@ function render(): void {
     past.append(el("h3", tr("theNight")), view.element);
     stop = view.stop;
   }
-  const from = result && frostFrom(result, ALERT);
-  const frost = typeof from === "number" ? clock(from) : null;
-  const verdict = el("p", "", frost ? "verdict frost" : result ? "verdict" : "soft");
-  verdict.textContent = !result ? tr("noFrostYet") : frost ? tr("risk", { t: frost }) : tr("noRisk");
-  const box = card(verdict, water, scene.night, result ? frost : undefined, false);
-  if (data.waterFailed) box.querySelector(".buttons")!.before(el("p", tr("waterFailed")));
-  if (scene.forecast) {
-    // Only the card is printed, so the forecast's source and date have to be on it.
-    const source = tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) });
-    box.querySelector(".buttons")!.before(el("p", source, "soft"));
-    past.append(box, el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
-  } else past.append(box);
+  // With a computed night (only invented data so far) the card says when it froze.
+  if (result) {
+    const from = frostFrom(result, ALERT);
+    const frost = typeof from === "number" ? clock(from) : null;
+    const verdict = el("p", frost ? tr("risk", { t: frost }) : tr("noRisk"), frost ? "verdict frost" : "verdict");
+    past.append(card(verdict, water, scene.night, frost, "example"));
+    if (scene.forecast) past.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
+  } else if (scene.forecast) {
+    // Said on the page itself, since there is no card here.
+    past.append(el("p", tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) }), "soft"));
+  }
   if (scene.selection_note) past.append(el("p", tr("picked"), "soft"));
   if (view) {
     app.append(...footer(scene), official());
@@ -345,6 +372,19 @@ function render(): void {
   };
 }
 
+/** The example needs no button: its position is part of the page, not the reader's. */
+function askExample(d: Data): void {
+  if (d.own || d.today || !d.example) return;
+  d.asking = true;
+  render();
+  askToday(d)
+    .catch(() => {})
+    .then(() => {
+      d.asking = false;
+      render();
+    });
+}
+
 function parcelWord(): Key {
   return data?.own ? "parcel" : "examplePlot";
 }
@@ -356,19 +396,25 @@ function todaySection(d: Data): HTMLElement {
   const section = el("section", "", "today");
   const date = new Date().toLocaleDateString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", timeZone: "America/Santiago" });
   section.append(el("h2", tr("todayIs", { d: date })));
-  if (d.own) {
+  if (d.example) {
     const verdict = el("p", tr("noFrostToday"), "soft");
     if (d.today) {
-      const box = card(verdict, d.today.water, d.today.water.day, undefined, true);
+      const box = card(verdict, d.today.water, d.today.water.day, undefined, d.own ? "today" : "exampleToday");
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
       section.append(box);
     } else {
       const box = el("section", "", "card");
-      box.append(verdict, el("p", tr("needForecast"), "verdict"));
+      box.append(verdict, el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
+      if (!d.own && !d.asking) {
+        const again = el("button", tr("askToday"));
+        again.type = "button";
+        again.addEventListener("click", () => askExample(d));
+        box.append(again);
+      }
       section.append(box);
     }
-    section.append(todayForm(d));
+    if (d.own) section.append(todayForm(d));
   }
   draft ??= newDraft(scene);
   const steps = wizard(lang, scene, dem, draft, (plot) => {
@@ -385,16 +431,19 @@ function todaySection(d: Data): HTMLElement {
   section.append(steps);
   if (d.own) {
     steps.querySelector("button")!.textContent = tr("redraw");
+    steps.querySelector("p")?.remove();
     const forget = el("button", tr("forget"));
     forget.type = "button";
     forget.addEventListener("click", () => {
       write(`plot:${scene.id}`, null);
       write(`forecast:${scene.id}`, null);
-      d.scene = { ...d.scene, parcel: d.example!.parcel };
-      d.own = false;
-      delete d.today;
       draft = null;
-      render();
+      useExample(d)
+        .catch(() => {})
+        .then(() => {
+          render();
+          askExample(d);
+        });
     });
     steps.append(forget);
   }
@@ -406,6 +455,12 @@ function sourceWord(what: string): string {
   const word = t(lang, key);
   return word === key ? what : word;
 }
+
+// Copernicus DEM licence, article 6: these two sentences, in English, as they are.
+const DEM_NOTICE = [
+  "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+  "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30",
+];
 
 function footer(scene: Scene): HTMLElement[] {
   if (!scene.sources.length) return [];
@@ -420,6 +475,13 @@ function footer(scene: Scene): HTMLElement[] {
   }
   const f = el("footer");
   f.append(el("strong", t(lang, "sources")), list);
+  if (scene.sources.some((x) => x.name.startsWith("Copernicus DEM"))) {
+    for (const sentence of DEM_NOTICE) {
+      const p = el("p", sentence, "soft");
+      p.lang = "en";
+      f.append(p);
+    }
+  }
   return [f];
 }
 
@@ -487,16 +549,18 @@ function figures(scene: Scene, dem: Int16Array) {
 }
 
 /** The one thing to read, and the one thing that prints: frost hour and watering minutes. */
-function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, today: boolean): HTMLElement {
+function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
   if (w) {
-    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr(today ? "yourExample" : "example")}`, "soft"));
-    if (w.minutes) {
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr(kind === "today" ? "yourExample" : "example")}`, "soft"));
+    const now = dose(w);
+    if (now.minutes) {
       const p = el("p", "", "minutes");
-      const run = duration(w.minutes);
-      p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", tr(run.unit)));
+      const run = duration(now.minutes);
+      const unit = now.partial ? `${tr(run.unit)} ${tr("onlyToday")}` : tr(run.unit);
+      p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", unit));
       box.append(p);
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
@@ -509,15 +573,15 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(el("p", tr("setup_emitters", v)));
     }
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
-    if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
-    if (w.split) box.append(el("p", tr("split")));
+    if (now.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, now.gross_mm.low)}–${num(lang, now.gross_mm.high)}` })));
+    for (const line of turnsText(lang, w)) box.append(el("p", line));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));
     }
   }
   // Printed on paper the card must still say what night it is about.
-  box.append(el("p", today ? day(night) : `${tr("night")} ${day(night)}`, "print-only"));
+  box.append(el("p", kind === "example" ? `${tr("night")} ${day(night)}` : day(night), "print-only"));
   const print = el("button", tr("print"));
   print.type = "button";
   print.addEventListener("click", () => {
@@ -531,7 +595,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = cardText(lang, night, frost, w, today ? "today" : "example");
+    const text = cardText(lang, night, frost, w, kind);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -575,6 +639,7 @@ load().then(
   (d) => {
     data = d;
     render();
+    if (d) askExample(d);
   },
   () => app.replaceChildren(el("p", t(lang, "loadError"))),
 );
