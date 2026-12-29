@@ -40,6 +40,9 @@ export interface Irrigation {
   /** The figure may be off by this much either way, percent. Provisional: only
    * the forecast's own error. */
   error_pct: number;
+  /** Rain is expected and the soil can stand a day: do nothing today. The
+   * figures are then tomorrow's, if it did not rain. */
+  wait: boolean;
   missing: string[];
 }
 

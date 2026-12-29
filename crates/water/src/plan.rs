@@ -113,6 +113,16 @@ impl Soil {
 
 const DAY_MIN: f64 = 24.0 * 60.0;
 
+/// Below this chance a forecast rain is not waited for, percent. This and
+/// `RAIN_SHARE` are cautious choices of ours, not measurements. They decide
+/// only whether waiting is worth it: the crop's safety does not rest on them.
+const RAIN_CHANCE: f64 = 70.0;
+/// Share of the forecast rain that is counted on.
+const RAIN_SHARE: f64 = 0.5;
+/// Room kept for a hotter tomorrow: the two days must fit in the smallest store
+/// even if the crop's use rises by this factor.
+const HOTTER: f64 = 1.5;
+
 /// How far the card's figure may be off, percent. PROVISIONAL. It covers one
 /// thing: ET0 from the day-ahead forecast against the station that day, 6235
 /// station days at six Limari stations, 2024 to 2026; 80 % of days fell between
@@ -133,6 +143,9 @@ pub struct Request {
     pub days_since_irrigation: u32,
     /// Rain since the last irrigation.
     pub rain_mm: f64,
+    /// Rain forecast for today, mm, and the chance of it, percent.
+    pub rain_forecast_mm: Option<f64>,
+    pub rain_chance_pct: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -173,6 +186,9 @@ pub struct Plan {
     /// The demand added up to more than the root zone can have lost, and was cut
     /// to that (equation 86).
     pub capped: bool,
+    /// Rain is expected and the soil can stand a day without it: do nothing
+    /// today. The figures are then what to apply tomorrow if it did not rain.
+    pub wait: bool,
     pub missing: Vec<Missing>,
 }
 
@@ -229,7 +245,7 @@ fn readily_available(crop: &Crop, soil: Option<Soil>, etc: f64) -> Range {
 
 /// Water to replace and how long to run the system.
 pub fn plan(request: &Request) -> Result<Plan, Error> {
-    let days = f64::from(request.days_since_irrigation);
+    let mut days = f64::from(request.days_since_irrigation);
     check("days_since_irrigation", days, 0.0, 60.0)?;
     check("rain_mm", request.rain_mm, 0.0, 2000.0)?;
     let reference = et0(&request.day)?;
@@ -247,6 +263,31 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     } else {
         0.0
     };
+    let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
+    let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
+    let store_mm = Range {
+        low: raw_mm.low * wet_low,
+        mid: raw_mm.mid * (wet_low + wet_high) / 2.0,
+        high: raw_mm.high * wet_high,
+    };
+    // Wait for rain only if, should it fail, tomorrow's shortfall still fits in
+    // the smallest store: a forecast that misses must not leave the crop short.
+    let expected = match (request.rain_forecast_mm, request.rain_chance_pct) {
+        (Some(mm), Some(chance)) => {
+            check("rain_forecast_mm", mm, 0.0, 2000.0)?;
+            check("rain_chance_pct", chance, 0.0, 100.0)?;
+            if chance >= RAIN_CHANCE {
+                (RAIN_SHARE * mm - 0.2 * et0_mm.mid).max(0.0)
+            } else {
+                0.0
+            }
+        }
+        _ => 0.0,
+    };
+    let wait = expected >= etc_mm.mid && HOTTER * etc_mm.mid * (days + 1.0) - rain <= store_mm.low;
+    if wait {
+        days += 1.0;
+    }
     // The root zone cannot be short of more than it holds (equations 82 and 86).
     let largest = request
         .soil
@@ -260,13 +301,6 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         high: short(etc_mm.high),
     };
 
-    let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
-    let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
-    let store_mm = Range {
-        low: raw_mm.low * wet_low,
-        mid: raw_mm.mid * (wet_low + wet_high) / 2.0,
-        high: raw_mm.high * wet_high,
-    };
     // A shortfall that does not fit cannot be made up at once, but today's use
     // still has to go in, in as many pulses as the soil needs.
     let whole = net_mm.mid <= store_mm.low;
@@ -340,6 +374,7 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         partial,
         fits,
         capped,
+        wait,
         missing,
     })
 }
