@@ -12,7 +12,6 @@ import { readForecast, type Forecast } from "../src/today.ts";
 
 const times = Number(process.env.PROPERTIES_TIMES ?? 1);
 const many = { numRuns: 300 * times, ...(times === 1 ? { seed: 20261229 } : {}) };
-const broken = (reason: string) => ({ skip: process.env.PROPERTIES_BROKEN ? false : reason });
 
 const TODAY = "2026-12-29";
 const ago = (n: number) => new Date(Date.parse(`${TODAY}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -108,7 +107,7 @@ test("inv08 every pulse starts and ends within the day, none on top of another",
 
 const nearlyFull = fc.constantFrom(1380, 1440, 1500).chain((day) => fc.integer({ min: day - 1160, max: day - 1120 }).map((length) => ({ n: 2, length, day })));
 
-test("continuity: a minute more of pulse moves the start times a little", broken("fails today: the second of two pulses jumps from 19:00 to 12:15"), async () => {
+test("continuity: a minute more of pulse moves the start times a little", async () => {
   await fc.assert(
     fc.property(fc.oneof(pulses, nearlyFull), ({ n, length, day }) => {
       fc.pre(n * (length + 1) <= day);
@@ -121,7 +120,7 @@ test("continuity: a minute more of pulse moves the start times a little", broken
   );
 });
 
-test("known: two pulses of 4 h on a 23 h day, then one minute more", broken("fails today: 19:00 becomes 12:15"), async () => {
+test("known: two pulses of 4 h on a 23 h day, then one minute more", async () => {
   assert.ok(Math.abs(startTimes(2, 240, 1380)[1]! - startTimes(2, 241, 1380)[1]!) <= 30);
 });
 
