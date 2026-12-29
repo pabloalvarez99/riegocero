@@ -57,12 +57,21 @@ export function quickPlot(comuna: Comuna, a: Answers): Quick {
   };
 }
 
+/** Drippers the engine accepts: 0.05 to 30 m apart, giving 0.05 to 500 mm an hour (crates/water). */
+export function usable(q: Quick): boolean {
+  const { litres_per_hour, emitter_spacing_m, line_spacing_m } = q.irrigation;
+  const along = emitter_spacing_m ?? NaN;
+  const across = line_spacing_m ?? NaN;
+  const rate = (litres_per_hour ?? NaN) / (along * across);
+  return along >= 0.05 && along <= 30 && across >= 0.05 && across <= 30 && rate >= 0.05 && rate <= 500;
+}
+
 /** What was saved, or null when it cannot be used. */
 export function readQuick(text: string | null): Quick | null {
   try {
     const q = JSON.parse(text ?? "null") as Quick | null;
     const numbers = q && [q.drippers, q.litres, q.plant_m, q.row_m, q.comuna[2], q.comuna[3], q.comuna[4]];
-    return numbers?.every((v) => Number.isFinite(v)) && typeof q!.irrigation.crop === "string" ? q : null;
+    return numbers?.every((v) => Number.isFinite(v)) && typeof q!.irrigation.crop === "string" && usable(q!) ? q : null;
   } catch {
     return null;
   }
@@ -80,6 +89,7 @@ const TEXT = {
     submit: "Calcular cuánto regar",
     choose: "Elige…",
     asking: "Calculando…",
+    impossible: "No pudimos calcular: esos goteros, litros y distancias no son posibles juntos. Revísalos.",
     failed: "No pudimos traer el pronóstico o calcular. Revisa la señal y los números, e intenta de nuevo.",
   },
   en: {
@@ -93,6 +103,7 @@ const TEXT = {
     submit: "Work out how much to water",
     choose: "Choose…",
     asking: "Working it out…",
+    impossible: "We could not compute: those drippers, litres and distances are not possible together. Check them.",
     failed: "We could not get the forecast or compute. Check your signal and the numbers, and try again.",
   },
 };
@@ -179,6 +190,12 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
       plant_m: plant.valueAsNumber,
       row_m: row.valueAsNumber,
     });
+    // Refused before anything is saved over the parcel that worked.
+    if (!usable(q)) {
+      status.textContent = words.impossible;
+      submit.disabled = false;
+      return;
+    }
     done(q).catch(() => {
       status.textContent = words.failed;
       submit.disabled = false;

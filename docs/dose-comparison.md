@@ -32,4 +32,4 @@ not which one the crop prefers.
 - The FAO table depth is larger than the wet bulb holds in every case, and its interval comes to a
   median 12 days (up to 64). It is meant for wetting the whole surface; it should not be used for
   drip.
-- With data missing we give a range and name the assumption.
+- With data missing we give one figure and name what was assumed.

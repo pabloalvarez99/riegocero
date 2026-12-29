@@ -20,3 +20,13 @@ test("pulses never overlap and end within the day, an hour apart when there is r
     }
   }
 });
+
+test("on a day of 23 hours the pulses end within them", () => {
+  for (const n of [1, 2, 5, 12]) {
+    for (const length of [30, 100, 600, 1380]) {
+      if (n * length > 1380) continue;
+      const t = startTimes(n, length, 1380);
+      assert.ok(t[0]! >= 0 && t[n - 1]! + length <= 1380 + 1e-9, `${n} x ${length}: ${t}`);
+    }
+  }
+});

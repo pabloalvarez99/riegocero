@@ -3,8 +3,11 @@
 import { latitude, longitude } from "./plot.ts";
 import type { Grid } from "./scene.ts";
 
-export const ATTRIBUTION =
-  "Sentinel-2 cloudless (s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0";
+// Only the 2016 layer may be used: it is CC BY 4.0, while those from 2018 on are non-commercial.
+// The words are the ones EOX requires (cloudless.eox.at/documentation/license).
+export const ATTRIBUTION = "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)";
+export const PROVIDER_URL = "https://cloudless.eox.at";
+export const LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
 const cache = new Map<string, HTMLImageElement>();
 

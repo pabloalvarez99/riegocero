@@ -3,9 +3,10 @@ import { handTest } from "./handfeel.ts";
 import { CROPS } from "./quick.ts";
 import { shade } from "./draw.ts";
 import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
-import { areaHa, type Plot, type Point } from "./plot.ts";
+import { areaHa, type Plot, type Point, footprint, latitude, longitude } from "./plot.ts";
 import type { Scene } from "./scene.ts";
-import { ATTRIBUTION, drawTiles } from "./tiles.ts";
+import { proposeSoil, readTile, SOURCE as SOIL_SOURCE } from "./soilmap.ts";
+import { ATTRIBUTION, drawTiles, LICENCE_URL, PROVIDER_URL } from "./tiles.ts";
 
 const STAGES = ["initial", "development", "mid", "late"];
 const SYSTEMS = ["drip", "micro", "sprinkler", "furrow"];
@@ -144,7 +145,13 @@ export function wizard(
           : tr("area", { n: draft.corners.length, a: num(lang, ha, ha < 10 ? 1 : 0) });
       next.disabled = draft.corners.length < 3 || ha === 0;
       undo.disabled = draft.corners.length === 0;
-      credit.textContent = draft.photo ? ATTRIBUTION : "";
+      if (draft.photo) {
+        const source = el("a", ATTRIBUTION);
+        source.href = PROVIDER_URL;
+        const licence = el("a", "CC BY 4.0");
+        licence.href = LICENCE_URL;
+        credit.replaceChildren(source, ", ", licence);
+      } else credit.replaceChildren();
     };
     const add = (p: Point) => {
       draft.corners.push([
@@ -206,11 +213,12 @@ export function wizard(
       photo.textContent = tr(draft.photo ? "noPhoto" : "photo");
       paint();
     });
+    photo.className = "photo";
     const tools = el("div", "", "buttons");
     tools.append(button(tr("zoomIn"), zoom(1 / 1.6)), button(tr("zoomOut"), zoom(1.6)), undo, photo);
     const nav = el("div", "", "buttons");
     nav.append(button(tr("cancel"), () => go(0)), next);
-    box.append(canvas, tools, el("p", tr("photoNote"), "soft"), credit, status, nav);
+    box.append(canvas, credit, el("p", tr("photoNote"), "photo-note"), tools, status, nav);
     new ResizeObserver(paint).observe(canvas);
   };
 
@@ -278,8 +286,24 @@ export function wizard(
       const hand = handTest(lang, (found) => {
         soil.value = draft.values["soil"] = found;
       });
-      hand.hidden = soil.value !== "unknown";
-      soil.addEventListener("input", () => (hand.hidden = soil.value !== "unknown"));
+      // What the national map says at the drawn plot: proposed, never chosen for the farmer.
+      const proposal = el("p", "", "soft");
+      let proposed = false;
+      const show = () => (hand.hidden = !(soil.value === "unknown" || (proposed && soil.value === "")));
+      show();
+      soil.addEventListener("input", show);
+      const { grid } = scene;
+      const at = footprint(draft.corners, dem, grid);
+      proposeSoil(latitude(grid, at.row + 0.5), longitude(grid, at.col + 0.5), readTile).then((found) => {
+        const name = [...soil.options].find((o) => o.value === found)?.text;
+        if (!name) return;
+        const source = el("a", "CLSoilMaps");
+        source.href = SOIL_SOURCE;
+        proposal.replaceChildren(tr("mapSoil", { s: name }), " ", source);
+        proposed = true;
+        soil.closest(".field")!.after(proposal);
+        show();
+      });
       f.append(hand);
       number("days_since_irrigation", "days", 0, 60).input.step = "1";
       number("rain_mm", "rain", 0, 2000);
