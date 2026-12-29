@@ -44,7 +44,7 @@ const TEXT = {
       fine: "Tiene agua solo si la bola queda firme, deja los dedos bien untados de barro y saca una cinta con facilidad.",
       unknown: "Tiene agua solo si la bola queda firme y deja la mano mojada. En suelo arenoso la bola nunca queda firme: ahí tiene agua solo si deja su contorno mojado en la palma.",
     },
-    doubt: "Si dudas, toca regar.",
+    doubt: "Si no es así, o si dudas, toca regar.",
     source: "Fuente: USDA NRCS, humedad del suelo al tacto (en inglés)",
   },
   en: {
@@ -60,7 +60,7 @@ const TEXT = {
       fine: "It has water only if the ball is firm, leaves your fingers well coated in mud and ribbons easily.",
       unknown: "It has water only if the ball is firm and leaves your hand wet. In sandy soil the ball is never firm: there it has water only if its wet outline stays on your palm.",
     },
-    doubt: "If in doubt, it is time to water.",
+    doubt: "Otherwise, or if in doubt, it is time to water.",
     source: "Source: USDA NRCS, soil moisture by feel and appearance",
   },
 };
