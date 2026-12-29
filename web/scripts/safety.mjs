@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { createServer } from "node:http";
 import { runCardAttacks } from "./card-attacks.mjs";
 import { findBrowser } from "./browser.mjs";
+import { note } from "./gate.mjs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
@@ -326,3 +327,4 @@ if (failures.length || !checked) {
   process.exit(1);
 }
 console.log(`safety: ${checked} checks passed`);
+note(process.argv.includes("--card-attacks") ? "card-attacks" : "safety", checked);
