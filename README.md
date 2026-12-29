@@ -6,6 +6,11 @@ beats the usual forecast against station data.
 **Status: early development. Nothing here is a forecast or a warning yet.** In an emergency the official
 source rules: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).
 
+## Trying it
+
+Nobody has tried the card in an orchard yet. Do it on one short row first:
+[two-week field trial](docs/field-trial.md) ([en español](docs/prueba-en-campo.md)).
+
 ## Layout
 
 | Path | What |
