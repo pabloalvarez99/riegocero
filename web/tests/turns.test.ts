@@ -45,7 +45,17 @@ test("a system that cannot keep up is told so instead of given a short figure", 
   const w = await card({ litres_per_hour: 1, emitter_spacing_m: 2, line_spacing_m: 5 });
   assert.equal(w.fits, false);
   assert.match(tooSmall("es", w)!, /no alcanza.*no caben en un día/);
-  assert.match(cardText("es", w.day, undefined, w, "today"), /equipo insuficiente/);
+  const sms = cardText("es", w.day, undefined, w, "today");
+  assert.match(sms, /: No caben en un dia: equipo insuficiente/);
+  assert.doesNotMatch(sms, /\d (h|min)\b/);
+});
+
+test("many short pulses that fit in the day are not refused", async () => {
+  // Potato, 2 L/h on 0.5 by 2 m: about ten hours of drip in many pulses.
+  const w = await card({ crop: "potato", soil: "sand", litres_per_hour: 2, emitter_spacing_m: 0.5, line_spacing_m: 2 });
+  assert.ok(w.minutes!.high < 24 * 60 && w.pulses > 8, `${w.minutes!.high} ${w.pulses}`);
+  assert.equal(w.fits, true);
+  assert.equal(tooSmall("es", w), null);
 });
 
 test("water that fits at once says nothing", async () => {

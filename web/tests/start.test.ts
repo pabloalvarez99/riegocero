@@ -8,14 +8,15 @@ test("one run starts in the morning, several spread over the day", () => {
   assert.deepEqual(startTimes(0, 60), []);
 });
 
-test("pulses never overlap, keep an hour between them and end within the day", () => {
-  for (let n = 1; n <= 8; n++) {
-    for (const length of [10, 45, 90, 170, 300]) {
-      if (n * length + (n - 1) * 75 > 1440) continue;
+test("pulses never overlap and end within the day, an hour apart when there is room", () => {
+  for (let n = 1; n <= 30; n++) {
+    for (const length of [10, 25, 45, 90, 170, 300, 700, 1440]) {
+      if (n * length > 1440) continue;
       const t = startTimes(n, length);
       assert.equal(t.length, n);
-      assert.ok(t[0]! >= 0 && t[n - 1]! + length <= 1440, `${n} x ${length}: ${t}`);
-      for (let i = 1; i < n; i++) assert.ok(t[i]! - t[i - 1]! >= length + 60, `${n} x ${length}: ${t}`);
+      assert.ok(t[0]! >= 0 && t[n - 1]! + length <= 1440 + 1e-9, `${n} x ${length}: ${t}`);
+      const roomy = n * length + (n - 1) * 75 <= 1440;
+      for (let i = 1; i < n; i++) assert.ok(t[i]! - t[i - 1]! >= Math.floor(length + (roomy ? 60 : 0)), `${n} x ${length}: ${t}`);
     }
   }
 });

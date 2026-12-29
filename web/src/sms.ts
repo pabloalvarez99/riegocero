@@ -16,16 +16,18 @@ export function cardText(lang: Lang, night: string, frost: string | null | undef
   if (frost !== undefined) lines.push(frost === null ? t(lang, "smsNoFrost") : t(lang, "smsFrost", { t: frost }));
   if (w) {
     let amount: string | null = null;
-    if (w.minutes) {
+    // A system that cannot keep up gets no figure to follow.
+    if (!w.fits) amount = "";
+    else if (w.minutes) {
       const run = duration(w.minutes);
       const text = lang === "es" ? run.text.replace(/\./g, ",") : run.text;
       amount = `${text.replace("–", "-")} ${run.unit === "hours" ? "h" : "min"}`;
     } else if (w.gross_mm) {
       amount = `${num(lang, w.gross_mm.low)}-${num(lang, w.gross_mm.high)} mm`;
     }
-    if (amount) {
+    if (amount !== null) {
       const what = [cropName(lang, w.crop), w.system ? t(lang, `system_${w.system}` as Key).toLowerCase() : ""];
-      lines.push(`${what.filter(Boolean).join(", ")}: ${amount}${turnsShort(lang, w)}`);
+      lines.push(`${what.filter(Boolean).join(", ")}: ${amount}${turnsShort(lang, w)}`.replace(": . ", ": "));
     }
     if (w.missing.length) lines.push(t(lang, "smsAssumed"));
   }

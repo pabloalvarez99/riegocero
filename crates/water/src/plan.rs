@@ -111,10 +111,6 @@ impl Soil {
     }
 }
 
-/// Shortest wait counted between two pulses, minutes. A choice of ours: time for
-/// the water to spread and the roots to draw on it.
-pub const PULSE_GAP_MIN: f64 = 60.0;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Request {
     pub day: Day,
@@ -161,8 +157,8 @@ pub struct Plan {
     pub pulses: u32,
     /// The shortfall is larger than what is applied today.
     pub partial: bool,
-    /// False when the pulses, with `PULSE_GAP_MIN` between them, do not fit in
-    /// 24 hours at this flow: the system cannot keep up with the crop.
+    /// False when today's running time is more than 24 hours at this flow: the
+    /// system cannot keep up with the crop. No wait between pulses is assumed.
     pub fits: bool,
     /// The demand added up to more than the root zone can have lost, and was cut
     /// to that (equation 86).
@@ -306,9 +302,7 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         missing.push(Missing::Soil);
     }
     let pulses = (today.high / store_mm.low).ceil() as u32;
-    let fits = minutes.is_none_or(|m| {
-        m.high + f64::from(pulses.saturating_sub(1)) * PULSE_GAP_MIN <= 24.0 * 60.0
-    });
+    let fits = minutes.is_none_or(|m| m.high <= 24.0 * 60.0);
 
     Ok(Plan {
         et0_mm,
