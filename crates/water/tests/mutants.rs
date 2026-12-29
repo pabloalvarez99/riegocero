@@ -459,7 +459,7 @@ fn todays_water_has_no_steps() {
                                 most: f64| {
                         let mut before: Option<f64> = None;
                         for i in 0..steps {
-                            let mut r = base.clone();
+                            let mut r = base;
                             step(&mut r, f64::from(i));
                             let now = asked(&plan(&r).unwrap());
                             if let Some(was) = before {
