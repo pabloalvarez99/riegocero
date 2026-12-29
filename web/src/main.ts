@@ -5,6 +5,8 @@ import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
+import { comunaName } from "./comunaname.ts";
+import { NOT_YET, PREVIEW_STAGES, previewRange, previewRequest, previewText } from "./preview.ts";
 import { saltNote } from "./salt.ts";
 import { shortWater, SOURCE as SHORT_SOURCE } from "./shortwater.ts";
 import { notReviewed } from "./reviewed.ts";
@@ -573,6 +575,20 @@ function parcelWord(): Key {
   return data?.own ? "parcel" : "examplePlot";
 }
 
+/** The first idea for a comuna and a crop. Nothing of it is kept or counted as watered. */
+async function glance(comuna: Comuna, crop: string): Promise<string[]> {
+  const [name, , lat, lon, elevation] = comuna;
+  const response = await fetch(forecastUrl(lat, lon), { signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error(String(response.status));
+  const { date, day } = todayDay(await response.json(), lat, elevation, new Date(), zoneAt(lat, lon));
+  const depths = [];
+  for (const stage of PREVIEW_STAGES) depths.push((await computeWater(date, previewRequest(day, crop, stage))).gross_mm);
+  const range = previewRange(depths);
+  if (!range) throw new Error("no figure");
+  const away = notReviewed(lang, lat, "drip");
+  return [NOT_YET[lang], ...(away ? [away] : []), previewText(lang, crop, comunaName(name), range), cropSource(lang, crop)];
+}
+
 /** What is about today, and only that: the farmer's parcel with today's forecast. */
 function todaySection(d: Data): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
@@ -592,7 +608,7 @@ function todaySection(d: Data): HTMLElement {
       await askToday(d);
       render();
       app.querySelector<HTMLElement>(".card")?.scrollIntoView();
-    });
+    }, glance);
   // The short way comes first: it is what someone standing in the orchard needs.
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
@@ -929,11 +945,12 @@ function turnsWarning(w: Irrigation): string {
 }
 
 function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
+  let startLine: string | null = null;
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
   if (w) {
-    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick?.comuna[0] ?? tr("yourExample")) : tr("example")}`, "soft"));
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick ? comunaName(data.quick.comuna[0]) : tr("yourExample")) : tr("example")}`, "soft"));
     // Said before the figure: where the card has not been looked at.
     const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
@@ -952,7 +969,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       if (!w.wait) {
         const zone = data && kind !== "example" ? zoneOf(data) : zoneAt(-33, -71);
         const times = startTimes(w.pulses, w.minutes!.mid / w.pulses, minutesInDay(w.day, zone)).map((m) => clock(wallMinute(w.day, m, zone)));
-        box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
+        startLine = tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") });
+        box.append(el("p", startLine, "start"));
       }
       // Right beside the figure: whoever waters less and sees healthy plants should not jump.
       const ease = easeUp(lang, w.crop);
@@ -993,7 +1011,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     const q = kind === "today" ? data?.quick : undefined;
     if (q) {
       const v = { n: q.drippers, q: num(lang, q.litres), p: num(lang, q.plant_m), r: num(lang, q.row_m) };
-      box.append(el("p", tr("setup_plants", v)), el("p", tr("seatForecast", { c: q.comuna[0] }), "soft"));
+      box.append(el("p", tr("setup_plants", v)), el("p", tr("seatForecast", { c: comunaName(q.comuna[0]) }), "soft"));
     } else if (system && s.mm_per_hour !== null) box.append(el("p", tr("setup_rate", { s: system, r: num(lang, s.mm_per_hour) })));
     else if (system && s.litres_per_hour !== null && s.emitter_spacing_m !== null && s.line_spacing_m !== null) {
       const v = { s: system, q: num(lang, s.litres_per_hour, 0), e: num(lang, s.emitter_spacing_m, 2), l: num(lang, s.line_spacing_m) };
@@ -1033,11 +1051,13 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
     w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
   ];
+  // When to open the water goes with how long.
+  const leaving = (text: string) => (startLine ? `${text}\n${startLine}` : text);
   const travels = () => extra.filter((line): line is string => line !== null);
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = shareText(lang, cardText(lang, night, frost, w, kind), travels());
+    const text = shareText(lang, leaving(cardText(lang, night, frost, w, kind)), travels());
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1048,7 +1068,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   buttons.append(print, copy);
   if (kind !== "example") {
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(shareText(lang, cardText(lang, night, frost, w, kind, false), travels()));
+    send.href = whatsappLink(shareText(lang, leaving(cardText(lang, night, frost, w, kind, false)), travels()));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);

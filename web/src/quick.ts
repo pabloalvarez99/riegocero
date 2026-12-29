@@ -1,6 +1,10 @@
 // A figure without drawing anything: comuna, crop, and the drippers on each plant.
 import type { WaterRequest } from "./engine.ts";
 import { cropName, t, type Key, type Lang } from "./i18n.ts";
+import { ideaKey } from "./preview.ts";
+import { chileDay, zoneAt } from "./freshness.ts";
+import { findNames } from "./search.ts";
+import { comunaName } from "./comunaname.ts";
 
 /** Name, region, latitude, longitude and height of the comuna's seat. */
 export type Comuna = [string, string, number, number, number];
@@ -82,6 +86,8 @@ const TEXT = {
     title: "Tu cifra de hoy",
     lead: "Sin dibujar nada. Tus respuestas quedan en este teléfono; a Open-Meteo solo va la ubicación de tu comuna, redondeada.",
     comuna: "Comuna",
+    search: "Escribe 3 letras de tu comuna",
+    none: "Ninguna comuna se escribe así. Revisa o elígela en la lista.",
     drippers: "Goteros por planta",
     litres: "Litros por hora de cada gotero",
     plant: "Metros entre plantas",
@@ -98,6 +104,8 @@ const TEXT = {
     title: "Your figure for today",
     lead: "Nothing to draw. Your answers stay on this phone; Open-Meteo only gets your comuna's position, rounded.",
     comuna: "Comuna",
+    search: "Type 3 letters of your comuna",
+    none: "No comuna is spelt like that. Check it or pick it from the list.",
     drippers: "Drippers per plant",
     litres: "Litres per hour of each dripper",
     plant: "Metres between plants",
@@ -112,11 +120,14 @@ const TEXT = {
   },
 };
 
-/** `done` computes and shows the figure; if it fails the form says so and stays. */
 /** What has been answered and not sent: the page is drawn again when a forecast arrives. */
 let unsent: { step: number; values: string[] } | null = null;
+/** The first idea already worked out, kept across redraws: whom it is for and what it says. */
+let idea: { key: string; lines: string[] } | null = null;
 
-export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, done: (q: Quick) => Promise<void>): HTMLElement {
+/** `done` computes and shows the figure; if it fails the form says so and stays. `glance` gives the lines of a first idea from the comuna and crop alone. */
+
+export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, done: (q: Quick) => Promise<void>, glance?: (comuna: Comuna, crop: string) => Promise<string[]>): HTMLElement {
   const words = TEXT[lang];
   const f = document.createElement("form");
   f.className = "quick";
@@ -150,7 +161,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
       group.label = region;
       comuna.append(group);
     }
-    group.append(option(String(i), name));
+    group.append(option(String(i), comunaName(name)));
   });
   const select = (name: string, label: string, options: [string, string][]) => {
     const s = field(name, label, document.createElement("select"));
@@ -202,15 +213,40 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   const keep = () => (unsent = { step, values: questions.map((_, i) => control(i).value) });
   const show = () => {
     questions.forEach((q, i) => (q.hidden = i !== step));
+    const bar = f.querySelector<HTMLElement>(".search");
+    if (bar) bar.hidden = step !== 0;
     count.textContent = `${step + 1} / ${questions.length}`;
     back.hidden = step === 0;
     next.hidden = step === questions.length - 1;
     submit.hidden = !next.hidden;
   };
+  // Shown from the third question on; a failed one says nothing and the questions go on.
+  const first = document.createElement("div");
+  first.className = "idea";
+  first.setAttribute("aria-live", "polite");
+  const look = () => {
+    const at = comunas[Number(comuna.value)];
+    const keyNow = () => ideaKey(lang, comuna.value, crop.value, chileDay(new Date(), zoneAt(at![2], at![3])));
+    const key = at && comuna.value !== "" && crop.value ? keyNow() : "";
+    first.hidden = !key || step < 2;
+    first.replaceChildren();
+    if (!key || !glance) return;
+    const write = () => first.replaceChildren(...idea!.lines.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
+    if (idea?.key === key) return write();
+    if (step < 2) return;
+    glance(at!, crop.value).then(
+      (lines) => {
+        idea = { key, lines };
+        if (key === keyNow()) write();
+      },
+      () => {},
+    );
+  };
   const go = (to: number) => {
     step = to;
     keep();
     show();
+    look();
     control(step).focus();
   };
   const forward = () => {
@@ -223,8 +259,47 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   back.addEventListener("click", () => go(step - 1));
   f.noValidate = true;
   f.querySelector(".field")!.before(count);
-  f.append(next, submit, back, status);
+  // Typing three letters finds the comuna; the whole list stays under it.
+  const search = document.createElement("div");
+  search.className = "search";
+  const typed = document.createElement("input");
+  Object.assign(typed, { id: "quick-search", type: "search", autocomplete: "off", enterKeyHint: "search" });
+  const searchLabel = document.createElement("label");
+  searchLabel.htmlFor = typed.id;
+  searchLabel.textContent = words.search;
+  const matches = document.createElement("div");
+  matches.className = "matches";
+  matches.setAttribute("aria-live", "polite");
+  search.append(searchLabel, typed, matches);
+  questions[0]!.before(search);
+  const names = comunas.map((c) => c[0]);
+  const pick = (i: number) => {
+    comuna.value = String(i);
+    typed.value = "";
+    matches.replaceChildren();
+    keep();
+    forward();
+  };
+  typed.addEventListener("input", () => {
+    const found = findNames(names, typed.value);
+    matches.replaceChildren(
+      ...found.map((i) => {
+        const b = button("button", `${comunaName(comunas[i]![0])} · ${comunas[i]![1]}`);
+        b.addEventListener("click", () => pick(i));
+        return b;
+      }),
+    );
+    if (!found.length && typed.value.trim().length >= 3) matches.textContent = words.none;
+  });
+  typed.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const [first] = findNames(names, typed.value);
+    if (first !== undefined) pick(first);
+  });
+  f.append(next, submit, back, first, status);
   show();
+  look();
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     // The Enter key on an early question moves on to the next one.

@@ -308,6 +308,20 @@ try {
   await run(`(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value;c.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await run(press);
   if ((await run(asked1)) !== "quick-crop") failures.push(`the second question: ${await run(asked1)}`);
+  // Typing three letters offers the comuna, and tapping it goes on to the next question.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('#quick-search') && !!document.querySelector('.today .minutes')", "the comuna search");
+  await run("(()=>{const s=document.querySelector('#quick-search');s.value='ova';s.dispatchEvent(new Event('input',{bubbles:true}))})()");
+  checked++;
+  await run("[...document.querySelectorAll('.matches button')].find((b) => b.textContent.startsWith('Ovalle'))?.click()");
+  if ((await run(asked1)) !== "quick-crop") failures.push(`after picking a comuna by typing: ${await run(asked1)}`);
+  // With comuna and crop there is already a first idea, which says it is not yet how much to water.
+  await run("(()=>{const c=document.querySelector('#quick-crop');c.value='citrus';c.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await run(press);
+  await until("/no es cuánto regar/.test(document.querySelector('.idea p:first-child')?.textContent ?? '')", "the first idea after two answers");
+  checked++;
+  if (!(await run("/entre \\d+(,\\d)? y \\d+(,\\d)? litros/.test(document.querySelector('.idea').textContent)"))) failures.push(`the first idea: ${await run("document.querySelector('.idea').textContent")}`);
   // The message to WhatsApp carries the figure and no place.
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
@@ -320,6 +334,8 @@ try {
     await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", `the card to copy (${code})`);
     const copied = await run("new Promise((done) => { navigator.clipboard.writeText = async (text) => done(text); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
     checked++;
+    checked++;
+    if (!/\d\d:\d\d/.test(copied ?? "")) failures.push(`the copied message has no start time [${code}]: ${copied}`);
     if (!copied?.endsWith(line)) failures.push(`the copied message [${code}]: ${copied}`);
   }
   await run("localStorage.setItem('lang', 'es')");
@@ -328,9 +344,19 @@ try {
   await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the card to print");
   await send("Emulation.setEmulatedMedia", { media: "print" });
   const paper = await run(`(()=>{let seen;window.print=()=>{const box=document.querySelector('.card.printing');const see=(q)=>{const e=box.querySelector(q);return !!e&&e.checkVisibility()};seen=['.minutes','.soil-check figcaption','.print-only'].filter((q)=>!see(q))};document.querySelector('.today .card .buttons button').click();return seen})()`);
-  await send("Emulation.setEmulatedMedia", { media: "" });
   checked++;
   if (!paper || paper.length) failures.push(`the printed card lacks: ${paper}`);
+  // Every word on the sheet is 12 points (16px) or more, and the card fits one A4.
+  await run("window.print=()=>{};document.body.classList.add('print-one');document.querySelector('.today .card').classList.add('printing')");
+  const small = await run(`(()=>{const out=[];const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=walk.nextNode());){const e=n.parentElement;if(!n.textContent.trim()||!e.checkVisibility()||e.closest('script'))continue;const px=parseFloat(getComputedStyle(e).fontSize);if(px<16)out.push(px+'px '+n.textContent.trim().slice(0,40))}return out.slice(0,5).join(' | ')})()`);
+  checked++;
+  if (small) failures.push(`printed under 12 points: ${small}`);
+  const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.69 });
+  const sheets = (Buffer.from(data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  checked++;
+  if (sheets !== 1) failures.push(`the printed card takes ${sheets} sheets`);
+  await run("document.body.classList.remove('print-one');document.querySelector('.today .card').classList.remove('printing')");
+  await send("Emulation.setEmulatedMedia", { media: "" });
   // Outside the reviewed area, what is copied says so too.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();

@@ -13,7 +13,7 @@ const TEXT = {
     rate: "Tu equipo entrega {r} mm por hora: en total",
     day: "mm al día",
     hours: "horas",
-    note: "Son los valores del medio, redondeados. Método FAO-56.",
+    note: "Son los valores del medio, redondeados. Cálculo según la FAO (manual 56).",
   },
   en: {
     open: "Show the sum",
@@ -25,7 +25,7 @@ const TEXT = {
     rate: "Your system gives {r} mm per hour: in all",
     day: "mm a day",
     hours: "hours",
-    note: "Central values, rounded. FAO-56 method.",
+    note: "Central values, rounded. Computed as FAO paper 56 says.",
   },
 };
 

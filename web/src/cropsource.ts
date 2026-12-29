@@ -9,19 +9,19 @@ const UNMEASURED = ["walnut", "olive", "cherry"];
 
 const TEXT = {
   es: {
-    inia: "Coeficiente del palto: INIA Chile, huertos adultos.",
-    cnr: "Coeficiente del cultivo: FAO-56, dentro del rango que acepta la Comisión Nacional de Riego de Chile.",
-    fao: "Coeficiente del cultivo: FAO-56; no encontramos uno chileno.",
-    unmeasured: "Sin medición chilena; valor internacional (FAO-56, en el rango que acepta la CNR).",
-    vine: "En vid vinífera esto pide menos agua que la tabla de FAO-56.",
+    inia: "Cuánta agua pide el palto: según INIA Chile, en huertos adultos.",
+    cnr: "Cuánta agua pide el cultivo: tabla de la FAO (manual 56), sin salir de lo que acepta la Comisión Nacional de Riego de Chile.",
+    fao: "Cuánta agua pide el cultivo: tabla de la FAO (manual 56); no encontramos una medición chilena.",
+    unmeasured: "Sin medición chilena; valor internacional de la FAO (manual 56), dentro de lo que acepta la Comisión Nacional de Riego.",
+    vine: "En uva para vino, esto pide menos agua que la tabla de la FAO.",
     canopy: "Depende de cuánta sombra da tu huerto: si es muy denso puede pedir más; si es joven, menos.",
   },
   en: {
-    inia: "Avocado coefficient: INIA Chile, adult orchards.",
-    cnr: "Crop coefficient: FAO-56, kept within the range Chile's Comisión Nacional de Riego accepts.",
-    fao: "Crop coefficient: FAO-56; we found no Chilean one.",
-    unmeasured: "No Chilean measurement; international value (FAO-56, within the CNR range).",
-    vine: "For wine grapes this asks for less water than the FAO-56 table.",
+    inia: "How much water avocado takes: INIA Chile, adult orchards.",
+    cnr: "How much water the crop takes: the FAO table (paper 56), kept within what Chile's Comisión Nacional de Riego accepts.",
+    fao: "How much water the crop takes: the FAO table (paper 56); we found no Chilean measurement.",
+    unmeasured: "No Chilean measurement; international value (FAO paper 56), within what Chile's Comisión Nacional de Riego accepts.",
+    vine: "For wine grapes this asks for less water than the FAO table.",
     canopy: "It depends on how much your orchard shades: a dense one may need more, a young one less.",
   },
 };
