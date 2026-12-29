@@ -10,7 +10,7 @@
   "web": 146,
   "safety": 288,
   "card-attacks": 25,
-  "scripts-tests": 27,
+  "scripts-tests": 30,
   "licences": 1,
   "wasm-build": 1
 }
