@@ -24,13 +24,15 @@ export function dayBefore(date: string): string {
  * - gap: days went by without a card; nothing is charged to them without asking.
  * - ask: yesterday's card said to water and there is no answer; no figure until there is one.
  * - ready: the record is complete up to yesterday.
+ * - future: the record holds a later day than the phone's; no figure until the dates agree.
  */
-export type Status = "new" | "gap" | "ask" | "ready";
+export type Status = "new" | "gap" | "ask" | "ready" | "future";
 
 export function status(ledger: Ledger | null, today: string): Status {
   const last = ledger?.log.at(-1);
   if (!last) return "new";
-  if (last.date >= today) {
+  if (last.date > today) return "future";
+  if (last.date === today) {
     const before = ledger!.log.find((e) => e.date === dayBefore(today));
     return before && before.said_net_mm > 0 && before.did === null ? "ask" : "ready";
   }
@@ -62,4 +64,10 @@ export function missingPast(ledger: Ledger, past: PastDay[], today: string): boo
   const known = new Set(past.map((d) => d.date));
   for (let d = dayBefore(today); d >= first; d = dayBefore(d)) if (!known.has(d)) return true;
   return false;
+}
+
+/** Whether a day the balance counts has no figure for its rain. */
+export function missingRain(ledger: Ledger, past: PastDay[], today: string): boolean {
+  const first = ledger.log[0]?.date;
+  return first !== undefined && past.some((d) => d.rain_mm === null && d.date >= first && d.date < today);
 }

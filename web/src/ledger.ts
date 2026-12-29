@@ -22,7 +22,8 @@ export interface Ledger {
 export interface PastDay {
   date: string;
   etc_mm: number;
-  rain_mm: number;
+  /** Null when the answer lacks it: none is counted, and the card says so. */
+  rain_mm: number | null;
 }
 
 /** "Less" counts as half. Unanswered counts as done: the card says so next to the question. */
@@ -43,7 +44,7 @@ export function owed(ledger: Ledger, past: PastDay[], today: string): number {
     if (day.date < first || day.date >= today) continue;
     const e = ledger.log.find((x) => x.date === day.date);
     const applied = e ? e.said_net_mm * SHARE[e.did ?? "yes"] : 0;
-    short = Math.max(0, short + day.etc_mm - applied - effectiveRain(day.rain_mm));
+    short = Math.max(0, short + day.etc_mm - applied - effectiveRain(day.rain_mm ?? 0));
   }
   return short;
 }

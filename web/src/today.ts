@@ -2,7 +2,7 @@
 // tenth of a degree, about 11 km: for the farmer's parcel only when a button is pressed, and on
 // opening the page for the example parcel, whose position is the same for every reader.
 import type { WaterRequest } from "./engine.ts";
-import { chileDay } from "./freshness.ts";
+import { chileDay, zoneAt } from "./freshness.ts";
 
 const FIELDS = [
   ["temperature_2m_min", "tmin_c", "°C"],
@@ -20,7 +20,7 @@ export function forecastUrl(lat: number, lon: number): string {
     longitude: lon.toFixed(1),
     daily: FIELDS.map((f) => f[0]).join(","),
     wind_speed_unit: "ms",
-    timezone: "America/Santiago",
+    timezone: zoneAt(lat, lon),
     forecast_days: "1",
     // The weather there really was, to correct what was irrigated by forecast.
     past_days: "14",
@@ -42,11 +42,11 @@ export interface Forecast {
   day: WaterRequest["day"];
 }
 
-/** A saved forecast, only while it is still for today in Chile. */
-export function readForecast(text: string | null, now: Date): Forecast | null {
+/** A saved forecast, only while it is still for today where the parcel is. */
+export function readForecast(text: string | null, now: Date, zone?: string): Forecast | null {
   try {
     const f = JSON.parse(text ?? "null") as Forecast | null;
-    return f !== null && f.date === chileDay(now) && typeof f.day.tmin_c === "number" && typeof f.day.tmax_c === "number" ? f : null;
+    return f !== null && f.date === chileDay(now, zone) && typeof f.day.tmin_c === "number" && typeof f.day.tmax_c === "number" ? f : null;
   } catch {
     return null;
   }
@@ -56,10 +56,10 @@ export function readForecast(text: string | null, now: Date): Forecast | null {
  * Today's values as `water` wants them. A value the forecast lacks stays unknown; an answer for
  * another day, or with a value in another unit, is refused.
  */
-export function todayDay(raw: unknown, latitude: number, elevation: number, now: Date = new Date()): { date: string; day: WaterRequest["day"] } {
+export function todayDay(raw: unknown, latitude: number, elevation: number, now: Date = new Date(), zone?: string): { date: string; day: WaterRequest["day"] } {
   const answer = raw as { daily?: Record<string, unknown[]>; daily_units?: Record<string, unknown> } | null;
   const daily = answer?.daily;
-  const date = chileDay(now);
+  const date = chileDay(now, zone);
   const at = daily?.["time"]?.indexOf(date) ?? -1;
   if (at < 0) throw new Error("forecast: no date for today");
   const day: WaterRequest["day"] = {
@@ -82,15 +82,16 @@ export function todayDay(raw: unknown, latitude: number, elevation: number, now:
  * which is closer to the truth than the forecast and is not a station reading. A day without
  * temperatures is left out.
  */
-export function pastWeather(raw: unknown, latitude: number, elevation: number, now: Date = new Date()): { date: string; day: WaterRequest["day"]; rain_mm: number }[] {
+export function pastWeather(raw: unknown, latitude: number, elevation: number, now: Date = new Date(), zone?: string): { date: string; day: WaterRequest["day"]; rain_mm: number | null }[] {
   const time = (raw as { daily?: { time?: unknown[] } } | null)?.daily?.time ?? [];
-  const today = chileDay(now);
+  const today = chileDay(now, zone);
   return time.flatMap((date) => {
     if (typeof date !== "string" || date >= today) return [];
     try {
       const at = new Date(`${date}T15:00:00Z`);
-      const { day } = todayDay(raw, latitude, elevation, at);
-      const rain = day.rain_forecast_mm ?? 0;
+      // Mid-afternoon UTC is the same date on all of Chile's clocks.
+      const { day } = todayDay(raw, latitude, elevation, at, zone);
+      const rain = day.rain_forecast_mm ?? null;
       delete day.rain_forecast_mm;
       delete day.rain_chance_pct;
       return [{ date, day, rain_mm: rain }];
