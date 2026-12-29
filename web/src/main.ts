@@ -540,8 +540,10 @@ function todaySection(d: Data): HTMLElement {
       const before = ledger?.log.find((e) => e.date === dayBefore(today));
       if (ledger && before && before.said_net_mm > 0 && state !== "gap") {
         const question = didYouWater(d, ledger, before);
-        // Unanswered, it comes before everything else under the card's warning.
-        section.append(question);
+        // With no figure yet, the question sits right under the warning that asks it.
+        const check = d.today ? null : section.querySelector(".card .soil-check");
+        if (check) check.before(question);
+        else section.append(question);
       }
       if (state === "new" || state === "gap") section.append(todayForm(d));
       else if (state === "ready") {

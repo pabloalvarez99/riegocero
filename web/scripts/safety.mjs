@@ -126,6 +126,7 @@ try {
       await dated(1);
       await until("document.querySelectorAll('.ask-days button').length === 3", "the three answers");
       if (await run("!!document.querySelector('.today .minutes')")) throw new Error("a figure over an unanswered card");
+      if (!(await run("document.querySelector('.ask-days').getBoundingClientRect().bottom < document.querySelector('.soil-check').getBoundingClientRect().top"))) throw new Error("the question is not under its warning");
     },
     gap: async () => {
       await dated(5);
