@@ -45,12 +45,13 @@ let checked = 0;
 let raining = false;
 try {
   let port;
-  for (let i = 0; i < 200 && !port; i++) {
+  for (let i = 0; i < 600 && !port; i++) {
     await wait(100);
     try {
       port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
     } catch {}
   }
+  if (!port) throw new Error("Chromium did not start within 60 s");
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
@@ -60,7 +61,7 @@ try {
     new Promise((resolve, reject) => {
       pending.set(++id, resolve);
       ws.send(JSON.stringify({ id, method, params }));
-      setTimeout(() => reject(new Error(`${method} did not answer`)), 30_000).unref();
+      setTimeout(() => reject(new Error(`${method} did not answer: ${String(params.expression ?? params.url ?? "").slice(0, 120)}`)), 60_000).unref();
     });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
