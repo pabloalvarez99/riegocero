@@ -1,0 +1,252 @@
+//! From evapotranspiration to minutes of irrigation.
+
+use crate::et0::{measured_vapour_kpa, saturation_kpa, wind_at_2m};
+use crate::{Crop, Day, Error, Missing, Range, check, et0};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Initial,
+    /// Canopy still growing: anywhere between the initial and mid coefficients.
+    Development,
+    Mid,
+    /// Ripening to harvest: anywhere between the mid and end coefficients.
+    Late,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum System {
+    Drip,
+    Micro,
+    Sprinkler,
+    Furrow,
+}
+
+impl System {
+    /// Fraction of the applied water that reaches the root zone.
+    ///
+    /// Central values: table used by INDAP for Chile's irrigation subsidy law
+    /// 18.450 (drip 0.90, micro 0.85, sprinkler 0.75) and FAO training manual 4,
+    /// annex I (surface 0.60). Ends: Kansas State Research and Extension
+    /// MF2243, table 1.
+    #[must_use]
+    pub fn efficiency(self) -> Range {
+        let (low, mid, high) = match self {
+            Self::Drip => (0.70, 0.90, 0.95),
+            Self::Micro => (0.75, 0.85, 0.95),
+            Self::Sprinkler => (0.65, 0.75, 0.85),
+            Self::Furrow => (0.50, 0.60, 0.90),
+        };
+        Range { low, mid, high }
+    }
+}
+
+/// How fast the system applies water.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Flow {
+    MmPerHour(f64),
+    Emitters {
+        litres_per_hour: f64,
+        /// Distance between emitters along a line.
+        emitter_spacing_m: f64,
+        /// Distance between lines. With two lines per row, half the row spacing.
+        line_spacing_m: f64,
+    },
+}
+
+impl Flow {
+    fn mm_per_hour(self) -> Result<f64, Error> {
+        let rate = match self {
+            Self::MmPerHour(rate) => rate,
+            Self::Emitters {
+                litres_per_hour,
+                emitter_spacing_m,
+                line_spacing_m,
+            } => {
+                check("emitter_spacing_m", emitter_spacing_m, 0.05, 30.0)?;
+                check("line_spacing_m", line_spacing_m, 0.05, 30.0)?;
+                litres_per_hour / (emitter_spacing_m * line_spacing_m)
+            }
+        };
+        check("flow", rate, 0.05, 500.0)?;
+        Ok(rate)
+    }
+}
+
+/// Soil texture classes of FAO-56 table 19.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Soil {
+    Sand,
+    LoamySand,
+    SandyLoam,
+    Loam,
+    SiltLoam,
+    ClayLoam,
+    Clay,
+}
+
+impl Soil {
+    /// Range of water available to plants, m3 per m3 (table 19). Table 19 has
+    /// no clay loam row; its silty clay loam row is used.
+    fn available(self) -> (f64, f64) {
+        match self {
+            Self::Sand => (0.05, 0.11),
+            Self::LoamySand => (0.06, 0.12),
+            Self::SandyLoam => (0.11, 0.15),
+            Self::Loam => (0.13, 0.18),
+            Self::SiltLoam => (0.13, 0.19),
+            Self::ClayLoam => (0.13, 0.18),
+            Self::Clay => (0.12, 0.20),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Request {
+    pub day: Day,
+    pub crop: &'static Crop,
+    pub stage: Stage,
+    pub system: Option<System>,
+    pub flow: Option<Flow>,
+    pub soil: Option<Soil>,
+    /// Days of demand to replace.
+    pub days_since_irrigation: u32,
+    /// Rain since the last irrigation.
+    pub rain_mm: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan {
+    /// Reference evapotranspiration, mm per day.
+    pub et0_mm: Range,
+    pub kc: Range,
+    /// Crop evapotranspiration, mm per day.
+    pub etc_mm: Range,
+    /// Water the root zone is short of, mm.
+    pub net_mm: Range,
+    /// Water to apply, mm. `None` without a system.
+    pub gross_mm: Option<Range>,
+    /// `None` without a system and a flow.
+    pub minutes: Option<Range>,
+    /// Water the roots can use before the crop suffers, mm.
+    pub raw_mm: Range,
+    /// The central dose may not fit in the root zone: apply it in two turns.
+    pub split: bool,
+    pub missing: Vec<Missing>,
+}
+
+/// Mid-season coefficient corrected for wind and dryness (equation 62).
+fn adjusted_mid(crop: &Crop, day: &Day) -> Option<f64> {
+    let wind = wind_at_2m(day.wind_ms?, day.wind_height_m).clamp(1.0, 6.0);
+    let rh_min = day
+        .rh_min
+        .or_else(|| measured_vapour_kpa(day).map(|ea| 100.0 * ea / saturation_kpa(day.tmax_c)))?;
+    let rh_min = rh_min.clamp(20.0, 80.0);
+    let change = (0.04 * (wind - 2.0) - 0.004 * (rh_min - 45.0)) * (crop.height_m / 3.0).powf(0.3);
+    Some(crop.kc[1] + change)
+}
+
+/// The tabulated coefficient and, when wind and humidity allow, the corrected
+/// one. The central value is the corrected one.
+fn coefficient(crop: &Crop, stage: Stage, day: &Day) -> Range {
+    let [initial, table_mid, end] = crop.kc;
+    let mid = adjusted_mid(crop, day).unwrap_or(table_mid);
+    let (values, central) = match stage {
+        Stage::Initial => (vec![initial], initial),
+        Stage::Development => (vec![initial, table_mid, mid], (initial + mid) / 2.0),
+        Stage::Mid => (vec![table_mid, mid], mid),
+        Stage::Late => (vec![table_mid, mid, end], (mid + end) / 2.0),
+    };
+    Range {
+        low: values.iter().copied().fold(central, f64::min),
+        mid: central,
+        high: values.iter().copied().fold(central, f64::max),
+    }
+}
+
+/// Readily available water, mm (equations 82 and 83, depletion corrected for
+/// demand as in table 22, note 2). An unknown soil spans sand to silt loam.
+fn readily_available(crop: &Crop, soil: Option<Soil>, etc: f64) -> Range {
+    let (low, high) = soil.map_or_else(
+        || (Soil::Sand.available().0, Soil::Clay.available().1),
+        Soil::available,
+    );
+    let depletion = (crop.depletion + 0.04 * (5.0 - etc)).clamp(0.1, 0.8);
+    let depth = 1000.0 * crop.root_m * depletion;
+    Range {
+        low: low * depth,
+        mid: (low + high) / 2.0 * depth,
+        high: high * depth,
+    }
+}
+
+/// Water to replace and how long to run the system.
+pub fn plan(request: &Request) -> Result<Plan, Error> {
+    let days = f64::from(request.days_since_irrigation);
+    check("days_since_irrigation", days, 0.0, 60.0)?;
+    check("rain_mm", request.rain_mm, 0.0, 2000.0)?;
+    let reference = et0(&request.day)?;
+    let mut missing = reference.missing;
+    let et0_mm = reference.mm;
+    let kc = coefficient(request.crop, request.stage, &request.day);
+    let etc_mm = Range {
+        low: kc.low * et0_mm.low,
+        mid: kc.mid * et0_mm.mid,
+        high: kc.high * et0_mm.high,
+    };
+    // Rain under 0.2 ET0 evaporates and is ignored (chapter 8).
+    let rain = if request.rain_mm > 0.2 * et0_mm.mid {
+        request.rain_mm
+    } else {
+        0.0
+    };
+    let short = |etc: f64| (etc * days - rain).max(0.0);
+    let net_mm = Range {
+        low: short(etc_mm.low),
+        mid: short(etc_mm.mid),
+        high: short(etc_mm.high),
+    };
+
+    let gross_mm = request.system.map(|system| {
+        let efficiency = system.efficiency();
+        Range {
+            low: net_mm.low / efficiency.high,
+            mid: net_mm.mid / efficiency.mid,
+            high: net_mm.high / efficiency.low,
+        }
+    });
+    if request.system.is_none() {
+        missing.push(Missing::System);
+    }
+    let rate = request.flow.map(Flow::mm_per_hour).transpose()?;
+    if rate.is_none() {
+        missing.push(Missing::Flow);
+    }
+    let minutes = gross_mm.zip(rate).map(|(gross, rate)| Range {
+        low: gross.low / rate * 60.0,
+        mid: gross.mid / rate * 60.0,
+        high: gross.high / rate * 60.0,
+    });
+
+    if request.soil.is_none() {
+        missing.push(Missing::Soil);
+    }
+    let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
+    // With the soil unknown, warn as soon as the dose exceeds the smallest store.
+    let store = if request.soil.is_some() {
+        raw_mm.mid
+    } else {
+        raw_mm.low
+    };
+
+    Ok(Plan {
+        et0_mm,
+        kc,
+        etc_mm,
+        net_mm,
+        gross_mm,
+        minutes,
+        raw_mm,
+        split: net_mm.mid > store,
+        missing,
+    })
+}
