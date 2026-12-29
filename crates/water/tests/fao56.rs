@@ -111,8 +111,9 @@ fn water_is_conserved_from_demand_to_minutes() {
     assert!((gross.mid * 0.90 - p.net_mm.mid).abs() < 1e-12);
     // 4 L/h over 2 square metres is 2 mm/h.
     assert!((p.minutes.unwrap().mid - gross.mid * 30.0).abs() < 1e-9);
-    assert!(p.minutes.unwrap().low < p.minutes.unwrap().mid);
-    assert!(p.minutes.unwrap().mid < p.minutes.unwrap().high);
+    // The low end is the central need: no figure on the card is below it.
+    assert!((p.minutes.unwrap().low - p.minutes.unwrap().mid).abs() < 1e-9);
+    assert!(p.minutes.unwrap().mid <= p.minutes.unwrap().high);
     assert!(p.missing.is_empty());
 }
 
@@ -167,9 +168,9 @@ fn nonsense_is_rejected() {
 /// The page's test parcel on 2026-12-28, worked by hand from the FAO-56
 /// equations with the forecast it was given: ET0 6.24, Kc 0.847, three days
 /// make 15.87 mm net. That does not fit under drip emitters, so today takes one
-/// day's use: 5.29 mm net, 5.87 mm at 0.90 efficiency, and at most
-/// 0.85 x 6.24 / 0.70 = 7.58 mm. 4 L/h emitters on a 1 by 3 m grid give that in
-/// 4.4 to 5.7 hours.
+/// day's use: 5.29 mm net, 5.87 mm at 0.90 efficiency, and at most with the
+/// tabulated Kc 0.85 x 6.24 / 0.90 = 5.89 mm. 4 L/h emitters on a 1 by 3 m
+/// grid give that in 4.4 hours.
 fn december() -> Request {
     let mut r = request();
     r.day = Day {
@@ -203,10 +204,10 @@ fn the_engine_matches_the_hand_calculation() {
     assert!((p.net_mm.mid - 15.87).abs() < 0.02, "{}", p.net_mm.mid);
     let gross = p.gross_mm.unwrap();
     assert!((gross.low - 5.87).abs() < 0.02, "{}", gross.low);
-    assert!((gross.high - 7.58).abs() < 0.02, "{}", gross.high);
+    assert!((gross.high - 5.89).abs() < 0.02, "{}", gross.high);
     let minutes = p.minutes.unwrap();
     assert!((minutes.low / 60.0 - 4.41).abs() < 0.03);
-    assert!((minutes.high / 60.0 - 5.69).abs() < 0.03);
+    assert!((minutes.high / 60.0 - 4.42).abs() < 0.03);
 }
 
 /// Whatever the soil, a farmer behind on water is never told to apply less than
