@@ -7,16 +7,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
-import { dose, turnsText } from "../src/turns.ts";
 import type { Irrigation } from "../src/water.ts";
 
 /** What the card tells the farmer to do today and when to come back. */
 function follow(w: Irrigation): { minutes: number; timesToday: number; everyDays: number } {
-  const card = w as Irrigation & { runs_per_day?: number };
-  // The interval is only advice when the card prints it; a card silent about the next time is
-  // opened again the next day.
-  const says = turnsText("es", w).length > 0;
-  return { minutes: dose(w).minutes!.mid, timesToday: card.runs_per_day ?? 1, everyDays: says ? Math.max(1, w.interval_days) : 1 };
+  // The card's figure is today's, divided into `pulses`; nothing defers the next look.
+  const timesToday = Math.max(1, w.pulses);
+  return { minutes: w.minutes!.mid / timesToday, timesToday, everyDays: 1 };
 }
 
 // FAO-56: table 12 (mid-season Kc, height) and table 22 (rooting depth range, depletion p).
