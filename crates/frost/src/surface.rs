@@ -65,14 +65,26 @@ pub struct Balance {
 
 fn exchange(air: &Air, surface_c: f64) -> f64 {
     let wind = air.wind_ms.max(MIN_WIND);
-    // Bulk Richardson number of a stably stratified 2 m layer, and the Louis (1979) damping.
+    // Bulk Richardson number of the 2 m layer: positive when the ground is the colder one.
     let richardson = (9.81 * 2.0 * (air.temperature_c - surface_c)
         / (273.15 + air.temperature_c)
         / wind.powi(2))
-    .clamp(0.0, 2.0);
-    let damping = 1.0 / (1.0 + 4.7 * richardson).powi(2);
-    // Turbulence never fully shuts down at night over rough farmland.
-    TRANSFER * damping.max(0.1) * wind
+    .clamp(-10.0, 2.0);
+    TRANSFER * stability(richardson) * wind
+}
+
+/// The Louis (1979) correction of the neutral exchange: damped over cold ground, stirred up by
+/// convection over warm ground.
+fn stability(richardson: f64) -> f64 {
+    if richardson >= 0.0 {
+        // Turbulence never fully shuts down at night over rough farmland.
+        return (1.0 / (1.0 + 4.7 * richardson).powi(2)).max(0.1);
+    }
+    // Unstable branch for heat with b = c = 5, z = 2 m and z0 = 1 cm: `3 b c C_N sqrt(z / z0)`
+    // with the neutral momentum coefficient `C_N = (0.4 / ln(z / z0))^2`.
+    let neutral = (0.4 / 200.0f64.ln()).powi(2);
+    let convection = 75.0 * neutral * 200.0f64.sqrt();
+    1.0 - 15.0 * richardson / (1.0 + convection * (-richardson).sqrt())
 }
 
 fn fluxes(air: &Air, sky: f64, surface_c: f64, coefficient: f64) -> (f64, f64, f64) {
@@ -258,5 +270,13 @@ mod tests {
         let overcast = 0.767 + (1.0 - 0.767) * 0.84;
         assert!((emissivity(1.0) - overcast).abs() < 0.001);
         assert!((emissivity(0.5) - (0.767 + (1.0 - 0.767) * 0.21)).abs() < 0.001);
+    }
+
+    #[test]
+    fn convection_matches_louis_and_joins_the_stable_side() {
+        // By hand: C_N = (0.4 / 5.298)^2 = 0.0057, 75 C_N sqrt(200) = 6.046.
+        assert!((stability(-1.0) - (1.0 + 15.0 / 7.046)).abs() < 0.002);
+        assert!((stability(-1.0e-12) - stability(0.0)).abs() < 1.0e-9);
+        assert!(stability(-0.25) > 1.5 && stability(0.25) < 0.3);
     }
 }
