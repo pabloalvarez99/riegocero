@@ -353,6 +353,20 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""):
 let stop = () => {};
 let draft: Draft | null = null;
 
+/** How the card did beside published trials. In the open, never folded. */
+function reliability(): HTMLElement {
+  const section = el("section", "", "reliability");
+  section.append(el("h2", t(lang, "reliability")), el("p", t(lang, "trials")), el("p", t(lang, "noSaline")));
+  const how = el("p", `${t(lang, "trialsHow")} `, "soft");
+  const inia = el("a", "INIA Boletín 240");
+  inia.href = "https://biblioteca.inia.cl/handle/20.500.14001/7513";
+  const grape = el("a", "Sellés et al., Agricultura Técnica 63(2), 2003");
+  grape.href = "https://oes.chileanjar.cl/files/V63I2A07_es.pdf";
+  how.append(inia, "; ", grape, ".");
+  section.append(how);
+  return section;
+}
+
 function render(): void {
   stop();
   document.documentElement.lang = lang === "es" ? "es-CL" : "en";
@@ -366,6 +380,7 @@ function render(): void {
   const { scene, dem, result, water } = data;
   // Today comes first; the replayed night is boxed apart so the two are never read as one.
   if (data.example) app.append(todaySection(data));
+  app.append(reliability());
   const past = el("section", "", "past");
   past.append(
     el("p", tr(data.invented ? "invented" : "stamp"), data.invented ? "banner" : "stamp"),

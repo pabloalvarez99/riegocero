@@ -255,5 +255,27 @@
     "es": "Pruébala en una hilera antes de usarla en todo tu huerto",
     "en": "Try it on one row before using it on your whole orchard",
     "href": "prueba-en-campo.html"
+  },
+  {
+    "id": "trials-beside",
+    "why": "where the card was far from what orchards applied, said in the open",
+    "scenes": [
+      "example",
+      "quick"
+    ],
+    "es": "en 3 pedimos entre 29 y 76 % más agua de la que se aplicó",
+    "en": "in 3 we ask for 29 to 76% more water than was applied",
+    "before": ".past"
+  },
+  {
+    "id": "no-salt",
+    "why": "salty water needs more than the figure",
+    "scenes": [
+      "example",
+      "quick"
+    ],
+    "es": "No considera agua salina",
+    "en": "It does not account for salty water",
+    "before": ".past"
   }
 ]
