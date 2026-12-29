@@ -140,3 +140,5 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
 .turns-every button { width: 100%; font-weight: 700; }
 .ease { font-weight: 700; border-left: 4px solid var(--frost); padding-left: 0.6rem; }
 @media print { .ask:has(+ .turns-ask) { display: none; } }
+/* One sheet: the card and where its data come from. */
+@media print { @page { margin: 10mm; } html { font-size: 11px; } }
