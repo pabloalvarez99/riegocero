@@ -101,8 +101,8 @@ try {
   await send("Page.enable");
   await send("Network.setBypassServiceWorker", { bypass: true });
 
-  const answers = (drippers, litres) =>
-    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+  const answers = (drippers, litres, comuna = 'Ovalle', crop = 'citrus') =>
+    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
   /** The reader's card to water, left unanswered and made `ago` days old. */
   const dated = async (ago) => {
     await scenes.quick();
@@ -166,6 +166,16 @@ try {
       await wait(800);
       if (asked) throw new Error(`the photo provider was asked ${asked} times before any tap`);
     },
+    outside: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(8, 4, "Temuco"));
+      await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .card .minutes, .today .card .frost')", "a card outside the reviewed zone");
+    },
+    walnut: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(20, 4, "Ovalle", "walnut"));
+      await until("!!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the walnut card");
+    },
   };
 
   for (const lang of ["es", "en"]) {
@@ -198,7 +208,7 @@ try {
             if (!holding.length) return 'is missing';
             let shown = holding.filter(seen);
             if (!shown.length) return 'cannot be seen';
-            if (w.href) shown = shown.filter((e) => e.closest('a')?.href === w.href || [...(e.closest('p')?.querySelectorAll('a') ?? [])].some((a) => a.href === w.href && seen(a)));
+            if (w.href) shown = shown.filter((e) => e.closest('a')?.href.endsWith(w.href) || [...(e.closest('p')?.querySelectorAll('a') ?? [])].some((a) => a.href.endsWith(w.href) && seen(a)));
             if (!shown.length) return 'lacks its link to ' + w.href;
             if (w.before) {
               const target = document.querySelector(w.before);
@@ -222,6 +232,23 @@ try {
   if (!asked) failures.push("the photo was not asked for after the tap");
   checked++;
   if (!(await run(`[...document.querySelectorAll('.wizard a')].some((a) => a.href === "https://creativecommons.org/licenses/by/4.0/")`))) failures.push("the photo has no licence beside it");
+  // The protocol the card links to is there, with its reasons to stop.
+  await send("Page.navigate", { url: url + "prueba-en-campo.html" });
+  await until("!!document.querySelector('h1') && document.body.textContent.includes('Cuándo detenerla')", "the field protocol");
+  checked++;
+  if (!(await run("document.querySelectorAll('li').length > 8 && !!document.querySelector('table') && !document.body.textContent.includes('**')"))) failures.push("the field protocol is not laid out");
+  // A drawn plot: the map proposes a soil and chooses nothing.
+  await open();
+  await run("localStorage.clear()");
+  await open();
+  await scenes.draw();
+  await run(`(()=>{const c=document.querySelector('.wizard canvas');const key=(k,n=1)=>{while(n--)c.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}))};key('Enter');key('ArrowRight',4);key('Enter');key('ArrowDown',4);key('Enter');[...document.querySelectorAll('.wizard button')].at(-1).click()})()`);
+  // The second step asks the crop; the soil is on the third.
+  await until("!!document.querySelector('#plot-crop')", "the crop step");
+  await run(`(()=>{const set=(id,v)=>{const e=document.querySelector(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};set('#plot-crop','citrus');set('#plot-stage','mid');document.querySelector('.wizard form').requestSubmit()})()`);
+  await until("!!document.querySelector('#plot-soil') && /propone|suggests/.test(document.querySelector('.wizard').textContent)", "what the soil map says");
+  checked++;
+  if ((await run("document.querySelector('#plot-soil').value")) !== "") failures.push("the soil map chose a soil by itself");
   ws.close();
 } finally {
   chrome.kill();

@@ -224,5 +224,36 @@
     "es": "que así sabe qué zona miras: dónde está tu huerto",
     "en": "EOX learns which area you look at: where your orchard is",
     "before": ".wizard .photo"
+  },
+  {
+    "id": "not-reviewed-here",
+    "why": "outside drip between Copiapó and Curicó the figure has not been looked at",
+    "scenes": [
+      "outside"
+    ],
+    "es": "No la hemos revisado para tu zona",
+    "en": "We have not checked it for your area",
+    "before": ".today .minutes"
+  },
+  {
+    "id": "no-chilean-measurement",
+    "why": "walnut, olive and cherry rest on an international value",
+    "scenes": [
+      "walnut"
+    ],
+    "es": "Sin medición chilena; valor internacional",
+    "en": "No Chilean measurement; international value"
+  },
+  {
+    "id": "try-one-row",
+    "why": "nobody has tried the card in an orchard: the way to do it safely",
+    "scenes": [
+      "example",
+      "quick",
+      "outside"
+    ],
+    "es": "Pruébala en una hilera antes de usarla en todo tu huerto",
+    "en": "Try it on one row before using it on your whole orchard",
+    "href": "prueba-en-campo.html"
   }
 ]

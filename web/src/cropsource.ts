@@ -13,6 +13,7 @@ const TEXT = {
     cnr: "Coeficiente del cultivo: FAO-56, dentro del rango que acepta la Comisión Nacional de Riego de Chile.",
     fao: "Coeficiente del cultivo: FAO-56; no encontramos uno chileno.",
     unmeasured: "Sin medición chilena; valor internacional (FAO-56, en el rango que acepta la CNR).",
+    vine: "En vid vinífera esto pide menos agua que la tabla de FAO-56.",
     canopy: "Depende de cuánta sombra da tu huerto: si es muy denso puede pedir más; si es joven, menos.",
   },
   en: {
@@ -20,6 +21,7 @@ const TEXT = {
     cnr: "Crop coefficient: FAO-56, kept within the range Chile's Comisión Nacional de Riego accepts.",
     fao: "Crop coefficient: FAO-56; we found no Chilean one.",
     unmeasured: "No Chilean measurement; international value (FAO-56, within the CNR range).",
+    vine: "For wine grapes this asks for less water than the FAO-56 table.",
     canopy: "It depends on how much your orchard shades: a dense one may need more, a young one less.",
   },
 };
@@ -27,5 +29,5 @@ const TEXT = {
 export function cropSource(lang: Lang, crop: string): string {
   const words = TEXT[lang];
   const from = crop === "avocado" ? words.inia : UNMEASURED.includes(crop) ? words.unmeasured : CNR.includes(crop) ? words.cnr : words.fao;
-  return `${from} ${words.canopy}`;
+  return `${from} ${crop === "wine_grape" ? `${words.vine} ` : ""}${words.canopy}`;
 }

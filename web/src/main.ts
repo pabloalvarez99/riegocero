@@ -2,6 +2,9 @@ import "./style.css";
 import { dayBefore, missingPast, readLedger, rebase, startOwed, status } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { soilCheck } from "./soilcheck.ts";
+import { cropSource } from "./cropsource.ts";
+import { notReviewed } from "./reviewed.ts";
+import { SOURCE as SOIL_SOURCE } from "./soilmap.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
@@ -645,6 +648,11 @@ function footer(scene: Scene): HTMLElement[] {
     li.append(a, " (CC BY 4.0, 2026-12-29)");
     list.append(li);
   }
+  const soilMap = el("li", `${t(lang, "soilMap")}: `);
+  const soils = el("a", "CLSoilMaps (Dinamarca, Galleguillos, Seguel, Faúndez Urbina)");
+  soils.href = SOIL_SOURCE;
+  soilMap.append(soils, " (CC BY 4.0, 2026-12-29)");
+  list.append(soilMap);
   const f = el("footer");
   f.append(el("strong", t(lang, "sources")), list);
   if (scene.sources.some((x) => x.name.startsWith("Copernicus DEM"))) {
@@ -769,6 +777,9 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   box.append(verdict);
   if (w) {
     box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick?.comuna[0] ?? tr("yourExample")) : tr("example")}`, "soft"));
+    // Said before the figure: where the card has not been looked at.
+    const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
+    if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
     if (short) {
@@ -791,6 +802,12 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
+    box.append(el("p", cropSource(lang, w.crop), "soft"));
+    const trial = el("p");
+    const protocol = el("a", tr("tryOneRow"));
+    protocol.href = "./prueba-en-campo.html";
+    trial.append(protocol);
+    box.append(trial);
     box.append(soilCheck(lang, kind === "today" ? (data?.plot ?? data?.quick)?.irrigation.soil : data?.example?.irrigation.soil));
     const s = w.setup;
     const system = w.system ? tr(`system_${w.system}` as Key) : "";
