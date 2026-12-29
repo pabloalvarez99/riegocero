@@ -147,6 +147,12 @@ pub struct Request {
     /// Rain forecast for today, mm, and the chance of it, percent.
     pub rain_forecast_mm: Option<f64>,
     pub rain_chance_pct: Option<f64>,
+    /// What the root zone was left short of before today, mm, from a record of
+    /// past days' real weather and irrigation. With it,
+    /// `days_since_irrigation` is not used.
+    pub owed_mm: Option<f64>,
+    /// Crop use of the last days, mm per day, from the weather there really was.
+    pub recent_etc_mm: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -285,9 +291,25 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         }
         _ => 0.0,
     };
-    let wait = expected >= etc_mm.mid
-        && HOTTER * etc_mm.mid * (days + 1.0) - rain
-            <= readily_available(request.crop, request.soil, HOTTER * etc_mm.mid).low * wet_low;
+    // The record knows what was really used; the forecast counts only as far as
+    // it exceeds that by more than its own error.
+    let owed = request.owed_mm;
+    if let Some(mm) = owed {
+        check("owed_mm", mm, 0.0, 2000.0)?;
+    }
+    let demand = match (owed, request.recent_etc_mm) {
+        (Some(_), Some(recent)) => {
+            check("recent_etc_mm", recent, 0.0, 30.0)?;
+            recent.max(etc_mm.mid / (1.0 + ERROR_PCT / 100.0))
+        }
+        _ => etc_mm.mid,
+    };
+    // Days of demand the figure covers, and what was already owed.
+    let carried = owed.unwrap_or(0.0);
+    let held = if owed.is_some() { 1.0 } else { days };
+    let wait = expected >= demand
+        && HOTTER * demand * (held + 1.0) + carried - rain
+            <= readily_available(request.crop, request.soil, HOTTER * demand).low * wet_low;
     if wait {
         days += 1.0;
     }
@@ -296,25 +318,39 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         .soil
         .map_or(Soil::Clay.available().1, |s| s.available().1);
     let total_mm = 1000.0 * largest * request.crop.root_m;
-    let capped = etc_mm.mid * days - rain > total_mm;
-    let short = |etc: f64| (etc * days - rain).clamp(0.0, total_mm);
+    let held = if owed.is_some() {
+        if wait { 2.0 } else { 1.0 }
+    } else {
+        days
+    };
+    let each = |etc: f64| {
+        let used = if owed.is_some() { demand } else { etc };
+        used * held + carried - rain
+    };
+    let capped = each(etc_mm.mid) > total_mm;
+    let short = |etc: f64| each(etc).clamp(0.0, total_mm);
     let net_mm = Range {
         low: short(etc_mm.low),
         mid: short(etc_mm.mid),
         high: short(etc_mm.high),
     };
-
     // A shortfall that does not fit cannot be made up at once, but today's use
-    // still has to go in, in as many pulses as the soil needs.
+    // still has to go in, in as many pulses as the soil needs. With a record,
+    // what is owed comes back a store at a time.
     let whole = net_mm.mid <= store_mm.low;
     let today = if whole {
         net_mm
     } else {
-        let use_today = etc_mm.mid.min(net_mm.mid);
+        let repaid = if owed.is_some() { store_mm.low } else { 0.0 };
+        let use_today = (demand + repaid).min(net_mm.mid);
         Range {
             low: use_today,
             mid: use_today,
-            high: etc_mm.high.min(net_mm.high),
+            high: if owed.is_some() {
+                use_today
+            } else {
+                etc_mm.high.min(net_mm.high)
+            },
         }
     };
     let partial = net_mm.mid > today.mid;

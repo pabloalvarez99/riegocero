@@ -28,6 +28,10 @@ export interface WaterRequest {
     soil: string | null;
     days_since_irrigation: number;
     rain_mm: number;
+    /** From the record on the phone (`ledger.ts`): mm left short before today, and
+     * the crop's real use of the last days, mm per day. */
+    owed_mm?: number | null;
+    recent_etc_mm?: number | null;
   };
 }
 
@@ -68,6 +72,8 @@ export function waterInput({ day, irrigation: r }: WaterRequest): number[] {
     r.rain_mm,
     n(day.rain_forecast_mm),
     n(day.rain_chance_pct),
+    n(r.owed_mm),
+    n(r.recent_etc_mm),
   ];
 }
 
