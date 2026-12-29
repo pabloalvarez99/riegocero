@@ -2,9 +2,11 @@
 //!
 //! The layer has depth `h` and momentum `(hu, hv)`, is pulled by the buoyancy `g'` (gravity times
 //! the relative density excess of the cold air) over the ground elevation, is slowed by quadratic
-//! drag, and is fed by surface cooling. The scheme is first order finite volume with the hydrostatic
-//! reconstruction of Audusse et al. (SIAM J. Sci. Comput. 25, 2004) and HLL fluxes: air at rest in a
-//! basin stays exactly at rest and the depth never becomes negative. Edges are either walls or open.
+//! drag, and is fed by surface cooling. The scheme is first order finite volume with hydrostatic
+//! reconstruction (Audusse et al. 2004, in the form of Chen and Noelle 2017) and HLL fluxes: air at
+//! rest in a basin stays exactly at rest and the depth never becomes negative. Edges are either
+//! walls or open. On steep ground with layers thinner than the step between cells the flow is still
+//! somewhat slow (see the sloping plane test).
 
 use crate::Terrain;
 
@@ -69,9 +71,11 @@ struct Side {
 }
 
 fn face(g: f64, l: Side, r: Side) -> (Face, f64) {
-    let bed = l.bed.max(r.bed);
-    let hl = (l.h + l.bed - bed).max(0.0);
-    let hr = (r.h + r.bed - bed).max(0.0);
+    // Reconstruction of Chen and Noelle (SIAM J. Numer. Anal. 55, 2017): the face bed never
+    // rises above the lower free surface, so thin air on a steep slope keeps its full weight.
+    let bed = l.bed.max(r.bed).min((l.h + l.bed).min(r.h + r.bed));
+    let hl = (l.h + l.bed - bed).max(0.0).min(l.h);
+    let hr = (r.h + r.bed - bed).max(0.0).min(r.h);
     let (ul, ur) = (l.normal, r.normal);
     let cl = (g * hl).sqrt();
     let cr = (g * hr).sqrt();
@@ -107,8 +111,8 @@ fn face(g: f64, l: Side, r: Side) -> (Face, f64) {
     let flux = Face {
         mass,
         // Pressure correction that balances the bed step.
-        left: momentum + 0.5 * g * (l.h * l.h - hl * hl),
-        right: momentum + 0.5 * g * (r.h * r.h - hr * hr),
+        left: momentum + 0.5 * g * (l.h + hl) * (bed - l.bed),
+        right: momentum + 0.5 * g * (r.h + hr) * (bed - r.bed),
         tangential,
     };
     let speed = if hl <= 0.0 && hr <= 0.0 {
