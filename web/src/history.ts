@@ -78,7 +78,7 @@ export function missingRain(ledger: Ledger, past: PastDay[], today: string): boo
  * `claimed` is `startOwed` for the typed date. After days without a card only what the last one
  * left short is kept: the days since are covered by the typed date.
  */
-export function corrected(ledger: Ledger, past: PastDay[], today: string, claimed: number, rain_mm: number): Ledger {
+export function corrected(ledger: Ledger, past: PastDay[], today: string, claimed: number, rain_mm: number, counted = effectiveRain(rain_mm)): Ledger {
   const last = ledger.log.at(-1);
   let left = owed(ledger, past, today);
   if (last && last.date < dayBefore(today)) {
@@ -88,7 +88,9 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
     for (let d = dayBefore(last.date); d >= ledger.log[0]!.date; d = dayBefore(d)) {
       if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: past[0]?.etc_mm ?? 0, rain_mm: 0 });
     }
-    left = owed(ledger, seen, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - effectiveRain(rain_mm);
+    // Rain of days already in that sum is not taken off a second time.
+    const summed = seen.filter((d) => d.date >= ledger.log[0]!.date && d.date < last.date).reduce((sum, d) => sum + effectiveRain(d.rain_mm ?? 0), 0);
+    left = owed(ledger, seen, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - Math.max(0, counted - summed);
   } else if (last?.date === today && last.did) {
     left -= last.said_net_mm * SHARE[last.did];
   }
@@ -100,4 +102,22 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
 /** The farmer felt the soil and it is wet down to the roots: nothing is owed, whatever was. */
 export function foundWet(): Ledger {
   return { owed0_mm: 0, log: [] };
+}
+
+/** Days from a date to another, both YYYY-MM-DD. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * The farmer says when they last watered: a card after that day that was never answered was not
+ * watered. Without this it would count as done, and the next dose would be short.
+ */
+export function unwatered(ledger: Ledger, watered: string): Ledger {
+  return { ...ledger, log: ledger.log.map((e) => (e.date > watered && e.did === null ? { ...e, did: "no" } : e)) };
+}
+
+/** It did not rain on this orchard those days: that rain counts no more, nor what it took off. */
+export function noRainHere(ledger: Ledger, dates: string[]): Ledger {
+  return { ...ledger, owed0_mm: Math.min(2000, ledger.owed0_mm + (ledger.rain0_mm ?? 0)), rain0_mm: 0, dry: [...new Set([...(ledger.dry ?? []), ...dates])] };
 }
