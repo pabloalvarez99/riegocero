@@ -17,4 +17,5 @@ if [ -f web/package.json ]; then
   npm run build
   # The warnings that protect people, in a real browser.
   npm run test:safety
+  node scripts/safety.mjs --card-attacks
 fi
