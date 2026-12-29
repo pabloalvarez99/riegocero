@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { corrected, dayBefore, missingPast, readLedger, rebase, startOwed, status } from "../src/history.ts";
+import { corrected, foundWet, dayBefore, missingPast, readLedger, rebase, startOwed, status } from "../src/history.ts";
 import { answer, owed, record, type Ledger } from "../src/ledger.ts";
 
 const ledger = (date: string, said = 4, did: "yes" | null = null): Ledger => ({ owed0_mm: 0, log: [{ date, said_net_mm: said, did }] });
@@ -71,4 +71,12 @@ test("typing that you watered yesterday does not erase what was short", () => {
   // Days without a card: what the last one left short stays, less the rain typed.
   assert.equal(corrected({ owed0_mm: 30, log: [half.log[0]!] }, past, "2026-01-09", 0, 0).owed0_mm, 20);
   assert.equal(corrected({ owed0_mm: 30, log: [half.log[0]!] }, past, "2026-01-09", 0, 12).owed0_mm, 15);
+});
+
+test("wet soil leaves nothing owed, and the answer is not carried to the next day", () => {
+  const today = record(foundWet(), "2026-01-02", 4);
+  assert.equal(owed(today, [], "2026-01-02"), 0);
+  assert.equal(today.kept, undefined);
+  // The next day counts that day only: 4 used, 4 put back.
+  assert.equal(owed(today, [{ date: "2026-01-02", etc_mm: 4, rain_mm: 0 }], "2026-01-03"), 0);
 });

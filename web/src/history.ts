@@ -90,3 +90,8 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
   const start: Ledger = { owed0_mm: Math.max(claimed, left), log: [] };
   return left > claimed + 0.5 ? { ...start, kept: today } : start;
 }
+
+/** The farmer felt the soil and it is wet down to the roots: nothing is owed, whatever was. */
+export function foundWet(): Ledger {
+  return { owed0_mm: 0, log: [] };
+}

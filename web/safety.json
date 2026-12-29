@@ -377,5 +377,23 @@
     ],
     "es": "seguimos contando lo que faltaba",
     "en": "we keep counting what was missing"
+  },
+  {
+    "id": "only-wet-soil-forgives",
+    "why": "what was short is forgiven by the hand in the soil, not by a date",
+    "scenes": [
+      "corrected"
+    ],
+    "es": "haz la prueba de la mano. ¿Está mojada hasta ahí?",
+    "en": "do the hand test. Is it wet down there?"
+  },
+  {
+    "id": "wet-soil-keeps-the-hand-test",
+    "why": "with the debt forgiven the card still says to check the soil",
+    "scenes": [
+      "corrected-wet"
+    ],
+    "es": "Revisa la humedad de la tierra",
+    "en": "Check how moist the soil is"
   }
 ]
