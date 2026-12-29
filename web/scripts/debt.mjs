@@ -197,7 +197,11 @@ try {
     await settle();
     if (!(await correct(3, 0))) throw new Error("no form to correct the date");
     use = (await ledger()).owed0_mm / 2;
-    if (!(use > 1)) throw new Error(`no use to speak of: ${use}`);
+    // Three days without water and nothing short is itself a drop, and leaves nothing to compare.
+    if (!(use > 1)) {
+      failures.push(`walk ${walk}: what is short dropped: three days without water were typed and ${(use * 2).toFixed(1)} mm are kept`);
+      continue;
+    }
 
     // What the last card had short, as computed then.
     let shown = 0;
@@ -355,7 +359,7 @@ try {
       if (act === "wet" ? before > 0.5 : before - allowed > 0.5) checked.set(what, checked.get(what) + 1);
       if (act === "wet" && after > 0.5) failures.push(`walk ${walk}: ${after.toFixed(1)} mm still owed after the soil was found wet, after: ${trail.join("; ")}`);
       if (after < before - allowed - 0.5) {
-        failures.push(`walk ${walk}: what is short dropped from ${before.toFixed(1)} to ${after.toFixed(1)} mm (allowed ${allowed.toFixed(1)}) after: ${trail.join("; ")}`);
+        failures.push(`walk ${walk}: what is short dropped from ${before.toFixed(1)} to ${after.toFixed(1)} mm (allowed ${allowed.toFixed(1)}) after: ${trail.join("; ")}\n  on ${today()}, ${what}, ${state}; the record was ${JSON.stringify(l)} and is ${await stored()}`);
         break;
       }
       await remember();
