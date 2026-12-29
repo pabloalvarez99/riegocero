@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: riegocero
+message: "If you use riegocero or its evaluations in research or extension work, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Figueroa Álvarez"
+    given-names: "Pablo"
+repository-code: "https://github.com/pabloalvarez99/riegocero"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-29"
+abstract: >-
+  Open-source crop irrigation scheduling and nocturnal cold-air drainage models
+  written in Rust and WebAssembly for small growers without on-farm sensors,
+  with explicit uncertainty bounds, USDA NRCS hand-feel soil checks, and
+  offline static web delivery.
+keywords:
+  - irrigation
+  - evapotranspiration
+  - FAO-56
+  - agrometeorology
+  - Chile
+  - Rust
+  - WebAssembly

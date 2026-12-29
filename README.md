@@ -1,48 +1,71 @@
+[English version](README.en.md)
+
 # riegocero
 
-How much to water today. No sensors to buy. Frost timing is being studied and is not offered until it
-beats the usual forecast against station data.
+Cuánto regar hoy un huerto con goteo, sin comprar sensores.
 
-**Frost warnings are off.** As of 2026-12-29 the method misses 4 of every 10 frost nights, and 7 of every
-8 of its warnings come on nights without frost. These figures are from the station data used to build it,
-not from a field test.
+> **Nadie ha probado todavía esta tarjeta en un huerto real.** Pruébala primero en una hilera corta ([guía de dos semanas](docs/prueba-en-campo.md)).
+> **Los avisos de helada están apagados.** Para heladas y emergencias, la fuente oficial: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).
 
-**Status: early development. Nothing here is a forecast or a warning yet.** In an emergency the official
-source rules: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).
+## Qué problema resuelve y para quién
 
-## Trying it
+Para quien tiene un huerto chico y no tiene sensores ni estación del tiempo. Dice cuántos minutos abrir el riego hoy, con su margen de error. Está pensado para huertos entre Copiapó y Curicó.
 
-Nobody has tried the card in an orchard yet. Do it on one short row first:
-[two-week field trial](docs/field-trial.md) ([en español](docs/prueba-en-campo.md)).
+<img src="docs/card.png" alt="Tarjeta de riegocero en un teléfono para una parcela de ejemplo: 1 riego de 133 minutos, con su margen de error y el aviso de que no considera la sal" width="340">
 
-## Against the simple method
+*Captura del 29 de diciembre de 2026, con una parcela de ejemplo.*
 
-The usual method is the day's evaporation times a crop coefficient from a table. **Our daily amount is
-almost the same:** a median of 1.03 times it, from 0.86 to 1.28, the difference being FAO-56's
-correction for wind and humidity and the crop values used in Chile. What we add is how to put it in: in pulses when one run would be more than the
-wetted soil holds (22 % of the cases), and a warning when the system cannot give it within a day
-(2 %). Those two rest on our own soil model.
+## Cómo se usa en tres pasos
 
-**Nothing has been checked in a field yet.** Method, cases and where we do not win:
-[docs/dose-comparison.md](docs/dose-comparison.md).
+1. **Contesta** comuna, cultivo y goteros.
+2. **Lee la tarjeta de hoy.** Al día siguiente, di si regaste lo que decía.
+3. **Revisa la tierra con la mano** donde están las raíces, como explica la tarjeta. Si está débil o dudas, riega.
 
-## Layout
+## Qué tan confiable es
 
-| Path | What |
-|---|---|
-| `crates/frost` | Night cooling and cold air pooling over terrain |
-| `crates/water` | FAO-56 reference evapotranspiration and irrigation depth |
-| `web/` | Static page: a card, a replayed night, Spanish and English, works offline |
+**Comparada con 7 huertos de ensayos chilenos** ([detalle](docs/trials-comparison.md)):
+- **4 de 7 calzan**: diferencia de hasta 15 % en el agua de la temporada.
+- **3 piden de más: entre 29 y 76 % más agua** que la aplicada.
+- En un cálculo de INIA para palto, de febrero a mayo la tarjeta da entre 19 y 32 % **menos**.
 
-## Develop
+Es una comparación con el clima de esas temporadas, no una prueba en terreno.
+
+**Cuándo se queda corta:**
+- En un huerto muy denso puede necesitar **15 a 20 % más** agua de la que dice ([detalle](DATA.md#crop-coefficients)).
+- Si pasan 7 días sin agua (riego por turnos), al volver pide solo el **49 %** de lo que la planta gastó desde el riego anterior: cerca de la mitad. Con 4 días, el 70 %; con 2, el 86 %. En la simulación, casi todas las parcelas (94 %) pasaron sed en algún momento con 7 días ([detalle](docs/water-turns.md)).
+
+**Además:**
+- En una temporada simulada gastó 16,5 % más agua de la que usó el cultivo (14,9 % escurrió bajo las raíces), con 0,6 días de sed en promedio y algunos casos mucho peores ([detalle](docs/season-test.md)).
+- El total del día casi no se distingue de una multiplicación simple ([detalle](docs/dose-comparison.md)).
+- Solo por el pronóstico del tiempo puede errar en torno a 30 % ([detalle](DATA.md#how-far-the-cards-figure-may-be-off)).
+- Las heladas siguen apagadas porque el cálculo deja pasar cerca de 4 de cada 10 y 7 de cada 8 alarmas serían falsas ([detalle](docs/frost-simple.md)).
+
+## Qué NO hace
+
+- **No considera la sal** del agua ni del suelo ([detalle](docs/saline-water.md)).
+- No avisa heladas.
+- No considera el riego por turnos.
+- No pregunta cuánta sombra da tu huerto: si es joven o abierto, pide de más.
+- No mide tus goteros ni tu tierra, y no reemplaza a tu asesor de riego.
+
+## Cómo ayudar
+
+- Prueba en una hilera corta y cuenta cómo te fue, sin nombres ni ubicación exacta.
+- ¿Una cifra te parece peligrosa? [Avísanos](SECURITY.md).
+- ¿Programas o sabes de riego? Mira [CONTRIBUTING.md](CONTRIBUTING.md) y las [primeras tareas](docs/first-tasks.md).
+
+## Cómo correrlo
+
+Necesitas Rust estable (con `wasm32-unknown-unknown`) y Node.js 22:
 
 ```sh
-./ci.sh                       # every check, the same file GitHub Actions runs
-cd web && npm ci && npm run dev
+cd web
+npm ci
+npm run dev
 ```
 
-`http://127.0.0.1:5173/?demo` shows invented data, only in the development server, to work on the drawing.
+Todas las pruebas: `./ci.sh` (pide además Python 3 y Chromium).
 
-## License
+## Licencia
 
-MIT
+[MIT](LICENSE). Copyright (c) 2026 Pablo Figueroa Álvarez. Datos y atribuciones: [DATA.md](DATA.md) y [THIRD_PARTY.md](THIRD_PARTY.md).
