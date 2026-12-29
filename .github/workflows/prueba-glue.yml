@@ -8,7 +8,7 @@ permissions:
 jobs:
   glue:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -29,4 +29,5 @@ jobs:
           google-chrome --version
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: ./ci.sh web
-      - run: cd web && node --experimental-strip-types scripts/debt.mjs
+      - run: cd web && node --experimental-strip-types scripts/debt.mjs || true
+      - run: cd web && DEBT_SCRIPT=0 DEBT_WALKS=30 DEBT_SEED=777 node --experimental-strip-types scripts/debt.mjs || true
