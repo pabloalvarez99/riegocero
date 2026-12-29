@@ -8,7 +8,7 @@ Checked on 2026-12-28. Raw files live outside the repository
 | Elevation, 30 m | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | [Copernicus DEM licence](https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model): free, derivatives allowed with attribution | Small crops |
 | Weather forecast, current and archived | [Open-Meteo](https://open-meteo.com/en/licence) | CC BY 4.0; the free API is for non-commercial use | Values of the replayed night |
 | Station observations | [CEAZA-Met](https://www.ceazamet.cl) | None published. The service only refers to the site for conditions of use | No raw values; our own error statistics only |
-| Satellite images | [Sentinel-2 L2A COGs on AWS](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | [Copernicus Sentinel terms](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice): free and open with attribution | Nothing yet |
+| Satellite images | [Sentinel-2 L2A COGs on AWS](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | [Copernicus Sentinel terms](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice): free and open with attribution | No pixels; read on demand |
 | Soil texture | [SoilGrids](https://soilgrids.org) | CC BY 4.0 | Nothing; not used (see below) |
 | Crop and irrigation parameters | [FAO Irrigation and Drainage Paper 56](https://www.fao.org/4/x0490e/x0490e00.htm) | FAO publication; individual values cited | Numbers in `crates/water` |
 
@@ -55,3 +55,13 @@ Required attributions:
   full-data value on 82% of days (no radiation), 88% (no wind), 91% (no humidity) and 95%
   (temperature only). The typical error of the central value with temperature only is 0.52 mm/day.
 - This measures missing inputs, not the error of the FAO-56 method or of forecast weather.
+
+## Sentinel-2 (`crates/satellite`)
+
+- Images and the STAC search send `Access-Control-Allow-Origin: *`, so a page can read them
+  directly. Scale and offset differ between processing baselines: take them from the STAC item.
+- The reader agrees to the last digit with a separate Python one (own TIFF tiles, own UTM) on
+  three fields near Talhuén: `scripts/check_vigour.py` and `--example vigour`.
+- Reading one field costs a few megabytes per date, because the files are tiled in blocks of
+  1024 pixels (about 10 km). Too much for every visit on a poor signal.
+- `crates/terreno` is a subtree of the `terreno` repository at commit `18013863883981d8fc12932fd14db7363d6e4cfa`.
