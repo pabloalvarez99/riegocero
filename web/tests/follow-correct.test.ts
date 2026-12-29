@@ -65,7 +65,7 @@ function follow(engine: Engine, crop: string, today: Today, request: Ask) {
   const w = run(req);
   phone = record(phone, today.date, w.wait || !w.fits ? 0 : w.net_mm);
   const runs = w.wait || !w.fits ? 0 : w.pulses;
-  return { fits: w.fits, runs, minutes: runs ? w.minutes!.mid / runs : 0, declared: w.efficiency! };
+  return { fits: w.fits, runs, minutes: runs ? w.minutes!.mid / runs : 0, declared: w.efficiency!, fallsShort: w.falls_short };
 }
 
 let phone: Ledger = { owed0_mm: 0, log: [] };
@@ -229,7 +229,7 @@ function live(s: Scenario, cards: ReturnType<typeof follow>[], rate: number, use
 
 async function season(s: Scenario) {
   const engine = await load(readFileSync(new URL("../src/generated/engine.wasm", import.meta.url)));
-  const count = { runs: 0, refused: 0, stressed: 0, late: 0, idealStressed: 0, idealLate: 0, learnerStressed: 0, learnerLate: 0, avoidable: 0, refusedLater: 0, overfill: 0, drains: 0 };
+  const count = { runs: 0, refused: 0, stressed: 0, late: 0, idealStressed: 0, idealLate: 0, learnerStressed: 0, learnerLate: 0, avoidable: 0, refusedLater: 0, overDay: 0, silentShort: 0, overfill: 0, drains: 0 };
   const examples: Record<string, string> = {};
   const note = (kind: keyof typeof count, what: string) => {
     count[kind]++;
@@ -271,12 +271,14 @@ async function season(s: Scenario) {
               const c = follow(engine, crop, { date, forecast, rainForecastMm: rain.mm, rainChancePct: rain.chance, past: [...past] }, ask);
               cards.push(c);
               const least = 1000 * awLow * rootMin * WETTED[0]! * Math.min(0.8, Math.max(0.1, p + 0.04 * (5 - (d > 1 ? use : told))));
-              const give = told + missing;
+              // No card can run the system more than 24 hours in a day.
+              const most = 24 * rate * c.declared;
+              const give = Math.min(told + missing, most);
               const runs = Math.ceil(give / least);
-              ideal.push({ fits: true, runs, minutes: (give / runs / c.declared / rate) * 60, declared: c.declared });
-              const scaled = (d > 1 ? use / told : 1) * told + owed;
+              ideal.push({ fits: true, fallsShort: use > most, runs, minutes: (give / runs / c.declared / rate) * 60, declared: c.declared });
+              const scaled = Math.min((d > 1 ? use / told : 1) * told + owed, most);
               const n = Math.ceil(scaled / least);
-              learner.push({ fits: true, runs: n, minutes: (scaled / n / c.declared / rate) * 60, declared: c.declared });
+              learner.push({ fits: true, fallsShort: use > most, runs: n, minutes: (scaled / n / c.declared / rate) * 60, declared: c.declared });
               const fell = rain.fell > 0.2 * use ? rain.fell : 0;
               owed = Math.max(0, Math.max(0, owed - fell) - scaled * GIVEN[s.answer(d)] + use);
               missing = Math.max(0, Math.max(0, missing - fell) - give * GIVEN[s.answer(d)] + use);
@@ -288,6 +290,9 @@ async function season(s: Scenario) {
               continue;
             }
             if (cards.some((c) => !c.fits)) note("refusedLater", first);
+            if (cards.some((c) => c.runs * c.minutes > 24 * 60 + 0.5)) note("overDay", first);
+            // Once a day has been seen in which the crop used more than the system can give.
+            if (use > 24 * rate * cards[0]!.declared * 1.02 && cards.slice(1).some((c) => !c.fallsShort)) note("silentShort", first);
             for (const aw of [awLow, awHigh]) {
               for (const root of [rootMin, rootMax]) {
                 for (const wetted of WETTED) {
@@ -324,9 +329,13 @@ for (const s of SCENARIOS) {
   test(s.name, async (t) => {
     const { count, examples } = await season(s);
     const of = (n: number) => `${n} (${pct(n, count.runs)})`;
-    t.diagnostic(`${s.name}: stressed ${of(count.stressed)}, from day 4 ${of(count.late)}; ideal card ${of(count.idealStressed)}, from day 4 ${of(count.idealLate)}; avoidable ${count.avoidable}; also learning the bias ${of(count.learnerStressed)}, from day 4 ${of(count.learnerLate)}; drains over 5 % ${pct(count.drains, count.runs)}; overfills ${count.overfill}; refused after day one ${count.refusedLater}; of ${count.runs}`);
+    t.diagnostic(`${s.name}: stressed ${of(count.stressed)}, from day 4 ${of(count.late)}; ideal card ${of(count.idealStressed)}, from day 4 ${of(count.idealLate)}; avoidable ${count.avoidable}; also learning the bias ${of(count.learnerStressed)}, from day 4 ${of(count.learnerLate)}; drains over 5 % ${pct(count.drains, count.runs)}; overfills ${count.overfill}; refused after day one ${count.refusedLater}; over 24 h ${count.overDay}; short and silent ${count.silentShort}; of ${count.runs}`);
     const report = Object.entries(examples).map(([k, v]) => `${k}: ${v}`).join("\n  ");
-    assert.deepEqual({ avoidable: count.avoidable, overfill: count.overfill, refusedLater: count.refusedLater }, { avoidable: 0, overfill: 0, refusedLater: 0 }, report);
+    assert.deepEqual(
+      { avoidable: count.avoidable, overfill: count.overfill, refusedLater: count.refusedLater, overDay: count.overDay, silentShort: count.silentShort },
+      { avoidable: 0, overfill: 0, refusedLater: 0, overDay: 0, silentShort: 0 },
+      report,
+    );
     // With nothing wrong there is nothing to waste.
     if (s.name === "forecast right") assert.equal(count.drains, 0, report);
   });
