@@ -4,18 +4,17 @@ import { irrigationFixture } from "../src/dev/fixture.ts";
 import { cardText, shareText } from "../src/sms.ts";
 
 test("today's card is not called an example", () => {
-  const text = cardText("es", "2000-07-01", undefined, irrigationFixture(), "today");
+  const text = cardText("es", "2000-07-01", irrigationFixture(), "today");
   assert.match(text, /hoy 01\/07/);
   assert.doesNotMatch(text, /ejemplo|Helada/);
 });
 
 test("the message fits in one SMS and keeps the caveats", () => {
   for (const lang of ["es", "en"] as const) {
-    const text = cardText(lang, "2000-07-01", "04:20", irrigationFixture());
+    const text = cardText(lang, "2000-07-01", irrigationFixture());
     // One message is 160 characters only while every character is in the GSM 7-bit set.
     assert.match(text, /^[A-Za-z0-9 \n\/:.,()\-ñÑé?+%]*$/, text);
     assert.ok(text.length <= 160, `${text.length}: ${text}`);
-    assert.match(text, /04:20/);
     assert.match(text, /22 min/);
     assert.match(text, lang === "es" ? /No es un aviso/ : /Not a warning/);
     // Forwarded, it must still read as an example from a past night.
@@ -25,7 +24,19 @@ test("the message fits in one SMS and keeps the caveats", () => {
 
 test("what is copied or sent ends by asking to look at the soil before watering", () => {
   for (const [lang, line] of [["es", "Antes de regar, revisa la humedad de la tierra."], ["en", "Check the soil moisture before you water."]] as const) {
-    const card = cardText(lang, "2000-07-01", undefined, irrigationFixture(), "today");
+    const card = cardText(lang, "2000-07-01", irrigationFixture(), "today");
     assert.equal(shareText(lang, card, ["first"]), `first\n${card}\n${line}`);
+  }
+});
+
+test("no message that can be copied or sent speaks of frost, in any language", () => {
+  const w = irrigationFixture();
+  const shapes = [w, null, { ...w, fits: false }, { ...w, wait: true, falls_short: true, missing: ["soil"] }];
+  for (const lang of ["es", "en"] as const) {
+    for (const kind of ["example", "today", "exampleToday"] as const) {
+      for (const shape of shapes) {
+        for (const plain of [true, false]) assert.doesNotMatch(shareText(lang, cardText(lang, "2000-07-01", shape, kind, plain), []), /helada|frost/i);
+      }
+    }
   }
 });

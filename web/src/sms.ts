@@ -8,12 +8,11 @@ export type Kind = "example" | "today" | "exampleToday";
 
 const SMS_HEAD = { example: "smsExample", today: "smsToday", exampleToday: "smsExampleToday" } as const;
 
-export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null, kind: Kind = "example", plain = true): string {
+export function cardText(lang: Lang, night: string, w: Irrigation | null, kind: Kind = "example", plain = true): string {
   const d = `${night.slice(8, 10)}/${night.slice(5, 7)}`;
   // A replayed night says so, so that it cannot pass for today's advice.
   const lines = [t(lang, SMS_HEAD[kind], { d })];
-  // `undefined`: frost was not computed, so the message says nothing about it either way.
-  if (frost !== undefined) lines.push(frost === null ? t(lang, "smsNoFrost") : t(lang, "smsFrost", { t: frost }));
+  // A message never speaks of frost: forwarded, any such line reads as a warning, and we give none.
   if (w) {
     let amount: string | null = null;
     // A system that cannot keep up gets no figure to follow.
