@@ -126,12 +126,29 @@ fn climate_adjustment_follows_box_14() {
     // Box 14: wheat, sub-humid (RHmin 45), 4 m/s gives +0.05 for a 1 m crop.
     // Table grapes are 2 m tall: 0.08 * (2/3)^0.3 = 0.071.
     let mut r = request();
+    // FAO-56 alone: without the range used in Chile.
+    let mut fao = *Crop::from_id("table_grape").unwrap();
+    fao.chile_mid = None;
+    r.crop = Box::leak(Box::new(fao));
     r.day.rh_min = Some(45.0);
     r.day.wind_ms = Some(4.0);
     r.day.wind_height_m = 2.0;
     let kc = plan(&r).unwrap().kc;
     assert!((kc.mid - 0.921).abs() < 0.002, "{}", kc.mid);
     assert!((kc.low - 0.85).abs() < 1e-12);
+}
+
+#[test]
+fn the_mid_season_value_keeps_to_what_chile_uses() {
+    let mut r = request();
+    r.day.rh_min = Some(45.0);
+    r.day.wind_ms = Some(4.0);
+    r.day.wind_height_m = 2.0;
+    // FAO-56 gives 0.92 here; the CNR accepts 1.00 to 1.30 for table grapes.
+    assert!((plan(&r).unwrap().kc.mid - 1.0).abs() < 1e-12);
+    // INIA's avocado is used as measured, whatever the wind.
+    r.crop = Crop::from_id("avocado").unwrap();
+    assert!((plan(&r).unwrap().kc.mid - 0.75).abs() < 1e-12);
 }
 
 #[test]
@@ -204,14 +221,15 @@ fn december() -> Request {
 fn the_engine_matches_the_hand_calculation() {
     let p = plan(&december()).unwrap();
     assert!((p.et0_mm.mid - 6.244).abs() < 0.005, "{}", p.et0_mm.mid);
-    assert!((p.kc.mid - 0.847).abs() < 0.001, "{}", p.kc.mid);
-    assert!((p.net_mm.mid - 15.87).abs() < 0.02, "{}", p.net_mm.mid);
+    // FAO-56 corrected would be 0.847; the floor used in Chile is 1.00.
+    assert!((p.kc.mid - 1.0).abs() < 1e-12, "{}", p.kc.mid);
+    assert!((p.net_mm.mid - 18.73).abs() < 0.02, "{}", p.net_mm.mid);
     let gross = p.gross_mm.unwrap();
-    assert!((gross.low - 5.87).abs() < 0.02, "{}", gross.low);
-    assert!((gross.high - 5.89).abs() < 0.02, "{}", gross.high);
+    assert!((gross.low - 6.94).abs() < 0.02, "{}", gross.low);
+    assert!((gross.high - 6.94).abs() < 0.02, "{}", gross.high);
     let minutes = p.minutes.unwrap();
-    assert!((minutes.low / 60.0 - 4.41).abs() < 0.03);
-    assert!((minutes.high / 60.0 - 4.42).abs() < 0.03);
+    assert!((minutes.low / 60.0 - 5.20).abs() < 0.03);
+    assert!((minutes.high / 60.0 - 5.20).abs() < 0.03);
 }
 
 /// Whatever the soil, a farmer behind on water is never told to apply less than

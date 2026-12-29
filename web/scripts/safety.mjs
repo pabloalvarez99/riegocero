@@ -28,7 +28,7 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 /** A forecast for today, so that the test needs no network and always has figures. */
 function forecast(rain) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-  const values = { temperature_2m_min: [rain ? 8 : 14, "°C"], temperature_2m_max: [rain ? 20 : 29, "°C"], dew_point_2m_mean: [rain ? 6 : 12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"], precipitation_sum: [rain ? 60 : 0, "mm"], precipitation_probability_max: [rain ? 100 : 0, "%"] };
+  const values = { temperature_2m_min: [rain ? 8 : 14, "°C"], temperature_2m_max: [rain ? 17 : 29, "°C"], dew_point_2m_mean: [rain ? 6 : 12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"], precipitation_sum: [rain ? 60 : 0, "mm"], precipitation_probability_max: [rain ? 100 : 0, "%"] };
   const answer = { daily_units: {}, daily: { time: [today] } };
   for (const [name, [v, unit]] of Object.entries(values)) {
     answer.daily[name] = [v];

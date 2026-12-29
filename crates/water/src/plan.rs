@@ -217,9 +217,16 @@ fn adjusted(table: f64, height_m: f64, day: &Day) -> Option<f64> {
 /// one. The central value is the corrected one.
 fn coefficient(crop: &Crop, stage: Stage, day: &Day) -> Range {
     let [initial, table_mid, table_end] = crop.kc;
-    let mid = adjusted(table_mid, crop.height_m, day).unwrap_or(table_mid);
+    let correct = !crop.local;
+    let mid = if correct {
+        adjusted(table_mid, crop.height_m, day).unwrap_or(table_mid)
+    } else {
+        table_mid
+    };
+    let in_chile = |v: f64| crop.chile_mid.map_or(v, |[low, high]| v.clamp(low, high));
+    let (table_mid, mid) = (in_chile(table_mid), in_chile(mid));
     // Equation 65 applies only to end values of at least 0.45.
-    let end = if table_end >= 0.45 {
+    let end = if correct && table_end >= 0.45 {
         adjusted(table_end, crop.height_m, day).unwrap_or(table_end)
     } else {
         table_end

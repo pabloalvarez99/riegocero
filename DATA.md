@@ -48,6 +48,37 @@ The three outcomes in the page's hand test (`web/src/handfeel.ts`) follow the "t
 procedure of S. J. Thien (J. Agronomic Education 8, 1979), as taught by USDA NRCS. The words and
 drawings are our own; no data file is redistributed.
 
+## Crop coefficients
+
+Initial and end values, rooting depth and depletion come from FAO-56 (tables 12 and 22). The
+mid-season value, which sets the water of the summer, is taken as follows.
+
+| Crop | Used | Source |
+|---|---|---|
+| Avocado | 0.75 (0.65 June to October), not corrected for the weather | [INIA, Ferreyra and Sellés](http://avocadosource.com/Journals/INIA/INIA_Palta_FERREYRA_PAPER.pdf), Serie Actas INIA 41, adult orchards of Quillota and La Ligua |
+| Every other crop listed by the CNR | FAO-56, corrected for the day, then kept within the CNR range | [Rango de valores de Kc, concursos Ley 18.450](https://www.cnr.gob.cl/?mdocs-file=7846), Comisión Nacional de Riego |
+| Lettuce | FAO-56 | No Chilean value found |
+
+The CNR ranges are what it accepts in irrigation designs, not measurements. For table grapes the
+floor of 1.00 agrees with INIA's figure for December (Sellés and Ferreyra, *Criterios para
+controlar el riego en uva de mesa*), which reaches 1.15 in January; INIA's measurements in
+Aconcagua ([Villagra et al. 2014](https://doi.org/10.4067/S0718-58392014000200013),
+Kc = 0.012 × intercepted radiation % − 0.1029) reach 1.2 on a full overhead trellis. The card does
+not ask for the canopy, so a very dense orchard can need 15 to 20% more than it says.
+No mid-season figure measured in Chile was found for walnut, olive or cherry.
+
+## Soil map
+
+`web/public/soil/`: texture class at 30 to 60 cm, about 300 m cells, Copiapó to Curicó,
+written by `scripts/make_soil.py` from CLSoilMaps (Dinamarca, Galleguillos, Seguel and Faúndez
+Urbina), [doi:10.5281/zenodo.7464210](https://doi.org/10.5281/zenodo.7464210), CC BY 4.0,
+downloaded 2026-12-29. Changes: cut to the region, resampled by majority, stored as raw bytes.
+
+The page only **proposes** a soil from it; the farmer confirms by hand, and until then the card
+treats the soil as unknown. Its authors report R² of 0.50 to 0.76 for clay, most farm land in
+these valleys reads as loam or clay loam, built-up areas have no value, and nothing here checks
+it against a soil pit.
+
 ## Comunas
 
 `web/public/data/comunas.json`: the 345 mainland and island comunas of Chile (the Antarctic one

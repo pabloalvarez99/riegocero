@@ -28,6 +28,13 @@ function follow(w: Irrigation, off: number): { fits: boolean; minutes: number; t
 }
 
 // FAO-56: table 12 (mid-season Kc, height) and table 22 (rooting depth range, depletion p).
+/** Mid-season range accepted in Chile (CNR, Ley 18.450); avocado is INIA's figure, uncorrected. */
+const CHILE: Record<string, [number, number]> = {
+  table_grape: [1.0, 1.3], wine_grape: [0.5, 0.6], avocado: [0.75, 0.75], citrus: [0.65, 0.9], olive: [0.5, 0.8], walnut: [0.9, 1.1],
+  almond: [0.95, 1.05], cherry: [1.0, 1.25], peach: [1.0, 1.15], alfalfa: [0.85, 1.0], potato: [1.0, 1.1], tomato: [1.0, 1.1],
+};
+const inChile = (crop: string, kc: number) => Math.min(CHILE[crop]?.[1] ?? kc, Math.max(CHILE[crop]?.[0] ?? kc, kc));
+
 const CROPS: [string, number, number, number, number, number][] = [
   // id, Kc mid, height m, root min m, root max m, p
   ["table_grape", 0.85, 2.0, 1.0, 2.0, 0.35],
@@ -84,7 +91,7 @@ function extraterrestrial(day: number): number {
 }
 
 /** Reference and crop evapotranspiration, equations 6 and 62. */
-function demand(day: number, w: (typeof WEATHER)[number], kcTable: number, height: number) {
+function demand(day: number, w: (typeof WEATHER)[number], crop: string, kcTable: number, height: number) {
   const ra = extraterrestrial(day);
   const solar = 0.75 * ra;
   const u2 = (w.wind10 * 4.87) / Math.log(67.8 * 10 - 5.42);
@@ -98,7 +105,7 @@ function demand(day: number, w: (typeof WEATHER)[number], kcTable: number, heigh
   const rhMin = Math.min(80, Math.max(20, (100 * ea) / es(w.tmax)));
   const wind = Math.min(6, Math.max(1, u2));
   const kc = kcTable + (0.04 * (wind - 2) - 0.004 * (rhMin - 45)) * (height / 3) ** 0.3;
-  return { etc: kc * et0, solar };
+  return { etc: inChile(crop, kc) * et0, solar };
 }
 
 interface Parcel {
@@ -116,7 +123,7 @@ function* parcels(): Generator<Parcel> {
     for (let month = 1; month <= 12; month++) {
       const day = Math.round((month - 0.5) * 30.4);
       for (const weather of WEATHER) {
-        const { etc, solar } = demand(day, weather, kcTable, height);
+        const { etc, solar } = demand(day, weather, crop, kcTable, height);
         for (const [soil, awLow, awHigh] of SOILS) {
           for (const e of EMITTERS) {
             const truths = [];
