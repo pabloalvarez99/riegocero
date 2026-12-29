@@ -8,7 +8,8 @@ description: Check a calculation that ends in advice (water this long, today or 
 A small change in an input must not turn the answer around. Nobody measures
 their soil or their weather that finely.
 
-*Seen here (`a8257d0`):* 0.25 °C more turned 24 mm of water into 3.5 mm. A
+*Seen here (fixed in `a8257d0`), in the engine called without a record of past days,
+which the page's card never does:* 0.25 °C more turned 24 mm of water into 3.5 mm. A
 shortfall that stopped fitting in the soil's store fell back to one day's use.
 Today's figure is now continuous in temperature, days, use and rain
 (`crates/water/src/plan.rs`), and `todays_water_has_no_steps` in
