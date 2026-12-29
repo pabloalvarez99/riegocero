@@ -4,7 +4,8 @@
     "why": "what the page does not do: a figure to water must not read as a night without frost",
     "scenes": [
       "example",
-      "quick"
+      "quick",
+      "blocked"
     ],
     "es": "no pronostica heladas para hoy",
     "en": "does not forecast frost for today",
@@ -15,7 +16,8 @@
     "why": "which body to turn to for frost, with its link",
     "scenes": [
       "example",
-      "quick"
+      "quick",
+      "blocked"
     ],
     "es": "Dirección Meteorológica de Chile",
     "en": "Dirección Meteorológica de Chile",
@@ -28,7 +30,8 @@
     "scenes": [
       "example",
       "quick",
-      "too-small"
+      "too-small",
+      "blocked"
     ],
     "es": "En una emergencia manda la fuente oficial",
     "en": "In an emergency the official source rules",
@@ -97,7 +100,8 @@
     "why": "how far off the figure may be, and what that margin leaves out",
     "scenes": [
       "example",
-      "quick"
+      "quick",
+      "blocked"
     ],
     "es": "Tu suelo y tu equipo pueden sumar más error",
     "en": "Your soil and your system can add more error"
@@ -129,22 +133,24 @@
       "example",
       "quick",
       "too-small",
-      "wait"
+      "wait",
+      "blocked"
     ],
     "es": "Revisa la humedad de la tierra",
     "en": "Check how moist the soil is"
   },
   {
     "id": "dry-soil-needs-water",
-    "why": "dry soil outranks the figure",
+    "why": "a ball that falls apart or is weak outranks the figure",
     "scenes": [
       "example",
       "quick",
       "too-small",
-      "wait"
+      "wait",
+      "blocked"
     ],
-    "es": "está seca. La planta puede necesitar agua",
-    "en": "it is dry. The plant may need water"
+    "es": "toca regar, diga lo que diga la cifra",
+    "en": "time to water, whatever the figure says"
   },
   {
     "id": "unanswered-check-the-soil",
@@ -174,5 +180,39 @@
     ],
     "es": "No tenemos el clima real de los días pasados",
     "en": "We do not have the real weather of the past days"
+  },
+  {
+    "id": "moist-only-if",
+    "why": "a ball alone never says there is water (USDA NRCS table)",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "Tiene agua solo si",
+    "en": "It has water only if"
+  },
+  {
+    "id": "soil-source",
+    "why": "where the hand test comes from",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "USDA NRCS",
+    "en": "USDA NRCS",
+    "href": "https://nutrientmanagement.tamu.edu/wp-content/uploads/sites/25/legacy-files/content/tools/estimatingsoilmoisture.pdf"
+  },
+  {
+    "id": "answers-not-kept",
+    "why": "a browser that cannot save must say so",
+    "scenes": [
+      "blocked"
+    ],
+    "es": "no deja guardar",
+    "en": "does not allow saving"
   }
 ]

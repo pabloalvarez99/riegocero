@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
 import * as ledger from "../src/ledger.ts";
 import * as turns from "../src/turns.ts";
-import { status } from "../src/history.ts";
 
 /**
  * The sentence the card shows when `days` cards went unanswered, or null when the page has none.
@@ -34,7 +33,6 @@ for (const rain of RAIN) {
     const engine = await load(readFileSync(new URL("../src/generated/engine.wasm", import.meta.url)));
     const reassured: string[] = [];
     let cards = 0;
-    let held = 0;
     for (const crop of CROPS) {
       for (const soil of SOILS) {
         for (const system of SYSTEMS) {
@@ -43,24 +41,18 @@ for (const rain of RAIN) {
             const past: ledger.PastDay[] = [];
             for (let d = 1; d <= 14; d++) {
               const date = `2026-01-${String(d).padStart(2, "0")}`;
-              // No answer has ever come. After a card to water the page asks the engine nothing: it
-              // gives no figure (main.ts, applyForecast), so there is nothing to reassure with.
-              const state = status(book.log.length ? book : null, date);
-              if (state === "ask" || state === "gap") {
-                held++;
-                continue;
-              }
-              assert.ok(book.log.every((e) => e.said_net_mm === 0), "a figure over an unanswered card");
+              // No answer has ever come. If the page asks the engine differently in that case, say so here.
               const req: WaterRequest = {
                 day: { latitude_deg: -30.6, elevation_m: 281, day_of_year, tmin_c: 10, tmax_c: 26, dew_c: 8, wind_ms: 2, wind_height_m: 10, rain_forecast_mm: rain.mm, rain_chance_pct: rain.chance },
                 irrigation: { crop, stage: "mid", soil, days_since_irrigation: 1, rain_mm: 0, ...system },
               };
+              if (!ledger.mayWait(book, date)) req.day.rain_chance_pct = 0;
               req.irrigation.owed_mm = ledger.owed(book, past, date);
               req.irrigation.recent_etc_mm = ledger.recentUse(past, date);
               const w = irrigation(engine.water(waterInput(req), crop), date, req);
               cards++;
               // From the second morning the page is counting on an answer it never got.
-              if (book.log.some((e) => e.said_net_mm > 0) && (w.wait || w.pulses === 0)) reassured.push(`${crop} ${soil} ${system.system} doy ${day_of_year} day ${d}: ${w.wait ? "wait" : "nothing today"}`);
+              if (d > 1 && (w.wait || w.pulses === 0)) reassured.push(`${crop} ${soil} ${system.system} doy ${day_of_year} day ${d}: ${w.wait ? "wait" : "nothing today"}`);
               book = ledger.record(book, date, w.wait || !w.fits ? 0 : w.net_mm);
               past.push({ date, etc_mm: w.etc_mm, rain_mm: 0 });
             }
@@ -68,7 +60,6 @@ for (const rain of RAIN) {
         }
       }
     }
-    assert.ok(held > cards, `held ${held}, computed ${cards}`);
     assert.equal(reassured.length, 0, `${reassured.length} of ${cards} cards: ${reassured.slice(0, 3).join("; ")}`);
   });
 }

@@ -1,6 +1,6 @@
 import "./style.css";
 import { dayBefore, missingPast, readLedger, startOwed, status } from "./history.ts";
-import { answer, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
+import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
@@ -119,15 +119,28 @@ async function load(): Promise<Data | null> {
 }
 
 /** Storage can be blocked; then what is saved lasts for this visit. */
+const visit = new Map<string, string>();
+
+function blocked(): boolean {
+  try {
+    localStorage.getItem("lang");
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null;
+    return visit.get(key) ?? null;
   }
 }
 
 function write(key: string, value: string | null): void {
+  if (value === null) visit.delete(key);
+  else visit.set(key, value);
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -210,7 +223,9 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
     ledger = { owed0_mm: startOwed(answered.days_since_irrigation, answered.rain_mm, first.etc_mm), log: [] };
   }
   const irrigation = { ...base, owed_mm: owed(ledger, past, f.date), recent_etc_mm: recentUse(past, f.date) };
-  const water = await computeWater(f.date, { day, irrigation });
+  // No waiting for rain on top of a watering nobody confirmed.
+  const rain_chance_pct = mayWait(ledger, f.date) ? (day.rain_chance_pct ?? null) : 0;
+  const water = await computeWater(f.date, { day: { ...day, rain_chance_pct }, irrigation });
   const history = ledger.log.some((e) => e.date < f.date);
   const noPast = missingPast(ledger, past, f.date);
   write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm)));
@@ -474,6 +489,7 @@ function todaySection(d: Data): HTMLElement {
   const date = new Date().toLocaleDateString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", timeZone: "America/Santiago" });
   section.append(el("h2", tr("todayIs", { d: date })));
   const mine = d.own || d.quick !== undefined;
+  if (blocked()) section.append(el("p", tr("notKept"), "verdict"));
   const ask = (saved: Quick | null) =>
     quickForm(lang, d.comunas!, saved, async (q) => {
       if (!saved || saved.irrigation.crop !== q.irrigation.crop || saved.comuna[0] !== q.comuna[0]) forgetLedger(d);
@@ -508,7 +524,7 @@ function todaySection(d: Data): HTMLElement {
       if (silent) box.append(el("p", silent, "verdict frost"));
       if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
       else if (state !== "ask") box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
-      box.append(soilCheck(lang));
+      box.append(soilCheck(lang, (d.plot ?? d.quick ?? d.example)!.irrigation.soil));
       if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
         again.type = "button";
@@ -772,7 +788,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
-    box.append(soilCheck(lang));
+    box.append(soilCheck(lang, kind === "today" ? (data?.plot ?? data?.quick)?.irrigation.soil : data?.example?.irrigation.soil));
     const s = w.setup;
     const system = w.system ? tr(`system_${w.system}` as Key) : "";
     const q = kind === "today" ? data?.quick : undefined;
