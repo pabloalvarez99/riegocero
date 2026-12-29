@@ -199,6 +199,16 @@ try {
       await run(answers(8, 4, "Temuco"));
       await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .card .minutes, .today .card .frost')", "a card outside the reviewed zone");
     },
+    avocado: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(20, 4, "Ovalle", "avocado"));
+      await until("!!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle') && !!document.querySelector('.today .minutes')", "the avocado card");
+    },
+    grape: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(20, 4, "Ovalle", "table_grape"));
+      await until("!!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle') && !!document.querySelector('.today .minutes')", "the table grape card");
+    },
     walnut: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(20, 4, "Ovalle", "walnut"));

@@ -2,6 +2,7 @@ import "./style.css";
 import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { thirstyDays } from "./thirst.ts";
+import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
 import { saltNote } from "./salt.ts";
@@ -369,7 +370,7 @@ let draft: Draft | null = null;
 /** How the card did beside published trials. In the open, never folded. */
 function reliability(): HTMLElement {
   const section = el("section", "", "reliability");
-  section.append(el("h2", t(lang, "reliability")), el("p", t(lang, "trials")), el("p", t(lang, "noSaline")));
+  section.append(el("h2", t(lang, "reliability")), el("p", t(lang, "trials")), el("p", t(lang, "trialsMore")), el("p", t(lang, "noSaline")));
   const how = el("p", `${t(lang, "trialsHow")} `, "soft");
   const inia = el("a", "INIA Boletín 240");
   inia.href = "https://biblioteca.inia.cl/handle/20.500.14001/7513";
@@ -953,6 +954,18 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
         const times = startTimes(w.pulses, w.minutes!.mid / w.pulses, minutesInDay(w.day, zone)).map((m) => clock(wallMinute(w.day, m, zone)));
         box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
       }
+      // Right beside the figure: whoever waters less and sees healthy plants should not jump.
+      const ease = easeUp(lang, w.crop);
+      if (ease) {
+        box.append(el("p", ease.text, "ease"));
+        if (ease.quote) {
+          const source = el("a", ease.quote);
+          source.href = INIA_AVOCADO;
+          const line = el("p", "", "soft");
+          line.append(source);
+          box.append(line);
+        }
+      }
       // How far off the figure may be, and what that leaves out.
       box.append(el("p", tr("mayErr", { p: w.error_pct }), "margin"));
     } else if (w.pulses === 0) {
@@ -1018,7 +1031,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   copy.type = "button";
   copy.addEventListener("click", () => {
     const turns = kind === "today" && w && read("turns") === "yes" ? `${turnsWarning(w)}\n` : "";
-    const text = turns + cardText(lang, night, frost, w, kind);
+    const ease = w?.fits ? easeUp(lang, w.crop) : null;
+    const text = turns + (ease ? `${ease.text}\n` : "") + cardText(lang, night, frost, w, kind);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1031,6 +1045,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     const extra = [
       kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
       kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
+      w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
     ].filter((line): line is string => line !== null);
     const send = el("a", tr("whatsapp"), "as-button");
     send.href = whatsappLink(`${cardText(lang, night, frost, w, kind, false)}\n${tr("shareSoil")}`, extra);

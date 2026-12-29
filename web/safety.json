@@ -263,8 +263,8 @@
       "example",
       "quick"
     ],
-    "es": "en 3 pedimos entre 29 y 76 % más agua de la que se aplicó",
-    "en": "in 3 we ask for 29 to 76% more water than was applied",
+    "es": "la tarjeta pide más agua que el tratamiento con mejor cosecha: mandarino 29 %, palto 62 % y uva de mesa 76 % más",
+    "en": "the card asks for more water than the best-yielding treatment: mandarin 29%, avocado 62% and table grapes 76% more",
     "before": ".past"
   },
   {
@@ -317,5 +317,45 @@
     "es": "días con sed en cada vuelta, aunque llenes hoy",
     "en": "days thirsty each round, even if you fill up today",
     "before": ".today .minutes"
+  },
+  {
+    "id": "more-water-untried",
+    "why": "nobody knows whether the card or the trial is right",
+    "scenes": [
+      "example",
+      "quick"
+    ],
+    "es": "Ningún ensayo probó más agua, así que no sabemos quién tiene razón",
+    "en": "No trial tried more water, so we do not know which is right",
+    "before": ".past"
+  },
+  {
+    "id": "do-not-jump",
+    "why": "on mandarin and table grape the card can ask far above the best published treatment",
+    "scenes": [
+      "quick",
+      "grape"
+    ],
+    "es": "no subas de golpe. Mira la tierra a 30 cm antes de regar más",
+    "en": "do not jump up. Look at the soil 30 cm down before watering more"
+  },
+  {
+    "id": "do-not-jump-avocado",
+    "why": "too much water can suffocate avocado roots",
+    "scenes": [
+      "avocado"
+    ],
+    "es": "no subas de golpe. Mira la tierra a unos 20 cm",
+    "en": "do not jump up. Look at the soil about 20 cm down"
+  },
+  {
+    "id": "avocado-asphyxia-source",
+    "why": "the source for it",
+    "scenes": [
+      "avocado"
+    ],
+    "es": "falta de agua o de oxígeno",
+    "en": "neither water nor oxygen",
+    "href": "https://biblioteca.inia.cl/server/api/core/bitstreams/be5e5179-897a-4b71-83e5-587c1b0aa17a/content"
   }
 ]

@@ -136,3 +136,4 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
 .turns-every label { display: block; font-weight: 700; }
 .turns-every input { display: block; margin: 0.25rem 0 0.5rem; }
 .turns-every button { width: 100%; font-weight: 700; }
+.ease { font-weight: 700; border-left: 4px solid var(--frost); padding-left: 0.6rem; }
