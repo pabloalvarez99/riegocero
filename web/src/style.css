@@ -125,3 +125,6 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 .ask-days button { flex: 1 1 6rem; min-height: 3rem; }
 .ask-days button[aria-pressed="true"] { outline: 3px solid currentColor; }
 .soil-check figcaption { color: inherit; font-size: 1rem; }
+
+/* A folded answer is opened with a thumb: as tall as a button. */
+summary { padding: 0.6rem 0; min-height: 1.5rem; }
