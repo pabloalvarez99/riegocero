@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
+import { irrigation, load, MISSING, waterInput, type WaterRequest } from "../src/engine.ts";
+import { t } from "../src/i18n.ts";
 
 const request: WaterRequest = {
   day: { latitude_deg: -30.6, elevation_m: 250, day_of_year: 10, tmin_c: 12, tmax_c: 29, dew_c: 11, wind_ms: 2, wind_height_m: 2 },
@@ -32,6 +33,12 @@ test("wasm and native agree to the last bit", async () => {
   assert.deepEqual(hex, golden.trim().split("\n"));
   const card = irrigation(out, "2000-01-10", request);
   assert.deepEqual(card.missing, ["solar", "soil"]);
+});
+
+test("everything the engine can report as missing has words in both languages", () => {
+  for (const lang of ["es", "en"] as const) {
+    for (const m of MISSING) assert.notEqual(t(lang, `miss_${m}` as never), `miss_${m}`, `${lang}: ${m}`);
+  }
 });
 
 test("a word the engine does not know is an error, not a default", () => {

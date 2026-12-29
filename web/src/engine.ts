@@ -8,7 +8,7 @@ interface Exports {
   rc_water(input: number, crop: number, cropLen: number, out: number): number;
 }
 
-const MISSING = ["humidity", "wind", "solar", "system", "flow", "soil"];
+export const MISSING = ["humidity", "wind", "solar", "system", "flow", "soil"];
 const STAGES = ["initial", "development", "mid", "late"];
 const SYSTEMS = ["drip", "micro", "sprinkler", "furrow"] as const;
 const SOILS = ["sand", "loamy_sand", "sandy_loam", "loam", "silt_loam", "clay_loam", "clay"];
@@ -102,6 +102,13 @@ export function irrigation(out: number[], day: string, req: WaterRequest): Irrig
     day,
     crop: req.irrigation.crop,
     system: req.irrigation.system as Irrigation["system"],
+    setup: {
+      litres_per_hour: req.irrigation.litres_per_hour ?? null,
+      emitter_spacing_m: req.irrigation.emitter_spacing_m ?? null,
+      line_spacing_m: req.irrigation.line_spacing_m ?? null,
+      mm_per_hour: req.irrigation.mm_per_hour ?? null,
+      days_since_irrigation: req.irrigation.days_since_irrigation,
+    },
     gross_mm: range(0),
     minutes: range(3),
     et0_mm: out[6]!,

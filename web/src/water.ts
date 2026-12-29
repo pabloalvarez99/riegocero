@@ -12,6 +12,14 @@ export interface Irrigation {
   system: "drip" | "micro" | "sprinkler" | "furrow" | null;
   et0_mm: number;
   etc_mm: number;
+  /** The equipment and history the minutes are computed for. */
+  setup: {
+    litres_per_hour: number | null;
+    emitter_spacing_m: number | null;
+    line_spacing_m: number | null;
+    mm_per_hour: number | null;
+    days_since_irrigation: number;
+  };
   /** Null when the irrigation system is unknown. */
   gross_mm: Range | null;
   minutes: Range | null;

@@ -1,6 +1,6 @@
 import "./style.css";
 import { drawPlan, drawSide, sample } from "./draw.ts";
-import { compass, num, t, type Key, type Lang } from "./i18n.ts";
+import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
 import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
@@ -14,6 +14,8 @@ interface Data {
   /** Null until the frost engine can compute it. */
   result: NightResult | null;
   water: Irrigation | null;
+  /** The scene asks for an irrigation figure and the engine could not give one. */
+  waterFailed?: boolean;
   invented: boolean;
 }
 
@@ -50,8 +52,16 @@ async function load(): Promise<Data | null> {
   const terrain = await fetch(`./data/${__SCENE__}/dem.bin`);
   if (!terrain.ok) throw new Error(`dem.bin: ${terrain.status}`);
   const dem = parseDem(await terrain.arrayBuffer(), scene.grid.nx, scene.grid.ny);
-  const water = raw.irrigation ? await computeWater(scene.night, { day: raw.day, irrigation: raw.irrigation }) : null;
-  return { scene, dem, result: null, water, invented: false };
+  let water: Irrigation | null = null;
+  let waterFailed = false;
+  if (raw.irrigation) {
+    // A failure here must not take the rest of the page with it.
+    await computeWater(scene.night, { day: raw.day, irrigation: raw.irrigation }).then(
+      (w) => (water = w),
+      () => (waterFailed = true),
+    );
+  }
+  return { scene, dem, result: null, water, waterFailed, invented: false };
 }
 
 /** The scene committed under public/data/, found when the page is built. */
@@ -95,9 +105,16 @@ function render(): void {
   app.append(el("p", `${tr("night")} ${day(scene.night)} · ${scene.name}`, "soft"));
   const from = result && frostFrom(result, ALERT);
   const frost = typeof from === "number" ? clock(from) : null;
-  const verdict = el("p", "", frost ? "verdict frost" : "verdict");
+  const verdict = el("p", "", frost ? "verdict frost" : result ? "verdict" : "soft");
   verdict.textContent = !result ? tr("noFrostYet") : frost ? tr("risk", { t: frost }) : tr("noRisk");
-  app.append(card(verdict, water, scene.night, result ? frost : undefined));
+  const box = card(verdict, water, scene.night, result ? frost : undefined);
+  if (data.waterFailed) box.querySelector(".buttons")!.before(el("p", tr("waterFailed")));
+  if (scene.forecast) {
+    // Only the card is printed, so the forecast's source and date have to be on it.
+    const from = tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) });
+    box.querySelector(".buttons")!.before(el("p", from, "soft"));
+  }
+  app.append(box);
   if (scene.forecast) {
     app.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
   }
@@ -231,14 +248,21 @@ function render(): void {
   };
 }
 
+function sourceWord(what: string): string {
+  const key = what === "station position" ? "src_station" : (`src_${what}` as Key);
+  const word = t(lang, key);
+  return word === key ? what : word;
+}
+
 function footer(scene: Scene): HTMLElement[] {
   if (!scene.sources.length) return [];
   const list = el("ul");
   for (const s of scene.sources) {
-    const li = el("li", `${s.what}: `);
+    const li = el("li", `${sourceWord(s.what)}: `);
     const a = el("a", s.name);
     a.href = s.url;
-    li.append(a, ` (${s.licence}, ${s.fetched})`);
+    const licence = s.licence.startsWith("No data licence") ? t(lang, "src_nolicence") : s.licence;
+    li.append(a, ` (${licence}, ${s.fetched})`);
     list.append(li);
   }
   const f = el("footer");
@@ -274,7 +298,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const box = el("section", "", "card");
   box.append(verdict);
   if (w) {
-    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(w.crop)} · ${tr("example")}`, "soft"));
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr("example")}`, "soft"));
     if (w.minutes) {
       const p = el("p", "", "minutes");
       const run = duration(w.minutes);
@@ -283,6 +307,14 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
+    const s = w.setup;
+    const system = w.system ? tr(`system_${w.system}` as Key) : "";
+    if (system && s.mm_per_hour !== null) box.append(el("p", tr("setup_rate", { s: system, r: num(lang, s.mm_per_hour) })));
+    else if (system && s.litres_per_hour !== null && s.emitter_spacing_m !== null && s.line_spacing_m !== null) {
+      const v = { s: system, q: num(lang, s.litres_per_hour, 0), e: num(lang, s.emitter_spacing_m, 2), l: num(lang, s.line_spacing_m) };
+      box.append(el("p", tr("setup_emitters", v)));
+    }
+    box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
     if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
     if (w.split) box.append(el("p", tr("split")));
     if (w.missing.length) {
@@ -309,12 +341,6 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   buttons.append(print, copy);
   box.append(buttons);
   return box;
-}
-
-function cropName(id: string): string {
-  const key = `crop_${id}` as Key;
-  const name = t(lang, key);
-  return name === key ? id : name;
 }
 
 function day(iso: string): string {

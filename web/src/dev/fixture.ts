@@ -63,6 +63,7 @@ export function irrigationFixture(): Irrigation {
     day: "2000-07-02",
     crop: "Cultivo inventado",
     system: "drip",
+    setup: { litres_per_hour: 4, emitter_spacing_m: 1, line_spacing_m: 3, mm_per_hour: null, days_since_irrigation: 2 },
     et0_mm: 1.6,
     etc_mm: 1.1,
     gross_mm: { low: 1, mid: 1.2, high: 1.5 },

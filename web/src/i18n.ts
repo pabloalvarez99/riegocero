@@ -28,10 +28,24 @@ const es = {
   noFrostYet: "Todavía no calculamos la helada de esta noche",
   example: "parcela de ejemplo",
   usual: "El pronóstico común, hecho el día antes, daba una mínima de {t} °C.",
-  picked: "Elegimos esta noche porque es un caso difícil. Cuánto acertamos se mide con todas las noches, no con esta.",
+  picked: "Elegimos esta noche porque el pronóstico común se equivocó: hizo más frío de lo que anunciaba. Cuánto acertamos se mide con todas las noches, no con esta.",
   theValley: "El valle",
   terrainSide: "El relieve real visto de lado. Altura exagerada {x} veces.",
   terrainPlan: "Desde arriba. Una línea cada 50 m de altura.",
+  setup_emitters: "{s} con goteros de {q} L/h cada {e} m, líneas a {l} m.",
+  setup_rate: "{s} que aplica {r} mm por hora.",
+  setup_since: "Último riego: hace {d} días.",
+  system_drip: "Goteo",
+  system_micro: "Microaspersión",
+  system_sprinkler: "Aspersión",
+  system_furrow: "Surco",
+  waterFailed: "No se pudo calcular el riego con estos datos.",
+  forecastFrom: "Pronóstico: {s}, emitido el {d}.",
+  src_terrain: "relieve",
+  src_forecast: "pronóstico",
+  src_station: "posición de la estación",
+  src_nolicence: "sin licencia de datos publicada; no incluimos sus lecturas",
+  smsExample: "riegocero ejemplo, noche del {d}",
   hours: "horas",
   split: "Es mucha agua de una vez: riega en dos turnos.",
   crop_table_grape: "Uva de mesa",
@@ -59,7 +73,7 @@ const es = {
   miss_system: "tipo de riego",
   miss_flow: "caudal del equipo",
   miss_wind: "viento",
-  miss_radiation: "radiación solar",
+  miss_solar: "radiación solar",
   miss_humidity: "humedad del aire",
   print: "Imprimir la tarjeta",
   sources: "De dónde salen los datos",
@@ -101,10 +115,24 @@ const en: Record<Key, string> = {
   noFrostYet: "We do not compute this night's frost yet",
   example: "example plot",
   usual: "The usual forecast, made the day before, gave a low of {t} °C.",
-  picked: "We picked this night because it is a hard case. How often we are right is measured over all nights, not this one.",
+  picked: "We picked this night because the usual forecast got it wrong: it was colder than announced. How often we are right is measured over all nights, not this one.",
   theValley: "The valley",
   terrainSide: "The real terrain from the side. Heights stretched {x} times.",
   terrainPlan: "From above. One line every 50 m of height.",
+  setup_emitters: "{s} with {q} L/h emitters every {e} m, lines {l} m apart.",
+  setup_rate: "{s} applying {r} mm per hour.",
+  setup_since: "Last irrigated {d} days ago.",
+  system_drip: "Drip",
+  system_micro: "Micro-sprinklers",
+  system_sprinkler: "Sprinklers",
+  system_furrow: "Furrow",
+  waterFailed: "Irrigation could not be computed from these data.",
+  forecastFrom: "Forecast: {s}, issued {d}.",
+  src_terrain: "terrain",
+  src_forecast: "forecast",
+  src_station: "station position",
+  src_nolicence: "no data licence published; its readings are not included",
+  smsExample: "riegocero example, night of {d}",
   hours: "hours",
   split: "That is a lot of water at once: apply it in two turns.",
   crop_table_grape: "Table grapes",
@@ -132,7 +160,7 @@ const en: Record<Key, string> = {
   miss_system: "irrigation system",
   miss_flow: "equipment flow rate",
   miss_wind: "wind",
-  miss_radiation: "solar radiation",
+  miss_solar: "solar radiation",
   miss_humidity: "air humidity",
   print: "Print the card",
   sources: "Where the data comes from",
@@ -148,6 +176,13 @@ const table = { es, en };
 
 export function t(lang: Lang, key: Key, vars: Record<string, string | number> = {}): string {
   return (table[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
+}
+
+/** The crop's name, or its id when the list here lags behind the engine's. */
+export function cropName(lang: Lang, id: string): string {
+  const key = `crop_${id}` as Key;
+  const name = t(lang, key);
+  return name === key ? id : name;
 }
 
 export function num(lang: Lang, v: number, digits = 1): string {

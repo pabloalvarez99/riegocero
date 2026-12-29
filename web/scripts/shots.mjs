@@ -1,11 +1,11 @@
 // Screenshots at phone and desktop size with headless Chromium, software drawing only.
-// Usage: node scripts/shots.mjs http://127.0.0.1:PORT/?demo OUTDIR
+// Usage: node scripts/shots.mjs http://127.0.0.1:PORT/?demo OUTDIR [es-CL|en-GB]
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const [url, out] = process.argv.slice(2);
+const [url, out, language = "es-CL"] = process.argv.slice(2);
 const profile = mkdtempSync(join(tmpdir(), "shots-"));
 const chrome = spawn(
   process.env.CHROME ?? "chromium",
@@ -37,6 +37,7 @@ try {
       ws.send(JSON.stringify({ id, method, params }));
     });
   await send("Runtime.enable");
+  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (shots)", acceptLanguage: language });
   for (const [name, width, height, scheme] of [
     ["phone", 360, 740, "light"],
     ["phone-dark", 360, 740, "dark"],
