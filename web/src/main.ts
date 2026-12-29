@@ -10,7 +10,7 @@ import { SOURCE as SOIL_SOURCE } from "./soilmap.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
-import { cardText, type Kind } from "./sms.ts";
+import { cardText, whatsappLink, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
@@ -18,6 +18,7 @@ import { chileDay, minutesInDay, wallMinute, watchDay, zoneAt } from "./freshnes
 import { instruction, tooSmall, turnsText, unconfirmed } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
+import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
 import { forecastUrl, readForecast, pastWeather, todayDay, type Forecast } from "./today.ts";
 import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
 import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
@@ -303,14 +304,21 @@ async function askToday(d: Data): Promise<void> {
   const g = ground(d);
   const key = forecastKey(d);
   const wanted = who(d);
-  const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(String(response.status));
-  const answer: unknown = await response.json();
-  const forecast = {
-    ...todayDay(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
-    past: pastWeather(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
-    asked: Date.now(),
-  };
+  let forecast: Forecast;
+  try {
+    const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(String(response.status));
+    const answer: unknown = await response.json();
+    forecast = {
+      ...todayDay(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
+      past: pastWeather(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
+      asked: Date.now(),
+    };
+  } catch (error) {
+    write("outage", JSON.stringify(failed(readOutage(read("outage")), todayOf(d))));
+    throw error;
+  }
+  write("outage", JSON.stringify(arrived(todayOf(d))));
   // The parcel, the crop or the day may have changed while the answer was on its way.
   if (who(d) !== wanted) return;
   write(key, JSON.stringify(forecast));
@@ -603,9 +611,11 @@ function todaySection(d: Data): HTMLElement {
       const open = waiting && waiting.said_net_mm > 0 && waiting.did === null && (state === "ask" || state === "gap");
       const silent = open ? unconfirmed(lang, 1) : null;
       if (silent) box.append(el("p", silent, "verdict frost"));
+      const since = d.asking ? null : noForecastSince(readOutage(read("outage")), todayOf(d));
+      if (since) box.append(el("p", tr("noForecastSince", { d: day(since) }), "verdict frost"));
       if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
       else if (state === "future") box.append(el("p", tr("clockBack"), "verdict frost"));
-      else if (state !== "ask") box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
+      else if (state !== "ask" && !since) box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
       box.append(soilCheck(lang, (d.plot ?? d.quick ?? d.example)!.irrigation.soil));
       if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
@@ -649,6 +659,8 @@ function todaySection(d: Data): HTMLElement {
     forget.addEventListener("click", () => {
       forgetLedger(d);
       write("quick", null);
+      write("turns", null);
+      write("outage", null);
       write(forecastKey(d), null);
       useExample(d)
         .catch(() => {})
@@ -683,6 +695,8 @@ function todaySection(d: Data): HTMLElement {
       forgetLedger(d);
       write(`plot:${scene.id}`, null);
       write(`forecast:${scene.id}`, null);
+      write("turns", null);
+      write("outage", null);
       draft = null;
       useExample(d)
         .catch(() => {})
@@ -852,6 +866,34 @@ function figures(scene: Scene, dem: Int16Array) {
 }
 
 /** The one thing to read, and the one thing that prints: frost hour and watering minutes. */
+/**
+ * Whether water arrives by turns. The dose does not handle it yet, and whoever says yes is told
+ * before the figure. The answer stays on the phone.
+ */
+function waterTurns(): HTMLElement[] {
+  const tr = (k: Key) => t(lang, k);
+  const said = read("turns");
+  const ask = el("div", "", "turns-ask");
+  ask.setAttribute("role", "group");
+  ask.setAttribute("aria-label", tr("turnsAsk"));
+  for (const [value, label] of [["yes", "turnsYes"], ["no", "turnsNo"]] as const) {
+    const b = el("button", tr(label));
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(said === value));
+    b.addEventListener("click", () => {
+      write("turns", value);
+      render();
+      app.querySelector<HTMLElement>(".today .card")?.scrollIntoView();
+    });
+    ask.append(b);
+  }
+  if (said === null) return [el("p", tr("turnsAsk"), "ask"), ask];
+  // Once answered it folds away, still there to be changed.
+  const change = el("details");
+  change.append(el("summary", `${tr("turnsAsk")} ${tr(said === "yes" ? "turnsYes" : "turnsNo")}`), ask);
+  return said === "yes" ? [el("p", tr("turnsUnhandled"), "verdict frost"), change] : [change];
+}
+
 function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
@@ -861,6 +903,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     // Said before the figure: where the card has not been looked at.
     const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
+    if (kind === "today") box.append(...waterTurns());
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
     if (short) {
@@ -941,7 +984,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = cardText(lang, night, frost, w, kind);
+    const turns = kind === "today" && read("turns") === "yes" ? `${t(lang, "turnsUnhandled")}\n` : "";
+    const text = turns + cardText(lang, night, frost, w, kind);
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -950,6 +994,17 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   });
   const buttons = el("div", "", "buttons");
   buttons.append(print, copy);
+  if (kind !== "example") {
+    const extra = [
+      kind === "today" && read("turns") === "yes" ? t(lang, "turnsUnhandled") : null,
+      kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
+    ].filter((line): line is string => line !== null);
+    const send = el("a", tr("whatsapp"), "as-button");
+    send.href = whatsappLink(`${cardText(lang, night, frost, w, kind, false)}\n${tr("shareSoil")}`, extra);
+    send.target = "_blank";
+    send.rel = "noopener noreferrer";
+    buttons.append(send);
+  }
   box.append(buttons);
   return box;
 }

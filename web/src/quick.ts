@@ -87,6 +87,8 @@ const TEXT = {
     plant: "Metros entre plantas",
     row: "Metros entre hileras",
     submit: "Calcular cuánto regar",
+    next: "Siguiente",
+    back: "Atrás",
     choose: "Elige…",
     asking: "Calculando…",
     impossible: "No pudimos calcular: esos goteros, litros y distancias no son posibles juntos. Revísalos.",
@@ -101,6 +103,8 @@ const TEXT = {
     plant: "Metres between plants",
     row: "Metres between rows",
     submit: "Work out how much to water",
+    next: "Next",
+    back: "Back",
     choose: "Choose…",
     asking: "Working it out…",
     impossible: "We could not compute: those drippers, litres and distances are not possible together. Check them.",
@@ -109,6 +113,9 @@ const TEXT = {
 };
 
 /** `done` computes and shows the figure; if it fails the form says so and stays. */
+/** What has been answered and not sent: the page is drawn again when a forecast arrives. */
+let unsent: { step: number; values: string[] } | null = null;
+
 export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, done: (q: Quick) => Promise<void>): HTMLElement {
   const words = TEXT[lang];
   const f = document.createElement("form");
@@ -172,14 +179,61 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     row.value = String(saved.row_m);
   }
 
-  const submit = document.createElement("button");
-  submit.type = "submit";
-  submit.textContent = words.submit;
+  const button = (type: "submit" | "button", text: string) => {
+    const b = document.createElement("button");
+    b.type = type;
+    b.textContent = text;
+    return b;
+  };
+  const submit = button("submit", words.submit);
+  const next = button("button", words.next);
+  const back = button("button", words.back);
+  const count = document.createElement("p");
+  count.className = "soft";
+  count.setAttribute("aria-live", "polite");
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  f.append(submit, status);
+
+  // One question per screen.
+  const questions = [...f.querySelectorAll<HTMLElement>(".field")];
+  const control = (i: number) => questions[i]!.querySelector<HTMLInputElement | HTMLSelectElement>("input, select")!;
+  let step = unsent?.step ?? 0;
+  unsent?.values.forEach((v, i) => v && (control(i).value = v));
+  const keep = () => (unsent = { step, values: questions.map((_, i) => control(i).value) });
+  const show = () => {
+    questions.forEach((q, i) => (q.hidden = i !== step));
+    count.textContent = `${step + 1} / ${questions.length}`;
+    back.hidden = step === 0;
+    next.hidden = step === questions.length - 1;
+    submit.hidden = !next.hidden;
+  };
+  const go = (to: number) => {
+    step = to;
+    keep();
+    show();
+    control(step).focus();
+  };
+  const forward = () => {
+    if (!control(step).reportValidity()) return;
+    if (step < questions.length - 1) go(step + 1);
+  };
+  next.addEventListener("click", forward);
+  f.addEventListener("input", keep);
+  f.addEventListener("change", keep);
+  back.addEventListener("click", () => go(step - 1));
+  f.noValidate = true;
+  f.querySelector(".field")!.before(count);
+  f.append(next, submit, back, status);
+  show();
   f.addEventListener("submit", (e) => {
     e.preventDefault();
+    // The Enter key on an early question moves on to the next one.
+    const missing = questions.findIndex((_, i) => !control(i).checkValidity());
+    if (missing >= 0) {
+      if (missing === step) control(step).reportValidity();
+      else forward();
+      return;
+    }
     submit.disabled = true;
     status.textContent = words.asking;
     const q = quickPlot(comunas[Number(comuna.value)]!, {
@@ -196,7 +250,9 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
       submit.disabled = false;
       return;
     }
+    unsent = null;
     done(q).catch(() => {
+      keep();
       status.textContent = words.failed;
       submit.disabled = false;
     });
