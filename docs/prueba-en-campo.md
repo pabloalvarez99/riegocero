@@ -19,7 +19,7 @@ Una semana igual y **4 semanas de prueba** como mínimo. Si no hubo problemas y 
 
 ## Qué mirar
 
-- **Tierra, lunes y viernes, antes de regar.** En las dos hileras, junto a un gotero, a **30 y 60 cm** (papa, tomate u otra de raíz corta: 20 y 40). Aprieta un puñado: si queda una bola, tiene agua; si se desarma o queda polvo, está seca. La arena casi no hace bola: mira si está fresca y oscura. Tapa el hoyo y la próxima vez cava al lado.
+- **Tierra, lunes y viernes, antes de regar.** En las dos hileras, junto a un gotero, a **30 y 60 cm** (papa, tomate u otra de raíz corta: 20 y 40). Aprieta fuerte un puñado, varias veces. **Una bola sola no basta:** tiene agua solo si queda firme y deja la mano mojada; si se desarma, queda débil o no moja, está seca. En arena: solo si queda en la palma el contorno mojado de la bola. Si dudas, está seca. Tapa el hoyo y la próxima vez cava al lado.
 - **Hojas, a mediodía.** Con calor muchas plantas bajan las hojas aunque tengan agua: compara una hilera con la otra, y vuelve a mirar al atardecer.
 - **Agua.** Anota el medidor antes y después de cada riego. Sin medidor, anota los minutos.
 - **Fruta:** arrugada, blanda, más chica o que se cae.
@@ -33,7 +33,7 @@ Basta **una**. Ese mismo día la hilera de prueba vuelve al riego de siempre.
 - Hojas quemadas o fruta que se arruga o cae más que en la otra.
 - Charcos, agua que escurre, o tierra que chorrea al apretarla.
 - La cifra es la mitad o el doble de lo que riegas siempre, y no sabes por qué.
-- La tarjeta no carga, dice que tu equipo no alcanza, o anuncian ola de calor.
+- La tarjeta no carga, dice que tu equipo no alcanza, o anuncian ola de calor ([Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/)).
 - Tienes dudas. No hace falta tener razón para parar.
 
 No compenses con un riego enorme: vuelve a lo de siempre y mira la tierra al día siguiente.
@@ -59,4 +59,4 @@ Compara el agua usada, cuántas veces cada hilera estuvo seca y, si llegaste a l
 
 **Una hilera contra otra no prueba nada por sí sola.** La diferencia puede venir del suelo, de un gotero tapado o de la suerte. Para creerla hace falta repetirla en al menos 4 pares de hileras, con la moneda en cada uno, y en otra temporada. Menos agua sin perder fruta en tu huerto no dice que sirva en otro. Con una semana sin problemas solo sabes que no hizo daño visible.
 
-Sabemos que en algunos huertos la tarjeta pide más agua de la que hace falta. Si quieres contarnos cómo te fue, manda la tabla, el cultivo, el suelo y la comuna; no mandes nombres ni la ubicación de tu campo.
+En 3 de 7 huertos de ensayos la tarjeta pide más agua que el tratamiento con mejor cosecha; ningún ensayo probó más, así que no sabemos quién tiene razón. Si quieres contarnos cómo te fue, manda la tabla, el cultivo, el suelo y la comuna; no mandes nombres ni la ubicación de tu campo.
