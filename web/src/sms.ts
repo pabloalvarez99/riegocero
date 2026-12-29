@@ -1,5 +1,6 @@
 // The card as one short message: it travels by SMS or chat where the page would not load.
 import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
+import { turnsShort } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 
 export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null, kind: "example" | "today" = "example"): string {
@@ -19,7 +20,7 @@ export function cardText(lang: Lang, night: string, frost: string | null | undef
     }
     if (amount) {
       const what = [cropName(lang, w.crop), w.system ? t(lang, `system_${w.system}` as Key).toLowerCase() : ""];
-      lines.push(`${what.filter(Boolean).join(", ")}: ${amount}`);
+      lines.push(`${what.filter(Boolean).join(", ")}: ${amount}${turnsShort(lang, w)}`);
     }
     if (w.missing.length) lines.push(t(lang, "smsAssumed"));
   }

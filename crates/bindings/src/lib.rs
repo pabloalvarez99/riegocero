@@ -15,9 +15,11 @@ use riegocero_water::{Crop, Day, Flow, Request, Soil, Stage, System, plan};
 pub const WATER_IN: usize = 20;
 
 /// Output slots of [`water`]: gross low, mid, high (mm); minutes low, mid, high; ET0 mid;
-/// ETc mid; split (0 or 1); missing as a bit set in the order of [`MISSING`].
+/// ETc mid; split (0 or 1); missing as a bit set in the order of [`MISSING`];
+/// fewest and most irrigations to divide the dose into; days between irrigations
+/// from now on; demand cut to what the root zone holds (0 or 1).
 /// Gross depth and minutes are NaN when they cannot be known.
-pub const WATER_OUT: usize = 10;
+pub const WATER_OUT: usize = 14;
 
 /// Names of the bits of the last output slot.
 pub const MISSING: [&str; 6] = ["humidity", "wind", "solar", "system", "flow", "soil"];
@@ -139,5 +141,9 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         result.etc_mm.mid,
         f64::from(u8::from(result.split)),
         f64::from(missing),
+        f64::from(result.turns.0),
+        f64::from(result.turns.1),
+        f64::from(result.interval_days),
+        f64::from(u8::from(result.capped)),
     ])
 }
