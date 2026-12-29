@@ -4,7 +4,7 @@ import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
 import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
-import { turnsText } from "./turns.ts";
+import { dose, turnsText } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
@@ -454,10 +454,12 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   box.append(verdict);
   if (w) {
     box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr(data?.own ? "yourExample" : "example")}`, "soft"));
-    if (w.minutes) {
+    const now = dose(w);
+    if (now.minutes) {
       const p = el("p", "", "minutes");
-      const run = duration(w.minutes);
-      p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", tr(run.unit)));
+      const run = duration(now.minutes);
+      const unit = now.partial ? `${tr(run.unit)} ${tr("onlyToday")}` : tr(run.unit);
+      p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", unit));
       box.append(p);
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
@@ -470,7 +472,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(el("p", tr("setup_emitters", v)));
     }
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
-    if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
+    if (now.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, now.gross_mm.low)}–${num(lang, now.gross_mm.high)}` })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
