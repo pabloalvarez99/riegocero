@@ -1,5 +1,5 @@
 {
-  "rust:riegocero-bindings": 6,
+  "rust:riegocero-bindings": 8,
   "rust:riegocero-frost": 24,
   "rust:riegocero-satellite": 5,
   "rust:riegocero-soil": 8,
