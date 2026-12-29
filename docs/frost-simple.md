@@ -1,5 +1,7 @@
 # Frost: our calculation against the simplest method
 
+**Superseded for the warnings.** These are the stations used to build the engine. In the final test on stations nobody had looked at ([frost-holdout.md](frost-holdout.md)), about 7 warnings in 10, not 7 in 8, were followed by no frost.
+
 `scripts/compare_simple_frost.py`. Nights 18:00 to 09:00, May to September 2024-2026, day-ahead
 forecast, CEAZA-Met stations. Every night is predicted by a fit that saw neither that station nor
 that winter. Frost: the station's 2 m temperature went below 0 °C.

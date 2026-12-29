@@ -357,5 +357,16 @@
     "es": "falta de agua o de oxígeno",
     "en": "neither water nor oxygen",
     "href": "https://biblioteca.inia.cl/server/api/core/bitstreams/be5e5179-897a-4b71-83e5-587c1b0aa17a/content"
+  },
+  {
+    "id": "frost-final-figure",
+    "why": "nobody may think a frost warning from this method would be reliable",
+    "scenes": [
+      "example",
+      "quick"
+    ],
+    "es": "se escapaban cerca de 4 de cada 10 noches con helada y 7 de cada 10 avisos habrían sido falsos",
+    "en": "about 4 in 10 frost nights were missed and 7 in 10 warnings would have been false",
+    "before": ".past"
   }
 ]

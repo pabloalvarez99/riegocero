@@ -38,7 +38,7 @@ Es una comparación con el clima de esas temporadas, no una prueba en terreno.
 - En una temporada simulada gastó 16,5 % más agua de la que usó el cultivo (14,9 % escurrió bajo las raíces), con 0,6 días de sed en promedio y algunos casos mucho peores ([detalle](docs/season-test.md)).
 - El total del día casi no se distingue de una multiplicación simple ([detalle](docs/dose-comparison.md)).
 - Solo por el pronóstico del tiempo puede errar en torno a 30 % ([detalle](DATA.md#how-far-the-cards-figure-may-be-off)).
-- Las heladas siguen apagadas porque el cálculo deja pasar cerca de 4 de cada 10 y 7 de cada 8 alarmas serían falsas ([detalle](docs/frost-simple.md)).
+- Las heladas siguen apagadas. En la prueba final, con 15 estaciones de CEAZA-Met (ceazamet.cl) que nadie había mirado, inviernos 2024 a 2026, el cálculo (física de la noche más un ajuste estadístico) atrapó 124 de 217 noches con helada, contra 112 del mejor método simple. Aun así deja pasar cerca de 4 de cada 10, y 7 de cada 10 avisos serían falsos ([detalle](docs/frost-holdout.md)).
 
 ## Qué NO hace
 

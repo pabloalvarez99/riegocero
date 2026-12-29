@@ -156,7 +156,7 @@ def main():
         "«Ours» is the night physics plus a statistical fit that uses where the station sits in the "
         "terrain; this comparison does not separate how much the physics adds. These stations "
         "were used to correct the engine: the test on unseen ones is in "
-        "[frost-holdout.md](frost-holdout.md).", "",
+        "[frost-holdout.md](frost-holdout.md). The figures that count are those of that final test: 124 of 217 frost nights caught, and about 7 warnings in 10 followed by no frost.", "",
         "## Frost nights caught, at equal false alarms", "",
         "| False alarms on frost-free nights | " + " | ".join(names) + " |",
         "|---" * (len(names) + 1) + "|",

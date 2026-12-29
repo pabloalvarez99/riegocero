@@ -47,6 +47,7 @@ methods = {
 }
 one = np.ones(count)
 total = int(frost.sum())
+print("**Superseded for the warnings.** These are the stations used to build the engine. In the final test on stations nobody had looked at ([frost-holdout.md](frost-holdout.md)), about 7 warnings in 10, not 7 in 8, were followed by no frost.\n")
 print(f"{len(np.unique(codes))} stations, {count} nights, {total} with frost; station minus forecast "
       f"height: median {np.median(list(rise.values())):+.0f} m, extremes {min(rise.values()):+.0f} to {max(rise.values()):+.0f} m\n")
 print("| Method | Error of the night minimum, K | Bias, K | Frosts caught, 5 % false alarms | Warnings that come true | Below zero: caught / false |")

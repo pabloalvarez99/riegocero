@@ -38,7 +38,7 @@ This compares calculations with those seasons' weather. It is not a field test.
 - In a simulated season it gave 16.5 % more water than the crop used (14.9 % drained below the roots), with 0.6 thirsty days on average and a few far worse cases ([details](docs/season-test.md)).
 - The daily amount is close to a simple multiplication ([details](docs/dose-comparison.md)).
 - The weather forecast alone can put it off by about 30 % ([details](DATA.md#how-far-the-cards-figure-may-be-off)).
-- Frost warnings stay off because the model misses about 4 in 10 frosts and 7 in 8 alarms would be false ([details](docs/frost-simple.md)).
+- Frost warnings stay off. In the final test, on 15 CEAZA-Met stations (ceazamet.cl) nobody had looked at, winters 2024 to 2026, the calculation (night physics plus a statistical fit) caught 124 of 217 frost nights, against 112 for the best simple method. It would still miss about 4 in 10, and 7 in 10 warnings would be false ([details](docs/frost-holdout.md)).
 
 ## What it does NOT do
 

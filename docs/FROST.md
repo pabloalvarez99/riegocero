@@ -6,7 +6,7 @@ Written by `scripts/frost_verdict.py`; the rule it applies was committed before 
 
 **Verdict: frost warnings pass the rule.** With false alarms on 5% of the frost-free nights, ours catches 87 of 142 frost nights and the forecast corrected by its usual error catches 66. Difference +14.8 points (95%: +4.9 to +22.4).
 
-«Ours» is the night physics plus a statistical fit that uses where the station sits in the terrain; this comparison does not separate how much the physics adds. These stations were used to correct the engine: the test on unseen ones is in [frost-holdout.md](frost-holdout.md).
+«Ours» is the night physics plus a statistical fit that uses where the station sits in the terrain; this comparison does not separate how much the physics adds. These stations were used to correct the engine: the test on unseen ones is in [frost-holdout.md](frost-holdout.md). The figures that count are those of that final test: 124 of 217 frost nights caught, and about 7 warnings in 10 followed by no frost.
 
 ## Frost nights caught, at equal false alarms
 

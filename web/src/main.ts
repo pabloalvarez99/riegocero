@@ -370,7 +370,7 @@ let draft: Draft | null = null;
 /** How the card did beside published trials. In the open, never folded. */
 function reliability(): HTMLElement {
   const section = el("section", "", "reliability");
-  section.append(el("h2", t(lang, "reliability")), el("p", t(lang, "trials")), el("p", t(lang, "trialsMore")), el("p", t(lang, "noSaline")));
+  section.append(el("h2", t(lang, "reliability")), el("p", t(lang, "trials")), el("p", t(lang, "trialsMore")), el("p", t(lang, "noSaline")), el("p", t(lang, "frostTest")));
   const how = el("p", `${t(lang, "trialsHow")} `, "soft");
   const inia = el("a", "INIA Boletín 240");
   inia.href = "https://biblioteca.inia.cl/handle/20.500.14001/7513";
