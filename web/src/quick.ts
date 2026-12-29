@@ -1,6 +1,7 @@
 // A figure without drawing anything: comuna, crop, and the drippers on each plant.
 import type { WaterRequest } from "./engine.ts";
 import { cropName, t, type Key, type Lang } from "./i18n.ts";
+import { findNames } from "./search.ts";
 
 /** Name, region, latitude, longitude and height of the comuna's seat. */
 export type Comuna = [string, string, number, number, number];
@@ -82,6 +83,8 @@ const TEXT = {
     title: "Tu cifra de hoy",
     lead: "Sin dibujar nada. Tus respuestas quedan en este teléfono; a Open-Meteo solo va la ubicación de tu comuna, redondeada.",
     comuna: "Comuna",
+    search: "Escribe 3 letras de tu comuna",
+    none: "Ninguna comuna se escribe así. Revisa o elígela en la lista.",
     drippers: "Goteros por planta",
     litres: "Litros por hora de cada gotero",
     plant: "Metros entre plantas",
@@ -98,6 +101,8 @@ const TEXT = {
     title: "Your figure for today",
     lead: "Nothing to draw. Your answers stay on this phone; Open-Meteo only gets your comuna's position, rounded.",
     comuna: "Comuna",
+    search: "Type 3 letters of your comuna",
+    none: "No comuna is spelt like that. Check it or pick it from the list.",
     drippers: "Drippers per plant",
     litres: "Litres per hour of each dripper",
     plant: "Metres between plants",
@@ -202,6 +207,8 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   const keep = () => (unsent = { step, values: questions.map((_, i) => control(i).value) });
   const show = () => {
     questions.forEach((q, i) => (q.hidden = i !== step));
+    const bar = f.querySelector<HTMLElement>(".search");
+    if (bar) bar.hidden = step !== 0;
     count.textContent = `${step + 1} / ${questions.length}`;
     back.hidden = step === 0;
     next.hidden = step === questions.length - 1;
@@ -223,6 +230,44 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   back.addEventListener("click", () => go(step - 1));
   f.noValidate = true;
   f.querySelector(".field")!.before(count);
+  // Typing three letters finds the comuna; the whole list stays under it.
+  const search = document.createElement("div");
+  search.className = "search";
+  const typed = document.createElement("input");
+  Object.assign(typed, { id: "quick-search", type: "search", autocomplete: "off", enterKeyHint: "search" });
+  const searchLabel = document.createElement("label");
+  searchLabel.htmlFor = typed.id;
+  searchLabel.textContent = words.search;
+  const matches = document.createElement("div");
+  matches.className = "matches";
+  matches.setAttribute("aria-live", "polite");
+  search.append(searchLabel, typed, matches);
+  questions[0]!.before(search);
+  const names = comunas.map((c) => c[0]);
+  const pick = (i: number) => {
+    comuna.value = String(i);
+    typed.value = "";
+    matches.replaceChildren();
+    keep();
+    forward();
+  };
+  typed.addEventListener("input", () => {
+    const found = findNames(names, typed.value);
+    matches.replaceChildren(
+      ...found.map((i) => {
+        const b = button("button", `${comunas[i]![0]} · ${comunas[i]![1]}`);
+        b.addEventListener("click", () => pick(i));
+        return b;
+      }),
+    );
+    if (!found.length && typed.value.trim().length >= 3) matches.textContent = words.none;
+  });
+  typed.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const [first] = findNames(names, typed.value);
+    if (first !== undefined) pick(first);
+  });
   f.append(next, submit, back, status);
   show();
   f.addEventListener("submit", (e) => {
