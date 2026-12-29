@@ -1,7 +1,6 @@
 // The words in safety.json protect people. This opens the built page in Chromium, on a phone and
 // on a desktop, in both languages, and fails when one of them is missing, cannot be seen, or sits
 // below the thing it warns about. Run `npm run build` first.
-import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { runCardAttacks } from "./card-attacks.mjs";
@@ -10,7 +9,7 @@ import { note } from "./gate.mjs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
-import { ended, removed } from "./cleanup.mjs";
+import { finished, launch } from "./cleanup.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const warnings = JSON.parse(readFileSync(join(root, "safety.json"), "utf8"));
@@ -52,7 +51,7 @@ function forecast(rain) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = mkdtempSync(join(tmpdir(), "safety-"));
-const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const chrome = launch(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], profile, { stdio: "ignore" });
 const failures = [];
 let checked = 0;
 let current = "es";
@@ -500,9 +499,8 @@ try {
   checked++;
   ws.close();
 } finally {
-  await ended(chrome);
+  await finished(chrome);
   server.close();
-  removed(profile);
 }
 if (failures.length || !checked) {
   console.error(`safety: ${failures.length} of ${checked} checks failed\n${failures.join("\n")}`);
