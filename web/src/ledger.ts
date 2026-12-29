@@ -16,6 +16,10 @@ export interface Ledger {
   /** Short before the first card, mm: the farmer's days without irrigation, less one. */
   owed0_mm: number;
   log: Entry[];
+  /** The farmer has just typed another date; applied when the past weather is at hand. */
+  corrected?: boolean;
+  /** The day a correction left more owed than the typed date gives: that card says so. */
+  kept?: string;
 }
 
 /** A past day: crop use computed from the weather there was, and the rain that fell. */
@@ -27,9 +31,9 @@ export interface PastDay {
 }
 
 /** "Less" counts as half. Unanswered counts as done: the card says so next to the question. */
-const SHARE: Record<Did, number> = { yes: 1, less: 0.5, no: 0 };
+export const SHARE: Record<Did, number> = { yes: 1, less: 0.5, no: 0 };
 /** Past rain is a model's figure, not a gauge: half of it, less what evaporates. */
-const effectiveRain = (mm: number) => Math.max(0, 0.5 * mm - 1);
+export const effectiveRain = (mm: number) => Math.max(0, 0.5 * mm - 1);
 
 /**
  * What the root zone is short of this morning, mm. Every day since the first card adds the use

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayBefore, missingPast, readLedger, rebase, startOwed, status } from "../src/history.ts";
+import { corrected, dayBefore, missingPast, readLedger, rebase, startOwed, status } from "../src/history.ts";
 import { answer, owed, record, type Ledger } from "../src/ledger.ts";
 
 const ledger = (date: string, said = 4, did: "yes" | null = null): Ledger => ({ owed0_mm: 0, log: [{ date, said_net_mm: said, did }] });
@@ -56,4 +56,19 @@ test("moving the start keeps what was left short and the answer that can still c
   const after = rebase(before, past, "2026-01-03");
   assert.deepEqual(after, { owed0_mm: 6, log: [entry("2026-01-02")] });
   assert.equal(owed(after, past, "2026-01-03"), owed(before, past, "2026-01-03"));
+});
+
+test("typing that you watered yesterday does not erase what was short", () => {
+  const past = [{ date: "2026-01-01", etc_mm: 4, rain_mm: 0 }];
+  const half: Ledger = { owed0_mm: 30, log: [{ date: "2026-01-01", said_net_mm: 10, did: "yes" }, { date: "2026-01-02", said_net_mm: 10, did: null }] };
+  // 30 short, 4 used, 10 put back.
+  const after = corrected(half, past, "2026-01-02", 0, 0);
+  assert.equal(after.owed0_mm, 24);
+  assert.equal(after.kept, "2026-01-02");
+  // A date further back than the record knows can only add.
+  assert.equal(corrected(half, past, "2026-01-02", 50, 0).owed0_mm, 50);
+  assert.equal(corrected(half, past, "2026-01-02", 50, 0).kept, undefined);
+  // Days without a card: what the last one left short stays, less the rain typed.
+  assert.equal(corrected({ owed0_mm: 30, log: [half.log[0]!] }, past, "2026-01-09", 0, 0).owed0_mm, 20);
+  assert.equal(corrected({ owed0_mm: 30, log: [half.log[0]!] }, past, "2026-01-09", 0, 12).owed0_mm, 15);
 });
