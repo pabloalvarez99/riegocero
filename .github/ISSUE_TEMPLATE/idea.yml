@@ -1,0 +1,26 @@
+name: Idea or improvement
+description: Propose a change grounded in who it helps and how it can be verified.
+labels: ["enhancement"]
+body:
+  - type: input
+    id: north-star
+    attributes:
+      label: Who does this help, and to do what?
+      description: Complete the sentence in one plain line.
+      placeholder: "This helps [who] to [do what]."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should change?
+      description: Describe the behaviour, data source, or simplification you propose.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How would we verify that it works and does no harm?
+      description: Name the test, published trial, analytical solution, or grower check that would prove it.
+    validations:
+      required: true
