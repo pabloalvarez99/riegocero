@@ -5,6 +5,7 @@ import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { soilCheck } from "./soilcheck.ts";
 import { cropSource } from "./cropsource.ts";
+import { comunaName } from "./comunaname.ts";
 import { NOT_YET, PREVIEW_STAGES, previewRange, previewRequest, previewText } from "./preview.ts";
 import { saltNote } from "./salt.ts";
 import { shortWater, SOURCE as SHORT_SOURCE } from "./shortwater.ts";
@@ -585,7 +586,7 @@ async function glance(comuna: Comuna, crop: string): Promise<string[]> {
   const range = previewRange(depths);
   if (!range) throw new Error("no figure");
   const away = notReviewed(lang, lat, "drip");
-  return [NOT_YET[lang], ...(away ? [away] : []), previewText(lang, crop, name, range), cropSource(lang, crop)];
+  return [NOT_YET[lang], ...(away ? [away] : []), previewText(lang, crop, comunaName(name), range), cropSource(lang, crop)];
 }
 
 /** What is about today, and only that: the farmer's parcel with today's forecast. */
@@ -949,7 +950,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const box = el("section", "", "card");
   box.append(verdict);
   if (w) {
-    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick?.comuna[0] ?? tr("yourExample")) : tr("example")}`, "soft"));
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick ? comunaName(data.quick.comuna[0]) : tr("yourExample")) : tr("example")}`, "soft"));
     // Said before the figure: where the card has not been looked at.
     const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
@@ -1010,7 +1011,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     const q = kind === "today" ? data?.quick : undefined;
     if (q) {
       const v = { n: q.drippers, q: num(lang, q.litres), p: num(lang, q.plant_m), r: num(lang, q.row_m) };
-      box.append(el("p", tr("setup_plants", v)), el("p", tr("seatForecast", { c: q.comuna[0] }), "soft"));
+      box.append(el("p", tr("setup_plants", v)), el("p", tr("seatForecast", { c: comunaName(q.comuna[0]) }), "soft"));
     } else if (system && s.mm_per_hour !== null) box.append(el("p", tr("setup_rate", { s: system, r: num(lang, s.mm_per_hour) })));
     else if (system && s.litres_per_hour !== null && s.emitter_spacing_m !== null && s.line_spacing_m !== null) {
       const v = { s: system, q: num(lang, s.litres_per_hour, 0), e: num(lang, s.emitter_spacing_m, 2), l: num(lang, s.line_spacing_m) };

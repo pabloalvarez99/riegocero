@@ -4,6 +4,7 @@ import { cropName, t, type Key, type Lang } from "./i18n.ts";
 import { ideaKey } from "./preview.ts";
 import { chileDay, zoneAt } from "./freshness.ts";
 import { findNames } from "./search.ts";
+import { comunaName } from "./comunaname.ts";
 
 /** Name, region, latitude, longitude and height of the comuna's seat. */
 export type Comuna = [string, string, number, number, number];
@@ -160,7 +161,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
       group.label = region;
       comuna.append(group);
     }
-    group.append(option(String(i), name));
+    group.append(option(String(i), comunaName(name)));
   });
   const select = (name: string, label: string, options: [string, string][]) => {
     const s = field(name, label, document.createElement("select"));
@@ -283,7 +284,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
     const found = findNames(names, typed.value);
     matches.replaceChildren(
       ...found.map((i) => {
-        const b = button("button", `${comunas[i]![0]} · ${comunas[i]![1]}`);
+        const b = button("button", `${comunaName(comunas[i]![0])} · ${comunas[i]![1]}`);
         b.addEventListener("click", () => pick(i));
         return b;
       }),
