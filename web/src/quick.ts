@@ -3,7 +3,7 @@ import type { WaterRequest } from "./engine.ts";
 import { cropName, t, type Key, type Lang } from "./i18n.ts";
 import { ideaKey } from "./preview.ts";
 import { chileDay, zoneAt } from "./freshness.ts";
-import { findNames } from "./search.ts";
+import { enterChoice, findNames } from "./search.ts";
 import { comunaName } from "./comunaname.ts";
 
 /** Name, region, latitude, longitude and height of the comuna's seat. */
@@ -294,8 +294,9 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   typed.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const [first] = findNames(names, typed.value);
-    if (first !== undefined) pick(first);
+    const chosen = enterChoice(names, typed.value);
+    if (chosen !== null) pick(chosen);
+    else matches.querySelector("button")?.focus();
   });
   f.append(next, submit, back, first, status);
   show();
