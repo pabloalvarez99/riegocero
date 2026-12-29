@@ -320,6 +320,8 @@ try {
     await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", `the card to copy (${code})`);
     const copied = await run("new Promise((done) => { navigator.clipboard.writeText = async (text) => done(text); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
     checked++;
+    checked++;
+    if (!/\d\d:\d\d/.test(copied ?? "")) failures.push(`the copied message has no start time [${code}]: ${copied}`);
     if (!copied?.endsWith(line)) failures.push(`the copied message [${code}]: ${copied}`);
   }
   await run("localStorage.setItem('lang', 'es')");
