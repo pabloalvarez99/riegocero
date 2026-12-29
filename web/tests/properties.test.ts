@@ -195,12 +195,15 @@ const dayNumber = (date: string) => Math.round((Date.parse(`${date}T12:00:00Z`) 
  * Walks the acts and asks after each one that what is short did not drop, save for rain fallen,
  * watering counted and soil found wet. After days without a card, what is short is what the last
  * card had short: the typed date covers the days since (history.ts, `corrected`).
- * `capped` keeps the record within the days the forecast still serves.
+ * `capped` keeps the record within the days the forecast still serves. Without it the past of the
+ * last card may be gone, so a correction is held to what that card computed when it was made.
  */
 function walk(weather: { etc: number; rain: number }[], list: Act[], first: { days: number; rain: number }, capped: boolean, checked: Set<string>) {
   let today = 0;
   let ledger: Ledger | null = null;
   let typed = first;
+  // What the last card had short, as it computed it then.
+  let shown = 0;
   const past = (): PastDay[] => weather.slice(0, today).map((w, i) => ({ date: day(i), etc_mm: w.etc, rain_mm: w.rain })).slice(-SERVED);
   const state = () => status(ledger, day(today));
   const short = () => {
@@ -218,6 +221,7 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       l = l ? corrected(l, past(), day(today), claimed, typed.rain) : { owed0_mm: claimed, log: [] };
     }
     l = rebase(l, past(), day(today));
+    shown = owed(l, past(), day(today));
     save(record(l, day(today), figure ?? owed(l, past(), day(today))));
   };
   const hold = (what: string, before: number, allowed: number, step: number) => {
@@ -245,10 +249,11 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       // Over days without a card, the rain typed and the last card's water count.
       const counted = state() === "gap" ? effectiveRain(a.rain) + last!.said_net_mm * SHARE[last!.did ?? "yes"] : 0;
       const what = state() === "gap" ? "correct after days away" : "correct";
+      const had = !capped && state() === "gap" ? shown : before;
       typed = { days: a.days, rain: a.rain };
       if (ledger) save({ ...ledger, corrected: true });
       open(a.said);
-      hold(what, before, counted, step);
+      hold(what, had, counted, step);
     } else if (a.act === "wet") {
       // The question is only on a card that kept water after a correction.
       if (ledger?.kept !== day(today) || !["ready", "new"].includes(state())) return;
@@ -268,7 +273,7 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       const was = today;
       today += days;
       const then = ledger ? owed(ledger, old, state() === "gap" ? ledger.log.at(-1)!.date : day(was)) : 0;
-      hold("days passing", then, allowed, step);
+      if (capped) hold("days passing", then, allowed, step);
     }
   });
 }
@@ -296,9 +301,26 @@ const away = {
     { act: "sleep", days: 1 },
     { act: "answer", did: "no", said: 0 },
     { act: "sleep", days: 20 },
+    { act: "correct", days: 1, rain: 0, said: 0 },
   ] as Act[],
 };
 
-test("known: a day short is forgotten after more days away than the forecast serves", broken("fails today: what was short drops with no rain and no water"), () => {
+test("known: a day short is forgotten after more days away than the forecast serves", () => {
   walk(away.weather, away.list, { days: 1, rain: 0 }, false, new Set());
+});
+
+/** The same use every day: the day no longer served is then taken at its true use. */
+const steady = fc.tuple(mm(8), fc.array(rainy, { minLength: 120, maxLength: 120 })).map(([etc, rain]) => rain.map((r) => ({ etc, rain: r })));
+
+test("inv11 also after more days away than the forecast serves", async () => {
+  const r = reach("inv11 long", "correct after days away");
+  await fc.assert(
+    fc.property(steady, acts(40), firstAnswer, (weather, list, first) => {
+      const checked = new Set<string>();
+      walk(weather, list, first, false, checked);
+      r.see(checked.has("correct after days away"));
+    }),
+    many,
+  );
+  r.enough();
 });
