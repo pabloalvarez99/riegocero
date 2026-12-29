@@ -17,10 +17,11 @@ function amount(lang: Lang, w: Irrigation, parts: number): { figure: string; uni
 export function tooSmall(lang: Lang, w: Irrigation): string | null {
   if (w.fits || !w.minutes) return null;
   const need = Math.ceil(w.minutes.mid / 60);
-  const lack = need - 24;
+  const day = w.day_hours ?? 24;
+  const lack = Math.max(1, need - day);
   return lang === "es"
-    ? `Con este equipo no alcanza. Reponer lo que la planta gasta hoy toma ${need} horas y el día tiene 24: faltan ${lack}. La planta puede quedar con sed. Qué puedes hacer: poner más goteros o más caudal por planta, o preguntar a tu asesor de riego.`
-    : `This system cannot keep up. Replacing what the crop uses today takes ${need} hours and a day has 24: ${lack} short. The crop may go thirsty. What you can do: add emitters or flow per plant, or ask your irrigation adviser.`;
+    ? `Con este equipo no alcanza. Reponer lo que la planta gasta hoy toma ${need} horas y el día tiene ${day}: faltan ${lack}. La planta puede quedar con sed. Qué puedes hacer: poner más goteros o más caudal por planta, o preguntar a tu asesor de riego.`
+    : `This system cannot keep up. Replacing what the crop uses today takes ${need} hours and the day has ${day}: ${lack} short. The crop may go thirsty. What you can do: add emitters or flow per plant, or ask your irrigation adviser.`;
 }
 
 /** The one instruction: how many runs today and how long each. */

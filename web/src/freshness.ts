@@ -13,6 +13,26 @@ export function chileDay(now: Date, zone: string = MAINLAND): string {
   return now.toLocaleDateString("en-CA", { timeZone: zone });
 }
 
+/** The first instant of a civil day. Where the clocks jump at midnight it is one in the morning. */
+function dayStart(date: string, zone: string): number {
+  let t = Date.parse(`${date}T00:00:00Z`) - 14 * 3_600_000;
+  while (chileDay(new Date(t), zone) < date) t += 15 * 60_000;
+  return t;
+}
+
+/** How long a civil day really lasts, minutes: 23 or 25 hours when the clocks change. */
+export function minutesInDay(date: string, zone: string = MAINLAND): number {
+  const next = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return (dayStart(next, zone) - dayStart(date, zone)) / 60_000;
+}
+
+/** What the wall clock reads, in minutes after midnight, `elapsed` minutes into the day. */
+export function wallMinute(date: string, elapsed: number, zone: string = MAINLAND): number {
+  const at = new Date(dayStart(date, zone) + elapsed * 60_000);
+  const [h, m] = at.toLocaleTimeString("en-GB", { timeZone: zone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).split(":").map(Number);
+  return h! * 60 + m!;
+}
+
 /** Calls `onNewDay` when the date of the parcel on screen changes, checked each minute and on return to the tab. */
 export function watchDay(onNewDay: () => void, now: () => Date = () => new Date(), zone: () => string = () => MAINLAND): () => void {
   let day = chileDay(now(), zone());

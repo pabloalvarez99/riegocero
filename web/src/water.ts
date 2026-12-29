@@ -27,6 +27,8 @@ export interface Irrigation {
   pulses: number;
   /** False when the system cannot give today's water within a day. */
   fits: boolean;
+  /** Set by the page when the day of the card is not 24 hours long: the clocks change. */
+  day_hours?: number;
   /** The demand was cut to what the root zone can have lost. */
   capped: boolean;
   /** The shortfall is larger than today's water. */
