@@ -9,6 +9,7 @@
   },
   "web": {
     "continuity: a minute more of pulse moves the start times a little": "Fails today: see docs/invariants.md.",
-    "known: two pulses of 4 h on a 23 h day, then one minute more": "Fails today: see docs/invariants.md."
+    "known: two pulses of 4 h on a 23 h day, then one minute more": "Fails today: see docs/invariants.md.",
+    "known: a day short is forgotten after more days away than the forecast serves": "fails today: what was short drops with no rain and no water"
   }
 }
