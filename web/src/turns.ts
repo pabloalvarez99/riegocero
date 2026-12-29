@@ -41,8 +41,8 @@ export function turnsText(lang: Lang, w: Irrigation): string[] {
   }
   if (w.partial) {
     out.push(es
-      ? "Es lo que la planta gasta en un día: repítelo todos los días. El atraso no entra de una vez; revisa que la tierra siga húmeda donde están las raíces."
-      : "This is what the crop uses in a day: repeat it every day. The shortfall does not fit at once; check that the soil stays moist where the roots are.");
+      ? "Todavía falta agua: hoy no entra toda. Mañana vuelve a mirar la cifra y riega lo que diga, sin repetir la de hoy. Revisa la tierra donde están las raíces."
+      : "Water is still missing: not all of it goes in today. Look at the figure again tomorrow and water what it says, without repeating today's. Check the soil where the roots are.");
   } else if (w.capped) {
     out.push(es
       ? "Pasó mucho sin regar: el suelo no puede haber perdido más agua que esta."
@@ -64,5 +64,5 @@ export function turnsShort(lang: Lang, w: Irrigation): string {
   const es = lang === "es";
   if (!w.fits) return es ? ". No caben en un día: equipo insuficiente" : ". Over a day: system too small";
   const pulses = w.pulses > 1 ? (es ? ` en ${w.pulses} pulsos` : ` in ${w.pulses} pulses`) : "";
-  return pulses + (w.partial ? (es ? ". Repetir a diario" : ". Repeat daily") : "");
+  return pulses + (w.partial ? (es ? ". Falta agua: ve manana" : ". Short: see tomorrow") : "");
 }

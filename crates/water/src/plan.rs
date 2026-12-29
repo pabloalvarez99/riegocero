@@ -200,7 +200,8 @@ pub struct Plan {
     /// the figure is all it can do, and the crop goes short.
     pub falls_short: bool,
     /// Days a full wetted root zone lasts at today's use before the crop goes thirsty, on an
-    /// average soil of the class: `store_mm.mid` over the day's demand. 0 when nothing is used.
+    /// average soil of the class: `store_mm.mid` over the day's demand, or the poorest soil
+    /// (`store_mm.low`) when the soil is not known. 0 when nothing is used.
     pub holds_days: f64,
     pub missing: Vec<Missing>,
 }
@@ -277,12 +278,9 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         mid: kc.mid * et0_mm.mid,
         high: kc.high * et0_mm.high,
     };
-    // Rain under 0.2 ET0 evaporates and is ignored (chapter 8).
-    let rain = if request.rain_mm > 0.2 * et0_mm.mid {
-        request.rain_mm
-    } else {
-        0.0
-    };
+    // Rain up to 0.2 ET0 evaporates (chapter 8), and that much of any rain is taken off:
+    // counting it whole from there on made the figure jump.
+    let rain = (request.rain_mm - 0.2 * et0_mm.mid).max(0.0);
     let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
     let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
     let store_mm = Range {
@@ -347,9 +345,6 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         mid: short(etc_mm.mid),
         high: short(etc_mm.high),
     };
-    // A shortfall that does not fit cannot be made up at once, but today's use
-    // still has to go in, in as many pulses as the soil needs. With a record,
-    // what is owed comes back a store at a time.
     // With a record the crop's real use also says how much the soil can give up,
     // so the pulses are sized with it.
     let store_mm = if owed.is_some() {
@@ -367,29 +362,30 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     let a_day = rate
         .zip(request.system)
         .map(|(rate, system)| rate * 24.0 * system.efficiency().mid);
-    let whole = net_mm.mid <= store_mm.low;
-    let today = if owed.is_some() {
-        // What is owed comes back in the same day, in pulses: up to the largest
-        // store on top of the day's use. A system the forecast says keeps up
-        // never runs past 24 hours, even when the real use turns out larger.
-        let mut now = net_mm.mid.min(demand + store_mm.high);
-        if let Some(most) = a_day.filter(|&d| etc_mm.mid <= d) {
-            now = now.min(most);
-        }
-        Range {
-            low: now,
-            mid: now,
-            high: now,
-        }
-    } else if whole {
-        net_mm
-    } else {
-        let use_today = demand.min(net_mm.mid);
-        Range {
-            low: use_today,
-            mid: use_today,
-            high: etc_mm.high.min(net_mm.high),
-        }
+    // What goes in today is never more than what is missing, and never less than the day's
+    // use or than one application the wetted soil can take. That application is sized with the
+    // tabulated depletion, not the one corrected for demand, or a hotter day would ask for
+    // less. With a record what is owed comes back up to the largest store on top of the day's
+    // use. A system that keeps up with the forecast never runs past 24 hours.
+    let (dry, wetter) = request.soil.map_or((Soil::Sand, Soil::Clay), |s| (s, s));
+    let depth = 1000.0 * request.crop.root_m * request.crop.depletion;
+    let (one_low, one_high) = (
+        dry.available().0 * depth * wet_low,
+        wetter.available().1 * depth * wet_high,
+    );
+    let ceiling = a_day.map_or(f64::INFINITY, |d| d.max(etc_mm.mid));
+    let goes_in = |missing: f64, use_today: f64| {
+        let most = if owed.is_some() {
+            demand + one_high
+        } else {
+            one_low.max(use_today)
+        };
+        missing.min(most).min(ceiling)
+    };
+    let today = Range {
+        low: goes_in(net_mm.low, etc_mm.low),
+        mid: goes_in(net_mm.mid, etc_mm.mid),
+        high: goes_in(net_mm.high, etc_mm.high),
     };
     let partial = net_mm.mid > today.mid;
     let falls_short = owed.is_some() && a_day.is_some_and(|d| demand > d && today.mid <= d);
@@ -435,8 +431,14 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         missing.push(Missing::Soil);
     }
     let pulses = (today.mid / store_mm.low).ceil() as u32;
+    // Someone who does not know their soil is warned of thirst as for the poorest one.
+    let store_for_thirst = if request.soil.is_some() {
+        store_mm.mid
+    } else {
+        store_mm.low
+    };
     let holds_days = if demand > 0.0 {
-        store_mm.mid / demand
+        store_for_thirst / demand
     } else {
         0.0
     };

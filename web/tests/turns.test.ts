@@ -38,7 +38,7 @@ test("a month behind asks for one day's water, daily", async () => {
   const w = await card({ days_since_irrigation: 30 });
   assert.equal(w.partial, true);
   assert.ok(w.minutes!.high < 8 * 60, `${w.minutes!.high}`);
-  assert.match(turnsText("es", w).join(" "), /repítelo todos los días/);
+  assert.match(turnsText("es", w).join(" "), /Todavía falta agua.*Mañana vuelve a mirar la cifra.*sin repetir/);
 });
 
 test("a system that cannot keep up is told so instead of given a short figure", async () => {
