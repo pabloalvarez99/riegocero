@@ -18,14 +18,24 @@ const chromium = findBrowser();
 if (!chromium) throw new Error("no Chromium found; set CHROME");
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+// Served as GitHub Pages will: under the repository's name, and kept by the browser for ten
+// minutes. Anything asked outside that path is not found.
+const BASE = "/riegocero/";
+/** Stands for a new publication: it is written into the page and the offline worker. */
+let release = 1;
 const server = createServer((request, response) => {
-  const path = normalize(new URL(request.url, "http://x").pathname);
+  const asked = new URL(request.url, "http://x").pathname;
+  if (!asked.startsWith(BASE)) return response.writeHead(404).end();
+  const path = normalize(asked.slice(BASE.length - 1));
   const file = join(root, "dist", path === "/" ? "index.html" : path);
   if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
-  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  let body = readFileSync(file);
+  if (file.endsWith("index.html")) body = String(body).replace("<head>", `<head><meta name="release" content="${release}">`);
+  if (file.endsWith("sw.js")) body = `${body}\n// release ${release}\n`;
+  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "max-age=600" }).end(body);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}${BASE}`;
 
 /** A forecast for today, so that the test needs no network and always has figures. */
 function forecast(rain) {
@@ -326,7 +336,7 @@ try {
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
   checked++;
-  if (!message.startsWith("https://wa.me/?text=") || !/\d+(,\d+)? (h|min)/.test(message) || !message.includes("revisa la humedad") || /Ovalle|-3\d\.\d|-7\d\.\d/.test(message)) failures.push(`the WhatsApp message: ${message}`);
+  if (!/\nv \d{4}-\d\d-\d\d [0-9a-f]{7}\n/.test(message) || !message.startsWith("https://wa.me/?text=") || !/\d+(,\d+)? (h|min)/.test(message) || !message.includes("revisa la humedad") || /Ovalle|-3\d\.\d|-7\d\.\d/.test(message)) failures.push(`the WhatsApp message: ${message}`);
   // What «copy» puts on the clipboard asks to look at the soil too, in both languages.
   for (const [code, line] of [["es", "Antes de regar, revisa la humedad de la tierra."], ["en", "Check the soil moisture before you water."]]) {
     await run(`localStorage.setItem('lang', '${code}')`);
@@ -336,7 +346,7 @@ try {
     checked++;
     checked++;
     if (!/\d\d:\d\d/.test(copied ?? "")) failures.push(`the copied message has no start time [${code}]: ${copied}`);
-    if (!copied?.endsWith(line)) failures.push(`the copied message [${code}]: ${copied}`);
+    if (!copied?.endsWith(line) || !/\nv \d{4}-\d\d-\d\d [0-9a-f]{7}\n/.test(copied)) failures.push(`the copied message [${code}]: ${copied}`);
   }
   await run("localStorage.setItem('lang', 'es')");
   // «Print the card» leaves the card on paper, with its figure and what says to water.
@@ -367,11 +377,47 @@ try {
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();
   await scenes.quick();
+  // The footer says which version this is, and a report starts with it filled in.
+  const foot = await run("[document.querySelector('footer .version')?.textContent, document.querySelector('footer .project a[href*=issues]')?.href]");
+  checked++;
+  if (!/^Versi[oó]n \d{4}-\d\d-\d\d [0-9a-f]{7}$/.test(foot[0] ?? "") || !/template=(01-aviso|02-report)\.yml&version=\d{4}-\d\d-\d\d%20[0-9a-f]{7}$/.test(foot[1] ?? "")) failures.push(`the footer's version and report link: ${foot}`);
+  checked++;
+  const heights = await run("[...document.querySelectorAll('footer .project a')].map((a) => a.getBoundingClientRect().height)");
+  if (!heights.length || heights.some((h) => h < 44)) failures.push(`links at the foot too small to tap: ${heights}`);
   // Without signal the page and today's card are still there.
   await send("Network.setBypassServiceWorker", { bypass: false });
   await open();
   await run("navigator.serviceWorker.ready.then(() => true)");
   await open();
+  await until("!!navigator.serviceWorker.controller", "the offline copy in charge");
+  checked++;
+  const scope = await run("navigator.serviceWorker.ready.then((r) => r.scope)");
+  if (scope !== url) failures.push(`the offline worker's scope is ${scope}`);
+  // A new publication replaces the stored one on the first visit with signal, with no help.
+  await until("document.querySelector('meta[name=release]')?.content === '1'", "the stored version");
+  release = 2;
+  await open();
+  await until("document.querySelector('meta[name=release]')?.content === '2'", "the new version by itself");
+  checked++;
+  // Once the reader has touched the page it is not taken from under them: it says so instead.
+  await until("!!navigator.serviceWorker.controller && !!document.querySelector('.today .card')", "the new page at work");
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Shift" });
+  release = 3;
+  await run("navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => true)");
+  await until("!!document.querySelector('.update button')", "the notice of a new version");
+  if ((await run("document.querySelector('meta[name=release]').content")) !== "2") failures.push("a page in use was loaded again by itself");
+  // Wherever the reader is on the page, the notice is in sight.
+  const seen = await run("(()=>{scrollTo(0, document.body.scrollHeight);const r=document.querySelector('.update').getBoundingClientRect();return [scrollY, r.top, r.bottom, innerHeight]})()");
+  checked++;
+  if (!(seen[0] > 0 && seen[1] >= 0 && seen[2] <= seen[3])) failures.push(`the notice of a new version is out of sight: ${seen}`);
+  // Going to another app must not load the page again: answers half given would be lost.
+  await run("window.__kept = true; Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))");
+  await wait(1500);
+  checked++;
+  if (!(await run("window.__kept === true"))) failures.push("leaving the page loaded it again and lost what was typed");
+  await run("window.__old = true; document.querySelector('.update button').click()");
+  await until("!window.__old && document.querySelector('meta[name=release]')?.content === '3'", "the version asked for");
+  checked++;
   await until("!!navigator.serviceWorker.controller", "the offline copy in charge");
   down = true;
   server.close();

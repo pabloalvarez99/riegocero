@@ -177,5 +177,5 @@ export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr
     g.stroke();
   };
   mark(scene.parcel.row * nx + scene.parcel.col, false);
-  mark(scene.station.row * nx + scene.station.col, true);
+  if (scene.station) mark(scene.station.row * nx + scene.station.col, true);
 }

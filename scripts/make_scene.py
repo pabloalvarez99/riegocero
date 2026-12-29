@@ -25,6 +25,7 @@ ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.par
 OUT = HERE.parent / "web/public/data"
 FORECAST = "https://previous-runs-api.open-meteo.com/v1/forecast"
 CEAZA = "https://www.ceazamet.cl/ws/pop_ws.php"
+PLACES = {"talhuen": "Talhuén, Ovalle"}
 NX, NY, CELL_M = 200, 140, 60.0
 # Chile's winter time. CEAZA-Met reports in this offset all year.
 OFFSET_MIN = -240
@@ -177,7 +178,8 @@ def main(code, night, slug):
 
     scene = {
         "id": f"{slug}-{night}",
-        "name": st["name"],
+        # The place, not the station: its name and position are not published.
+        "name": PLACES.get(slug, slug),
         "night": night,
         "utc_offset_min": OFFSET_MIN,
         "selection_note": "One night, picked because it is a hard case. How often the method is "
@@ -186,10 +188,7 @@ def main(code, night, slug):
                  "lon_west": round(grid.west, 6), "epsg": 4326},
         "parcel": {"lat": round(parcel["lat"], 5), "lon": round(parcel["lon"], 5),
                    "col": col, "row": row,
-                   "note": "Example parcel: the lowest flat ground within 1.5 km of the station. "
-                           "Not a real farm."},
-        "station": {"name": st["name"], "lat": st["lat"], "lon": st["lon"], "col": st_col,
-                    "row": st_row, "elev_m": st["elev"], "url": "https://www.ceazamet.cl"},
+                   "note": "Example parcel near Talhuén. Not a real farm."},
         "obs": [],
         "forecast": {
             "source": "Open-Meteo, forecast made the day before",
@@ -229,15 +228,17 @@ def main(code, night, slug):
                         "and ESA", "fetched": TODAY},
             {"what": "forecast", "name": "Open-Meteo", "url": "https://open-meteo.com/",
              "licence": "CC BY 4.0", "fetched": TODAY},
-            {"what": "station position", "name": "CEAZA-Met", "url": "https://www.ceazamet.cl",
+            {"what": "stations", "name": "CEAZA-Met", "url": "https://www.ceazamet.cl",
              "licence": "No data licence published; readings not included", "fetched": TODAY},
         ],
     }
 
+    station_cell = {"name": st["name"], "lat": st["lat"], "lon": st["lon"], "col": st_col,
+                    "row": st_row, "elev_m": st["elev"], "url": "https://www.ceazamet.cl"}
     heights = np.round(z).astype("<i2")
     private = ROOT / "scene-private" / slug
     for folder, content in ((OUT / slug, scene),
-                            (private, {**scene, "obs": observations(code, evening)})):
+                            (private, {**scene, "station": station_cell, "obs": observations(code, evening)})):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "scene.json").write_text(json.dumps(content, ensure_ascii=False, indent=1) + "\n")
         (folder / "dem.bin").write_bytes(heights.tobytes())

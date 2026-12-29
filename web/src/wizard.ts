@@ -126,9 +126,11 @@ export function wizard(
       g.stroke();
       for (const [x, y] of draft.corners) g.fillRect(X(x) - 4, Y(y) - 4, 8, 8);
       // The station, so there is something known to find one's way from.
-      g.strokeRect(X(scene.station.col + 0.5) - 6, Y(scene.station.row + 0.5) - 6, 12, 12);
-      g.font = "600 13px system-ui, sans-serif";
-      g.fillText(tr("station"), X(scene.station.col + 0.5) + 10, Y(scene.station.row + 0.5) + 4);
+      if (scene.station) {
+        g.strokeRect(X(scene.station.col + 0.5) - 6, Y(scene.station.row + 0.5) - 6, 12, 12);
+        g.font = "600 13px system-ui, sans-serif";
+        g.fillText(tr("station"), X(scene.station.col + 0.5) + 10, Y(scene.station.row + 0.5) + 4);
+      }
       if (cross) {
         const [cx, cy] = [X(cross[0]), Y(cross[1])];
         g.beginPath();

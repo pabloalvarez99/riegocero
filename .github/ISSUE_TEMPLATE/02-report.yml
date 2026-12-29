@@ -1,0 +1,25 @@
+name: Report an error (in English)
+description: A figure or a warning that does not add up, or something on the page that does not work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Do **not** write names, phone numbers, email addresses or the orchard's exact location; the comuna is enough.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What the card showed (you can paste the copied message) and why it does not add up.
+    validations:
+      required: true
+  - type: textarea
+    id: orchard
+    attributes:
+      label: Comuna, crop and irrigation
+      placeholder: "Ovalle, table grape, 2 drippers of 4 L/h per plant"
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the foot of the page.

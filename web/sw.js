@@ -3,7 +3,10 @@ const CACHE = "riegocero-__VERSION__";
 const FILES = __FILES__;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // Past the browser's own cache: GitHub Pages lets it keep a page for ten minutes, and a new
+  // version must not be stored with the page of the old one inside.
+  const fresh = FILES.map((f) => new Request(f, { cache: "reload" }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -18,5 +21,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit ?? fetch(e.request)));
+  // Only our own cache: the address is shared with every other page of the same account.
+  const kept = caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true, ignoreVary: true }));
+  e.respondWith(kept.then((hit) => hit ?? fetch(e.request)));
 });

@@ -29,7 +29,8 @@ export interface Scene {
   utc_offset_min: number;
   grid: Grid;
   parcel: { lat: number; lon: number; col: number; row: number };
-  station: { name: string; col: number; row: number; url: string };
+  /** Only invented data has one: the published scene names no station. */
+  station?: { name: string; col: number; row: number; url: string };
   obs: Obs[];
   /** Present when the night was chosen on purpose, which the page must say. */
   selection_note?: string;

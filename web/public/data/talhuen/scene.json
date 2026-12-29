@@ -1,6 +1,6 @@
 {
  "id": "talhuen-2026-06-29",
- "name": "Ovalle [Talhuén]",
+ "name": "Talhuén, Ovalle",
  "night": "2026-06-29",
  "utc_offset_min": -240,
  "selection_note": "One night, picked because it is a hard case. How often the method is right is measured over all nights, not on this one.",
@@ -17,16 +17,7 @@
   "lon": -71.24828,
   "col": 99,
   "row": 94,
-  "note": "Example parcel: the lowest flat ground within 1.5 km of the station. Not a real farm."
- },
- "station": {
-  "name": "Ovalle [Talhuén]",
-  "lat": -30.592033,
-  "lon": -71.247966,
-  "col": 99,
-  "row": 70,
-  "elev_m": 292.0,
-  "url": "https://www.ceazamet.cl"
+  "note": "Example parcel: the lowest flat ground near Talhuén. Not a real farm."
  },
  "obs": [],
  "forecast": {
@@ -191,7 +182,7 @@
    "fetched": "2026-12-28"
   },
   {
-   "what": "station position",
+   "what": "stations",
    "name": "CEAZA-Met",
    "url": "https://www.ceazamet.cl",
    "licence": "No data licence published; readings not included",
