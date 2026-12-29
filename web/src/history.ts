@@ -82,7 +82,13 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
   const last = ledger.log.at(-1);
   let left = owed(ledger, past, today);
   if (last && last.date < dayBefore(today)) {
-    left = owed(ledger, past, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - effectiveRain(rain_mm);
+    // After a long absence the weather served no longer reaches the record's first day: a day it
+    // counts and we cannot see is taken at the use of the oldest day we have, and without rain.
+    const seen = [...past];
+    for (let d = dayBefore(last.date); d >= ledger.log[0]!.date; d = dayBefore(d)) {
+      if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: past[0]?.etc_mm ?? 0, rain_mm: 0 });
+    }
+    left = owed(ledger, seen, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - effectiveRain(rain_mm);
   } else if (last?.date === today && last.did) {
     left -= last.said_net_mm * SHARE[last.did];
   }

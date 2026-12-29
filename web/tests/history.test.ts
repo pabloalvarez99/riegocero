@@ -80,3 +80,13 @@ test("wet soil leaves nothing owed, and the answer is not carried to the next da
   // The next day counts that day only: 4 used, 4 put back.
   assert.equal(owed(today, [{ date: "2026-01-02", etc_mm: 4, rain_mm: 0 }], "2026-01-03"), 0);
 });
+
+test("a day short is not forgotten after more days away than the weather served", () => {
+  const entry = (date: string, did: "yes" | "no") => ({ date, said_net_mm: did === "no" ? 0 : 5, did });
+  const ledger: Ledger = { owed0_mm: 0, log: [entry("2026-01-01", "no"), entry("2026-01-02", "yes")] };
+  // Away three weeks: the 14 days served start long after the record. 5 used, 5 said and put back.
+  const past = Array.from({ length: 14 }, (_, k) => ({ date: `2026-01-${String(9 + k).padStart(2, "0")}`, etc_mm: 5, rain_mm: 0 }));
+  assert.equal(corrected(ledger, past, "2026-01-23", 0, 0).owed0_mm, 0);
+  const unwatered: Ledger = { ...ledger, log: [ledger.log[0]!, { date: "2026-01-02", said_net_mm: 5, did: "no" }] };
+  assert.equal(corrected(unwatered, past, "2026-01-23", 0, 0).owed0_mm, 5);
+});
