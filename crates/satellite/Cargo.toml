@@ -8,3 +8,7 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+terreno-cog = { path = "../terreno/crates/cog" }
+terreno-height = { path = "../terreno/crates/height" }
