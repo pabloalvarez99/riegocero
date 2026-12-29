@@ -103,7 +103,23 @@ function render(): void {
   }
   if (scene.selection_note) app.append(el("p", tr("picked"), "soft"));
   if (!result) {
-    app.append(...footer(scene), official());
+    // The terrain is real even when the night is not computed: show it, with no cold drawn.
+    const v = figures(scene, dem);
+    app.append(el("h2", tr("theValley")), v.sideFig, v.planFig, ...footer(scene), official());
+    const show = () => {
+      const x = drawSide(v.side, scene, v.cut, null, 0, { parcel: tr("parcel") });
+      v.sideText.textContent = tr("terrainSide", { x });
+      v.side.setAttribute("aria-label", v.sideText.textContent);
+      drawPlan(v.plan, scene, dem, v.cut, null, 0);
+    };
+    const resize = new ResizeObserver(show);
+    resize.observe(v.side);
+    const theme = matchMedia("(prefers-color-scheme: dark)");
+    theme.addEventListener("change", show);
+    stop = () => {
+      resize.disconnect();
+      theme.removeEventListener("change", show);
+    };
     return;
   }
   app.append(el("h2", tr("theNight")));
@@ -118,13 +134,7 @@ function render(): void {
   detail.append(where, margin, chance, measured);
   reading.append(big, detail);
 
-  const side = el("canvas");
-  side.id = "side";
-  side.setAttribute("role", "img");
-  const sideText = el("figcaption");
-  const sideFig = el("figure");
-  sideFig.append(side, sideText);
-
+  const { side, sideText, sideFig, plan, planFig, cut } = figures(scene, dem);
   const controls = el("div", "", "controls");
   const play = el("button", tr("play"));
   play.type = "button";
@@ -137,17 +147,6 @@ function render(): void {
   const now = el("span", "", "clock");
   controls.append(play, slider, now);
 
-  const plan = el("canvas");
-  plan.id = "plan";
-  plan.setAttribute("role", "img");
-  plan.setAttribute("aria-label", tr("plan"));
-  plan.style.aspectRatio = `${scene.grid.nx} / ${scene.grid.ny}`;
-  const planFig = el("figure");
-  const cut = bestTransect(dem, scene.grid.nx, scene.grid.ny, scene.grid.cell_m, scene.parcel.col, scene.parcel.row);
-  planFig.append(
-    plan,
-    el("figcaption", `${tr("plan")} ○ ${tr("parcel")} · □ ${tr("station")}: ${scene.station.name} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`),
-  );
   app.append(reading, sideFig, controls, planFig);
 
   const how = el("details");
@@ -245,6 +244,28 @@ function footer(scene: Scene): HTMLElement[] {
   const f = el("footer");
   f.append(el("strong", t(lang, "sources")), list);
   return [f];
+}
+
+/** The canvases of the valley and their captions, not yet drawn. */
+function figures(scene: Scene, dem: Int16Array) {
+  const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
+  const side = el("canvas");
+  side.id = "side";
+  side.setAttribute("role", "img");
+  const sideText = el("figcaption");
+  const sideFig = el("figure");
+  sideFig.append(side, sideText);
+  const cut = bestTransect(dem, scene.grid.nx, scene.grid.ny, scene.grid.cell_m, scene.parcel.col, scene.parcel.row);
+  const plan = el("canvas");
+  plan.id = "plan";
+  plan.setAttribute("role", "img");
+  plan.style.aspectRatio = `${scene.grid.nx} / ${scene.grid.ny}`;
+  const key = `○ ${tr("parcel")} · □ ${tr("station")}: ${scene.station.name} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`;
+  const caption = `${tr(data?.result ? "plan" : "terrainPlan")} ${key}`;
+  plan.setAttribute("aria-label", caption);
+  const planFig = el("figure");
+  planFig.append(plan, el("figcaption", caption));
+  return { side, sideText, sideFig, plan, planFig, cut };
 }
 
 /** The one thing to read, and the one thing that prints: frost hour and watering minutes. */

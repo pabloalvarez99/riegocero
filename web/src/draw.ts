@@ -44,7 +44,7 @@ export function drawSide(
   c: HTMLCanvasElement,
   scene: Scene,
   tr: Transect,
-  r: NightResult,
+  r: NightResult | null,
   pos: number,
   labels: { parcel: string },
 ): number {
@@ -68,7 +68,7 @@ export function drawSide(
   g.fillStyle = col.cold;
   const bw = w / (n - 1) + 1;
   for (let i = 0; i < n; i++) {
-    const cold = coldness(sample(r, tr.cells[i]!, cells, pos));
+    const cold = r ? coldness(sample(r, tr.cells[i]!, cells, pos)) : 0;
     if (cold <= 0) continue;
     const y = Y(tr.elev[i]!);
     const depth = 6 + 46 * cold * cold;
@@ -93,7 +93,7 @@ export function drawSide(
 
   const px = X(tr.parcel);
   const py = Y(tr.elev[tr.parcel]!);
-  const frozen = sample(r, tr.cells[tr.parcel]!, cells, pos) <= 0;
+  const frozen = r !== null && sample(r, tr.cells[tr.parcel]!, cells, pos) <= 0;
   g.strokeStyle = frozen ? col.frost : col.ink;
   g.fillStyle = g.strokeStyle;
   g.lineWidth = 2;
@@ -112,7 +112,7 @@ export function drawSide(
   return Math.max(1, Math.round(perM / (w / ((n - 1) * tr.step_m))));
 }
 
-export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr: Transect, r: NightResult, pos: number): void {
+export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr: Transect, r: NightResult | null, pos: number): void {
   const [g, w, h] = surface(c);
   const col = ink(c);
   const { nx, ny } = scene.grid;
@@ -125,14 +125,20 @@ export function drawPlan(c: HTMLCanvasElement, scene: Scene, dem: Int16Array, tr
   for (let y = 0; y < ny; y++) {
     for (let x = 0; x < nx; x++) {
       const i = y * nx + x;
-      const a = coldness(sample(r, i, cells, pos));
+      const a = r ? coldness(sample(r, i, cells, pos)) : 0;
       // Contour every 50 m: the cell differs in band from its right or lower neighbour.
       const band = Math.floor(dem[i]! / 50);
       const edge =
         (x + 1 < nx && Math.floor(dem[i + 1]! / 50) !== band) || (y + 1 < ny && Math.floor(dem[i + nx]! / 50) !== band);
+      // Hillshade with the light from the north-west: slopes facing it lighten, the others darken.
+      const east = dem[y * nx + Math.min(x + 1, nx - 1)]! - dem[y * nx + Math.max(x - 1, 0)]!;
+      const south = dem[Math.min(y + 1, ny - 1) * nx + x]! - dem[Math.max(y - 1, 0) * nx + x]!;
+      const shade = Math.max(-0.3, Math.min(0.45, ((east + south) / (2 * scene.grid.cell_m)) * 0.9));
       for (let ch = 0; ch < 3; ch++) {
         const base = paper[ch]! * (1 - a) + cold[ch]! * a;
-        img.data[i * 4 + ch] = edge ? base * 0.65 + line[ch]! * 0.35 : base;
+        // Toward black or white, not toward ink, which is light in the dark palette.
+        const lit = shade > 0 ? base * (1 - shade) : base - (255 - base) * shade * (paper[0] < 128 ? 0.5 : 1);
+        img.data[i * 4 + ch] = edge ? lit * 0.75 + line[ch]! * 0.25 : lit;
       }
       img.data[i * 4 + 3] = 255;
     }
