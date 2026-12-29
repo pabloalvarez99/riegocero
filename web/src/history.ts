@@ -1,6 +1,6 @@
 // When may the page trust its own record, and when must it ask first? The record itself and its
 // sums are in ledger.ts.
-import type { Ledger, PastDay } from "./ledger.ts";
+import { owed, type Ledger, type PastDay } from "./ledger.ts";
 
 export function readLedger(text: string | null): Ledger | null {
   try {
@@ -41,6 +41,17 @@ export function status(ledger: Ledger | null, today: string): Status {
 /** Short before the first card: the days without water less one, at today's use, less the rain. */
 export function startOwed(days: number, rain_mm: number, etc_mm: number): number {
   return Math.min(2000, Math.max(0, (days - 1) * etc_mm - rain_mm));
+}
+
+/**
+ * Moves the start of the record to yesterday. The weather of older days is only served for a while:
+ * what they left short is added up while it is known, or what was repaid then would be charged
+ * again once they drop out of the answer.
+ */
+export function rebase(ledger: Ledger, past: PastDay[], today: string): Ledger {
+  const yesterday = dayBefore(today);
+  if (!ledger.log.some((e) => e.date === yesterday) || ledger.log[0]!.date >= yesterday) return ledger;
+  return { owed0_mm: owed(ledger, past, yesterday), log: ledger.log.filter((e) => e.date >= yesterday) };
 }
 
 /** Whether a day since the first card lacks its real weather. */
