@@ -316,6 +316,12 @@ try {
   checked++;
   await run("[...document.querySelectorAll('.matches button')].find((b) => b.textContent.startsWith('Ovalle'))?.click()");
   if ((await run(asked1)) !== "quick-crop") failures.push(`after picking a comuna by typing: ${await run(asked1)}`);
+  // With comuna and crop there is already a first idea, which says it is not yet how much to water.
+  await run("(()=>{const c=document.querySelector('#quick-crop');c.value='citrus';c.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await run(press);
+  await until("/no es cuánto regar/.test(document.querySelector('.idea p:first-child')?.textContent ?? '')", "the first idea after two answers");
+  checked++;
+  if (!(await run("/entre \\d+(,\\d)? y \\d+(,\\d)? litros/.test(document.querySelector('.idea').textContent)"))) failures.push(`the first idea: ${await run("document.querySelector('.idea').textContent")}`);
   // The message to WhatsApp carries the figure and no place.
   await scenes.quick();
   const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
