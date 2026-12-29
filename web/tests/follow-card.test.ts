@@ -62,7 +62,6 @@ const WEATHER = [
   { name: "hot, dry, windy", tmin: 18, tmax: 38, dew: 3, wind10: 5 },
   { name: "hot, calm", tmin: 16, tmax: 34, dew: 12, wind10: 1.5 },
 ];
-const EFFICIENCY = 0.9;
 const LATITUDE = -30.6;
 const ELEVATION = 281;
 
