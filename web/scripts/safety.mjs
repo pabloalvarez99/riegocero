@@ -116,6 +116,10 @@ try {
   await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }, { urlPattern: "*eox.at*" }] });
   await send("Network.enable");
   await send("Page.enable");
+  // Scripts broken on purpose: if one passes, nothing below can be believed.
+  for (const broken of ["document.querySelector('#no-such').textContent", "Promise.reject(new Error('on purpose'))"]) {
+    if (await run(broken).then(() => true, () => false)) throw new Error(`a script that fails in the page passed: ${broken}`);
+  }
   await send("Network.setBypassServiceWorker", { bypass: true });
 
   const answers = (drippers, litres, comuna = 'Ovalle', crop = 'citrus') =>
