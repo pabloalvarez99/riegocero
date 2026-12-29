@@ -1,0 +1,79 @@
+:root {
+  --paper: #f5f0e3;
+  --ink: #1d1a14;
+  --soft: #55503f;
+  --cold: #1f4e79;
+  --frost: #9b2c12;
+  --land: #d8cba6;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16140f;
+    --ink: #ece4cf;
+    --soft: #b4ab93;
+    --cold: #6aa8de;
+    --frost: #ff9a7a;
+    --land: #3a3323;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 46rem;
+  padding: 0 1rem 3rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.5 system-ui, sans-serif;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 3px double var(--ink);
+  margin-bottom: 1rem;
+}
+.brand { font: italic 700 1.5rem var(--serif); margin: 0.5rem 0; }
+h1 { font: 700 1.5rem/1.2 var(--serif); margin: 0.25rem 0; text-wrap: balance; }
+h2 { font: 700 1.2rem var(--serif); margin: 2rem 0 0.5rem; border-bottom: 1px solid var(--ink); }
+button {
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  min-height: 2.75rem;
+  padding: 0.25rem 1rem;
+  cursor: pointer;
+}
+:focus-visible { outline: 3px solid var(--cold); outline-offset: 2px; }
+a { color: inherit; }
+.banner { background: var(--frost); color: var(--paper); font-weight: 700; padding: 0.5rem 0.75rem; }
+.soft, figcaption { color: var(--soft); font-size: 0.925rem; }
+.verdict { font: 700 1.6rem/1.2 var(--serif); margin: 0.75rem 0 0; }
+.verdict.frost { color: var(--frost); }
+.reading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; }
+.big { font: 700 clamp(4rem, 22vw, 7rem)/1 var(--serif); font-variant-numeric: tabular-nums; margin: 0; }
+.reading p { margin: 0.15rem 0; }
+figure { margin: 0.75rem 0; }
+canvas { display: block; width: 100%; }
+#side { height: clamp(13rem, 45vw, 19rem); border-bottom: 1px solid var(--ink); }
+#plan { border: 1px solid var(--ink); }
+.controls { display: flex; gap: 0.75rem; align-items: center; }
+.controls input { flex: 1; min-width: 0; height: 2.75rem; accent-color: var(--cold); }
+.clock { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5rem; text-align: right; }
+.card { border: 2px solid var(--ink); padding: 0.25rem 1rem 1rem; margin-top: 0.75rem; }
+.card h2 { margin-top: 0.5rem; border-top: 1px solid var(--ink); border-bottom: 0; padding-top: 0.5rem; }
+.card p { margin: 0.4rem 0; }
+.minutes span + span { font-size: 1.4rem; }
+.print-only { display: none; }
+details { margin-top: 1.5rem; }
+dt { font-weight: 700; }
+dd { margin: 0 0 0.75rem; }
+footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5rem; font-size: 0.925rem; }
+@media print {
+  :root { --paper: #fff; --ink: #000; --soft: #222; --frost: #000; }
+  body { padding: 0; }
+  header button, .controls, figure, button, details, main > h2, .reading { display: none; }
+  .print-only { display: block; }
+}

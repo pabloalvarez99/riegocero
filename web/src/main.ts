@@ -1,0 +1,276 @@
+import "./style.css";
+import { drawPlan, drawSide, sample } from "./draw.ts";
+import { compass, num, t, type Key, type Lang } from "./i18n.ts";
+import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
+import { bestTransect } from "./transect.ts";
+import { rangeText, type Irrigation } from "./water.ts";
+
+interface Data {
+  scene: Scene;
+  dem: Int16Array;
+  result: NightResult;
+  water: Irrigation | null;
+  invented: boolean;
+}
+
+/** Frost probability from which the page names an hour. */
+const ALERT = 0.3;
+
+const app = document.querySelector<HTMLElement>("#app")!;
+const langButton = document.querySelector<HTMLButtonElement>("#lang")!;
+
+function saved(): Lang {
+  try {
+    const l = localStorage.getItem("lang");
+    if (l === "es" || l === "en") return l;
+  } catch {
+    // Storage can be blocked; the browser language still works.
+  }
+  return navigator.language.startsWith("es") ? "es" : "en";
+}
+
+let lang = saved();
+let data: Data | null = null;
+
+async function load(): Promise<Data | null> {
+  // Invented data exists only in the development server, never in a build.
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
+    const f = await import("./dev/fixture.ts");
+    return { ...f.fixture(), water: f.irrigationFixture(), invented: true };
+  }
+  // No real scene is published yet: datos delivers it and the engines compute it.
+  return null;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+let stop = () => {};
+
+function render(): void {
+  stop();
+  document.documentElement.lang = lang === "es" ? "es-CL" : "en";
+  langButton.textContent = lang === "es" ? "English" : "Español";
+  const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
+  app.replaceChildren(el("h1", tr("tagline")));
+  if (!data) {
+    app.append(el("p", tr("noData")), official());
+    return;
+  }
+  const { scene, dem, result, water } = data;
+  app.append(el("p", tr(data.invented ? "invented" : "replay"), data.invented ? "banner" : "soft"));
+
+  app.append(el("p", `${tr("night")} ${day(scene.night)} · ${scene.name}`, "soft"));
+  const from = frostFrom(result, ALERT);
+  const verdict = el("p", from === null ? tr("noRisk") : tr("risk", { t: clock(from) }), from === null ? "verdict" : "verdict frost");
+  app.append(card(verdict, water, scene.night), el("h2", tr("theNight")));
+
+  const reading = el("div", "", "reading");
+  const big = el("p", "", "big");
+  const detail = el("div");
+  const where = el("p");
+  const margin = el("p");
+  const chance = el("p");
+  const measured = el("p", "", "soft");
+  detail.append(where, margin, chance, measured);
+  reading.append(big, detail);
+
+  const side = el("canvas");
+  side.id = "side";
+  side.setAttribute("role", "img");
+  const sideText = el("figcaption");
+  const sideFig = el("figure");
+  sideFig.append(side, sideText);
+
+  const controls = el("div", "", "controls");
+  const play = el("button", tr("play"));
+  play.type = "button";
+  const slider = el("input");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = String(result.minutes.length - 1);
+  slider.step = "any";
+  slider.setAttribute("aria-label", tr("hour"));
+  const now = el("span", "", "clock");
+  controls.append(play, slider, now);
+
+  const plan = el("canvas");
+  plan.id = "plan";
+  plan.setAttribute("role", "img");
+  plan.setAttribute("aria-label", tr("plan"));
+  plan.style.aspectRatio = `${scene.grid.nx} / ${scene.grid.ny}`;
+  const planFig = el("figure");
+  const cut = bestTransect(dem, scene.grid.nx, scene.grid.ny, scene.grid.cell_m, scene.parcel.col, scene.parcel.row);
+  planFig.append(
+    plan,
+    el("figcaption", `${tr("plan")} ○ ${tr("parcel")} · □ ${tr("station")}: ${scene.station.name} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`),
+  );
+  app.append(reading, sideFig, controls, planFig);
+
+  const how = el("details");
+  how.append(el("summary", tr("how")), el("p", tr("howText")));
+  app.append(how);
+  if (scene.sources.length) {
+    const list = el("ul");
+    for (const s of scene.sources) {
+      const li = el("li", `${s.what}: `);
+      const a = el("a", s.name);
+      a.href = s.url;
+      li.append(a, ` (${s.licence}, ${s.fetched})`);
+      list.append(li);
+    }
+    const f = el("footer");
+    f.append(el("strong", tr("sources")), list);
+    app.append(f);
+  }
+  app.append(official());
+
+  const parcel = scene.parcel.row * scene.grid.nx + scene.parcel.col;
+  const cells = scene.grid.nx * scene.grid.ny;
+  const lerp = (a: number[], p: number) => {
+    const k = Math.floor(p);
+    const k1 = Math.min(k + 1, a.length - 1);
+    return a[k]! + (a[k1]! - a[k]!) * (p - k);
+  };
+  // Open on the coldest moment, which is what the night is about.
+  let pos = result.p50.indexOf(Math.min(...result.p50));
+  const show = () => {
+    const minute = lerp(result.minutes, pos);
+    const temp = sample(result, parcel, cells, pos);
+    slider.value = String(pos);
+    slider.setAttribute("aria-valuetext", clock(minute));
+    now.textContent = clock(minute);
+    big.textContent = `${num(lang, temp, 0)}°`;
+    where.textContent = `${tr("atParcel")}, ${clock(minute)}`;
+    margin.textContent = tr("margin", { a: num(lang, lerp(result.p10, pos)), b: num(lang, lerp(result.p90, pos)) });
+    chance.textContent = tr("chance", { p: Math.round(lerp(result.pFrost, pos) * 100) });
+    const obs = nearestObs(scene, minute);
+    measured.textContent = obs === null ? tr("unmeasured") : tr("measured", { v: num(lang, obs) });
+    const x = drawSide(side, scene, cut, result, pos, { parcel: tr("parcel") });
+    sideText.textContent = tr("side", { x });
+    side.setAttribute("aria-label", sideText.textContent);
+    drawPlan(plan, scene, dem, cut, result, pos);
+  };
+
+  let frame = 0;
+  let timer = 0;
+  const halt = () => {
+    cancelAnimationFrame(frame);
+    clearInterval(timer);
+    frame = timer = 0;
+    play.textContent = tr("play");
+  };
+  play.addEventListener("click", () => {
+    if (frame || timer) return halt();
+    play.textContent = tr("pause");
+    const end = Number(slider.max);
+    if (pos >= end) pos = 0;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // One still picture per step instead of continuous movement.
+      pos = Math.floor(pos);
+      show();
+      timer = window.setInterval(() => {
+        pos = Math.min(end, pos + 3);
+        show();
+        if (pos >= end) halt();
+      }, 1500);
+      return;
+    }
+    let last = performance.now();
+    const tick = (ms: number) => {
+      pos = Math.min(end, pos + ((ms - last) / 12000) * end);
+      last = ms;
+      show();
+      if (pos >= end) halt();
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  });
+  slider.addEventListener("input", () => {
+    halt();
+    pos = Number(slider.value);
+    show();
+  });
+  const resize = new ResizeObserver(show);
+  resize.observe(side);
+  const theme = matchMedia("(prefers-color-scheme: dark)");
+  theme.addEventListener("change", show);
+  stop = () => {
+    halt();
+    resize.disconnect();
+    theme.removeEventListener("change", show);
+  };
+}
+
+/** The one thing to read, and the one thing that prints: frost hour and watering minutes. */
+function card(verdict: HTMLElement, w: Irrigation | null, night: string): HTMLElement {
+  const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
+  const box = el("section", "", "card");
+  box.append(verdict);
+  if (w) {
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", w.crop, "soft"));
+    if (w.minutes) {
+      const p = el("p", "", "minutes");
+      p.append(el("span", rangeText(w.minutes), "big"), " ", el("span", tr("minutes")));
+      box.append(p);
+    } else {
+      box.append(el("p", tr("noSystem"), "verdict"));
+    }
+    box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
+    if (w.missing.length) {
+      const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
+      box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));
+    }
+  }
+  // Printed on paper the card must still say what night it is about.
+  box.append(el("p", `${tr("night")} ${day(night)}`, "print-only"));
+  const print = el("button", tr("print"));
+  print.type = "button";
+  print.addEventListener("click", () => window.print());
+  box.append(print);
+  return box;
+}
+
+function day(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === "es" ? "es-CL" : "en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function official(): HTMLElement {
+  const p = el("p", "", "soft");
+  const a = el("a", t(lang, "official"));
+  a.href = "https://www.meteochile.gob.cl/";
+  p.append(a);
+  return p;
+}
+
+langButton.addEventListener("click", () => {
+  lang = lang === "es" ? "en" : "es";
+  try {
+    localStorage.setItem("lang", lang);
+  } catch {
+    // The choice just lasts for this visit.
+  }
+  render();
+});
+
+load().then(
+  (d) => {
+    data = d;
+    render();
+  },
+  () => app.replaceChildren(el("p", t(lang, "loadError"))),
+);
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  // Without it the page still works; it just needs signal next time.
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
