@@ -45,6 +45,19 @@ Open-Meteo day-ahead forecasts, winters 2024 to 2026). The observations are not 
 - The test is run once, with the engine as committed at that moment. No station or night is removed
   afterwards. Whatever it says is published.
 
+## Changes before the run
+
+Made on 2026-12-29, with nothing of these stations read.
+
+- The corrected physics needs forecast sunshine: those files were added to the fingerprint and
+  none of the earlier ones changed.
+- A second rival joins the rule: the common forecast moved to the station's height by the standard
+  lapse rate, 6.5 C per km, with nothing fitted. Warnings need ours to beat **both** rivals, each
+  with the whole 95% interval above zero.
+- A second sealed test over 12 of these 17 stations was committed separately (76ab9f1) without
+  knowing of this one, and withdrawn (006f457). Its files were downloaded, never read or run, and
+  deleted. This is the only final test.
+
 ## How to run it
 
 After the engine is finished and judged good enough on the earlier stations:

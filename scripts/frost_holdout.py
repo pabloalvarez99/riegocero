@@ -9,6 +9,7 @@ the SHA-256 of every file, before any of those files was read.
 
     frost_holdout.py fetch    choose the stations and download them
     frost_holdout.py seal     write the station list and the fingerprint
+    frost_holdout.py add-sunshine  the forecast sunshine, added to the seal
     frost_holdout.py check    the files are still the sealed ones
     RIEGOCERO_DATA=data/holdout verify_frost.py prepare   (then station_nights)
     frost_holdout.py judge    once
@@ -70,6 +71,30 @@ def fetch():
                           and (HOLDOUT / "ceaza" / s["code"] / f"ta-{y}.json").exists()
                           for y in vf.YEARS)]
     print("incomplete:", missing)
+
+
+def add_sunshine():
+    """The forecast sunshine the corrected physics needs: more files, none replaced."""
+    import urllib.parse
+
+    import fetch_frost as ff
+    for station in json.loads((HOLDOUT / "stations.json").read_text()):
+        for year in ff.FORECAST_YEARS:
+            query = urllib.parse.urlencode(dict(
+                latitude=station["lat"], longitude=station["lon"], timezone="GMT",
+                hourly="shortwave_radiation_previous_day1",
+                start_date=f"{year}-{ff.SEASON[0]}", end_date=f"{year}-{ff.SEASON[1]}"))
+            ff.get(f"{ff.FORECAST}?{query}",
+                   HOLDOUT / "forecast" / f"{station['code']}-{year}-solar.json", pause=2.0)
+    sealed = dict(line.split("  ")[::-1] for line in MANIFEST.read_text().splitlines())
+    now = files()
+    changed = [name for name, h in sealed.items() if now.get(name) != h]
+    added = sorted(set(now) - set(sealed))
+    if changed or not all(name.endswith("-solar.json") for name in added):
+        sys.exit(f"refused: changed {changed[:3]}")
+    with MANIFEST.open("a") as manifest:
+        manifest.writelines(f"{now[name]}  {name}\n" for name in added)
+    print(len(added), "files added to the seal")
 
 
 def files():
@@ -135,11 +160,19 @@ def judge():
             low[here] = estimate[here]
         scores[label], lows[label] = odds, low
 
+    # The forecast taken to the station's height by the standard lapse rate: nothing fitted.
+    alt = {s["code"]: s["alt"] for s in json.loads((HOLDOUT / "stations.json").read_text())}
+    reference = {code: vf.forecast(code)[1] for code in np.unique(t["code"])}
+    lift = np.array([alt[c] - reference[c] for c in t["code"]])
+    moved = vf.minimum(t["air"] - 0.0065 * lift, index, count)
+    scores["forecast at station height"], lows["forecast at station height"] = -moved, moved
+
     total = int(frost.sum())
     one = np.ones(count)
     caught = {n: int(fv.hits_at(s, frost, fv.ALLOWED, one)) for n, s in scores.items()}
-    rival = "forecast + its usual error"
-    bounds = fv.interval(scores["ours"], scores[rival], frost, dates, fv.ALLOWED) if total else [0, 0]
+    rivals = ["forecast + its usual error", "forecast at station height"]
+    bounds = {r: fv.interval(scores["ours"], scores[r], frost, dates, fv.ALLOWED) if total else [0, 0]
+              for r in rivals}
     enough = total >= MINIMUM_FROSTS
     false_allowed = int(fv.ALLOWED * (count - total))
     engine = subprocess.run(["git", "log", "-1", "--format=%h", "--", "crates/frost"],
@@ -151,17 +184,18 @@ def judge():
         "frost_nights": total,
         "caught_at_5_percent_false_alarms": caught,
         "false_alarms_allowed": false_allowed,
-        "difference_interval": bounds,
+        "difference_intervals": bounds,
         "night_min_mae_c": {n: float(np.mean(np.abs(v - observed))) for n, v in lows.items()},
         "enough_frosts_to_tell": enough,
-        "warnings_allowed": bool(enough and caught["ours"] > caught[rival] and bounds[0] > 0),
+        "warnings_allowed": bool(enough and all(caught["ours"] > caught[r] and bounds[r][0] > 0
+                                               for r in rivals)),
     }
     result_file.write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps(result, indent=1))
 
 
 if __name__ == "__main__":
-    step = {"fetch": fetch, "seal": seal, "check": check, "judge": judge}
+    step = {"fetch": fetch, "seal": seal, "add-sunshine": add_sunshine, "check": check, "judge": judge}
     if len(sys.argv) != 2 or sys.argv[1] not in step:
         sys.exit(__doc__)
     step[sys.argv[1]]()
