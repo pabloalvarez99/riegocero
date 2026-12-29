@@ -202,6 +202,21 @@ function forecastKey(d: Data): string {
   return d.own ? `forecast:${d.scene.id}` : `forecast:${d.scene.id}:example`;
 }
 
+/**
+ * Who a figure is asked for: the parcel (its comuna, its corners or the example), the crop and
+ * what was said about it, and the date there. An answer asked for someone else is thrown away.
+ */
+function who(d: Data): string {
+  const parcel = d.quick ? d.quick.comuna.slice(0, 2) : (d.plot?.corners ?? "example");
+  return JSON.stringify([parcel, (d.quick ?? d.plot ?? d.example)?.irrigation, todayOf(d)]);
+}
+
+/** Takes the figure off the screen while another is on its way. */
+function blankFigure(): void {
+  const box = app.querySelector(".today .card");
+  if (box?.querySelector(".minutes")) box.replaceChildren(el("p", t(lang, "needForecast"), "verdict"));
+}
+
 /** The clock of the parcel on screen. */
 function zoneOf(d: Data): string {
   if (!d.quick && !d.plot) return zoneAt(d.example?.day.latitude_deg ?? -33, -71);
@@ -224,13 +239,15 @@ function ground(d: Data): { lat: number; lon: number; elevation_m: number } {
 
 async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const ticket = ++asked;
+  const wanted = who(d);
+  const stale = () => ticket !== asked || who(d) !== wanted || f.date !== todayOf(d);
   const g = ground(d);
   const here = { latitude_deg: g.lat, elevation_m: g.elevation_m };
   const day = { ...f.day, ...here };
   const mine = d.plot ?? d.quick;
   if (!mine) {
     const water = await computeWater(f.date, { day, irrigation: d.example!.irrigation });
-    if (ticket === asked) d.today = { water, asked: new Date(f.asked) };
+    if (!stale()) d.today = { water, asked: new Date(f.asked) };
     return;
   }
   // No figure over an unanswered card, or over days nobody has told us about.
@@ -253,7 +270,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   // No waiting for rain on top of a watering nobody confirmed.
   const rain_chance_pct = mayWait(ledger, f.date) ? (day.rain_chance_pct ?? null) : 0;
   const water = await computeWater(f.date, { day: { ...day, rain_chance_pct }, irrigation });
-  if (ticket !== asked) return;
+  if (stale()) return;
   const history = ledger.log.some((e) => e.date < f.date);
   const noRain = missingRain(ledger, past, f.date);
   const rainWhen = !history && answered.days_since_irrigation > 2 && answered.rain_mm > 5;
@@ -280,6 +297,7 @@ function forgetLedger(d: Data): void {
 async function askToday(d: Data): Promise<void> {
   const g = ground(d);
   const key = forecastKey(d);
+  const wanted = who(d);
   const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(String(response.status));
   const answer: unknown = await response.json();
@@ -288,8 +306,8 @@ async function askToday(d: Data): Promise<void> {
     past: pastWeather(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
     asked: Date.now(),
   };
-  // The farmer may have drawn or deleted a parcel while the answer was on its way.
-  if (forecastKey(d) !== key) return;
+  // The parcel, the crop or the day may have changed while the answer was on its way.
+  if (who(d) !== wanted) return;
   write(key, JSON.stringify(forecast));
   await applyForecast(d, forecast);
 }
@@ -529,6 +547,7 @@ function todaySection(d: Data): HTMLElement {
       if (!saved || saved.irrigation.crop !== q.irrigation.crop || saved.comuna[0] !== q.comuna[0]) forgetLedger(d);
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
+      blankFigure();
       await useQuick(d, q).catch(() => {});
       await askToday(d);
       render();
@@ -722,6 +741,8 @@ function todayForm(d: Data): HTMLElement {
     plot.irrigation = { ...plot.irrigation, days_since_irrigation: value("today-days"), rain_mm: value("today-rain") };
     // What the farmer says now replaces the record.
     forgetLedger(d);
+    delete d.today;
+    blankFigure();
     write(d.quick ? "quick" : `plot:${d.scene.id}`, JSON.stringify(plot));
     try {
       await askToday(d);
@@ -762,6 +783,7 @@ function refresh(d: Data, button: HTMLButtonElement): void {
   button.disabled = true;
   const kept = readForecast(read(forecastKey(d)), new Date(), zoneOf(d));
   delete d.today;
+  blankFigure();
   (kept ? applyForecast(d, kept) : askToday(d)).then(
     () => {
       render();
