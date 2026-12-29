@@ -1,4 +1,5 @@
 import "./style.css";
+import { soilCheck } from "./soilcheck.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
@@ -446,7 +447,7 @@ function todaySection(d: Data): HTMLElement {
       const box = el("section", "", "card");
       box.append(verdict);
       if (d.expired) box.append(el("p", tr("expired")));
-      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
+      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"), soilCheck(lang));
       if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
         again.type = "button";
@@ -638,6 +639,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
+    box.append(soilCheck(lang));
     const s = w.setup;
     const system = w.system ? tr(`system_${w.system}` as Key) : "";
     const q = kind === "today" ? data?.quick : undefined;

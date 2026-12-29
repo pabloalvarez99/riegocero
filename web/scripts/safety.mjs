@@ -44,12 +44,13 @@ const failures = [];
 let checked = 0;
 try {
   let port;
-  for (let i = 0; i < 200 && !port; i++) {
+  for (let i = 0; i < 600 && !port; i++) {
     await wait(100);
     try {
       port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
     } catch {}
   }
+  if (!port) throw new Error("Chromium did not start within 60 s");
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
@@ -59,7 +60,7 @@ try {
     new Promise((resolve, reject) => {
       pending.set(++id, resolve);
       ws.send(JSON.stringify({ id, method, params }));
-      setTimeout(() => reject(new Error(`${method} did not answer`)), 30_000).unref();
+      setTimeout(() => reject(new Error(`${method} did not answer: ${String(params.expression ?? params.url ?? "").slice(0, 120)}`)), 60_000).unref();
     });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
@@ -81,6 +82,12 @@ try {
     }
     throw new Error(`the page never showed ${what}`);
   };
+  // Page.navigate answers before the new page is there; a marker tells the old one apart.
+  const open = async () => {
+    await run("window.__old = true");
+    await send("Page.navigate", { url });
+    await until("!window.__old && document.readyState === 'complete'", "a new page");
+  };
   await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }] });
   await send("Network.enable");
   await send("Network.setBypassServiceWorker", { bypass: true });
@@ -94,7 +101,7 @@ try {
     quick: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4));
-      await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('Ovalle')", "the reader's figure");
+      await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the reader's figure");
     },
     "too-small": async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
@@ -108,10 +115,9 @@ try {
       for (const [scene, reach] of Object.entries(scenes)) {
         await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
         await send("Page.bringToFront");
-        await send("Page.navigate", { url });
-        await until("document.readyState === 'complete'", "itself");
+        await open();
         await run(`localStorage.clear(); localStorage.setItem('lang', '${lang}')`);
-        await send("Page.navigate", { url });
+        await open();
         await until(`document.documentElement.lang.startsWith('${lang}') && !!document.querySelector('.today')`, "today");
         await reach();
         for (const w of warnings.filter((w) => w.scenes.includes(scene))) {
