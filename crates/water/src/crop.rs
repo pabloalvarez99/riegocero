@@ -214,7 +214,7 @@ pub const CROPS: &[Crop] = &[
     crop(
         "maize",
         "Maize, Field (grain)",
-        [0.30, 1.20, 0.35],
+        [0.30, 1.20, 0.60],
         2.0,
         1.0,
         0.55,
@@ -227,8 +227,7 @@ pub const CROPS: &[Crop] = &[
         1.5,
         0.8,
         0.50,
-    )
-    .within(1.00, 1.10),
+    ),
     crop(
         "dry_bean",
         "Beans, dry and Pulses",

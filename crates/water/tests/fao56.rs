@@ -423,7 +423,7 @@ fn a_still_day_is_computed_with_half_a_metre_a_second_of_wind() {
 #[test]
 fn small_farm_crops_hold_the_printed_values() {
     for (id, kc, height, root, p) in [
-        ("maize", [0.30, 1.20, 0.35], 2.0, 1.0, 0.55),
+        ("maize", [0.30, 1.20, 0.60], 2.0, 1.0, 0.55),
         ("sweet_corn", [0.30, 1.15, 1.05], 1.5, 0.8, 0.50),
         ("dry_bean", [0.40, 1.15, 0.35], 0.4, 0.6, 0.45),
         ("green_bean", [0.50, 1.05, 0.90], 0.4, 0.5, 0.45),

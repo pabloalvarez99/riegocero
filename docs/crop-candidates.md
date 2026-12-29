@@ -29,7 +29,7 @@ group line), root depth (lower end) and depletion from table 22 (pp. 163-164). P
 
 | id | Table 12 row | Kc initial / mid / end | Height, m | Root, m | p |
 |---|---|---|---|---|---|
-| maize | Maize, field (grain) | 0.30 / 1.20 / 0.35 (1) | 2.0 | 1.0 | 0.55 |
+| maize | Maize, field (grain) | 0.30 / 1.20 / 0.60 (1) | 2.0 | 1.0 | 0.55 |
 | sweet_corn | Maize, sweet | 0.30 / 1.15 / 1.05 | 1.5 | 0.8 | 0.50 |
 | dry_bean | Beans, dry and pulses | 0.40 / 1.15 / 0.35 | 0.4 | 0.6 | 0.45 |
 | green_bean | Beans, green | 0.50 / 1.05 / 0.90 | 0.4 | 0.5 | 0.45 |
@@ -38,9 +38,10 @@ group line), root depth (lower end) and depletion from table 22 (pp. 163-164). P
 | squash | Pumpkin, winter squash | 0.50 / 1.00 / 0.80 | 0.4 | 1.0 | 0.35 |
 | zucchini | Squash, zucchini | 0.50 / 0.95 / 0.75 | 0.3 | 0.6 | 0.50 |
 
-(1) The table gives 0.60 or 0.35 at the end by grain moisture; 0.35, dried in the field, is used. For maize the
-mid-season value is kept within the [CNR range](https://www.cnr.gob.cl/?mdocs-file=7846), 1.00 to 1.10. The CNR lists
-none of the others. No figure measured in Chile was looked for beyond that.
+(1) Table 12, note 11: 0.60 for harvest at high grain moisture, 0.35 after complete drying in the field. Nothing says
+which is usual here, so the one that asks for more water is used. For grain maize the mid-season value is kept within
+the [CNR range](https://www.cnr.gob.cl/?mdocs-file=7846), 1.00 to 1.10. That list says only "Maíz", so it is not
+applied to sweet corn. It lists none of the others. No figure measured in Chile was looked for beyond that.
 
 ## Left out
 
