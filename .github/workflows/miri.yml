@@ -1,0 +1,17 @@
+# Once a day on main, and by hand. It informs; nothing waits for it.
+name: miri
+on:
+  schedule:
+    - cron: '40 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  miri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: ./scripts/miri.sh
+      # And it can still fail: an out-of-bounds read planted on purpose.
+      - run: ./scripts/miri.sh planted
