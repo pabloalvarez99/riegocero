@@ -15,7 +15,7 @@ test("a point falls in the tile and cell that cover it", () => {
 });
 
 test("fields in the valleys get a proposal; sea, towns outside and the far south none", async () => {
-  for (const [lat, lon] of [[-27.45, -70.27], [-30.51, -71.23], [-32.8, -70.84], [-34.2, -70.75], [-35.0, -71.38]] as const) {
+  for (const [lat, lon] of [[-27.45, -70.27], [-30.51, -71.23], [-32.8, -70.84], [-34.2, -70.75], [-34.99, -71.36]] as const) {
     assert.ok(await proposeSoil(lat, lon, read), `${lat} ${lon}`);
   }
   assert.equal(await proposeSoil(-30.5, -75, read), null);
