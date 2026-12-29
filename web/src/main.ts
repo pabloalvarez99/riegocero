@@ -4,7 +4,7 @@ import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
 import { cardText, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
-import { dose, turnsText } from "./turns.ts";
+import { tooSmall, turnsText } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
@@ -555,11 +555,13 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   box.append(verdict);
   if (w) {
     box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr(kind === "today" ? "yourExample" : "example")}`, "soft"));
-    const now = dose(w);
-    if (now.minutes) {
+    const short = tooSmall(lang, w);
+    if (short) {
+      box.append(el("p", short, "verdict frost"));
+    } else if (w.minutes) {
       const p = el("p", "", "minutes");
-      const run = duration(now.minutes);
-      const unit = now.partial ? `${tr(run.unit)} ${tr("onlyToday")}` : tr(run.unit);
+      const run = duration(w.minutes);
+      const unit = w.partial ? `${tr(run.unit)} ${tr("onlyToday")}` : tr(run.unit);
       p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", unit));
       box.append(p);
     } else {
@@ -573,10 +575,10 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
       box.append(el("p", tr("setup_emitters", v)));
     }
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
-    if (now.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, now.gross_mm.low)}–${num(lang, now.gross_mm.high)}` })));
+    if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
     // Only the farmer's own parcel has a form to ask again with.
-    if (kind === "today" && now.partial) box.append(el("p", tr("askTomorrow")));
+    if (kind === "today" && w.partial) box.append(el("p", tr("askTomorrow")));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));

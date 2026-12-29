@@ -16,11 +16,12 @@ use riegocero_water::{Crop, Day, Flow, Request, Soil, Stage, System, plan};
 pub const WATER_IN: usize = 20;
 
 /// Output slots of [`water`]: gross low, mid, high (mm); minutes low, mid, high; ET0 mid;
-/// ETc mid; split (0 or 1); missing as a bit set in the order of [`MISSING`];
-/// fewest and most irrigations to divide the dose into; days between irrigations
-/// from now on; demand cut to what the root zone holds (0 or 1).
-/// Gross depth and minutes are NaN when they cannot be known.
-pub const WATER_OUT: usize = 14;
+/// ETc mid; pulses to divide today's water into; missing as a bit set in the
+/// order of [`MISSING`]; fits in a day (0 or 1); demand cut to what the root
+/// zone holds (0 or 1); shortfall larger than today's water (0 or 1);
+/// Kc mid; net mm put back today, mid; efficiency mid (NaN without a system);
+/// net mm short, mid.
+pub const WATER_OUT: usize = 17;
 
 /// Names of the bits of the last output slot.
 pub const MISSING: [&str; 6] = ["humidity", "wind", "solar", "system", "flow", "soil"];
@@ -140,11 +141,14 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         m2,
         result.et0_mm.mid,
         result.etc_mm.mid,
-        f64::from(u8::from(result.split)),
+        f64::from(result.pulses),
         f64::from(missing),
-        f64::from(result.turns.0),
-        f64::from(result.turns.1),
-        f64::from(result.interval_days),
+        f64::from(u8::from(result.fits)),
         f64::from(u8::from(result.capped)),
+        f64::from(u8::from(result.partial)),
+        result.kc.mid,
+        result.today_mm.mid,
+        result.efficiency.unwrap_or(f64::NAN),
+        result.net_mm.mid,
     ])
 }

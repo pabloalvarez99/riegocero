@@ -20,17 +20,23 @@ export interface Irrigation {
     mm_per_hour: number | null;
     days_since_irrigation: number;
   };
-  /** Null when the irrigation system is unknown. */
+  /** Today's water. Null when the irrigation system is unknown. */
   gross_mm: Range | null;
   minutes: Range | null;
-  /** The dose may not fit at once: `turns.high` is more than 1. */
-  split: boolean;
-  /** Fewest and most irrigations to divide the dose into, depending on the soil. */
-  turns: { low: number; high: number };
-  /** Longest wait between irrigations from now on, days. */
-  interval_days: number;
+  /** Runs to divide today's water into; 0 when nothing is needed. */
+  pulses: number;
+  /** False when the system cannot give today's water within a day. */
+  fits: boolean;
   /** The demand was cut to what the root zone can have lost. */
   capped: boolean;
+  /** The shortfall is larger than today's water. */
+  partial: boolean;
+  /** The account behind the figure, central values: crop coefficient, net water
+   * put back today, application efficiency and net water short. */
+  kc: number;
+  net_mm: number;
+  efficiency: number | null;
+  short_mm: number;
   missing: string[];
 }
 

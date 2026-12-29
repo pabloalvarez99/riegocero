@@ -111,6 +111,10 @@ impl Soil {
     }
 }
 
+/// Shortest wait counted between two pulses, minutes. A choice of ours: time for
+/// the water to spread and the roots to draw on it.
+pub const PULSE_GAP_MIN: f64 = 60.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Request {
     pub day: Day,
@@ -134,9 +138,12 @@ pub struct Plan {
     pub etc_mm: Range,
     /// Water the root zone is short of, mm.
     pub net_mm: Range,
-    /// Water to apply, mm. `None` without a system.
+    /// Water to apply today, mm. `None` without a system. When the shortfall
+    /// does not fit in the wetted soil this is one day's use, and no figure in
+    /// the range is below the central use.
     pub gross_mm: Option<Range>,
-    /// `None` without a system and a flow.
+    /// Today's running time, all pulses together. `None` without a system and
+    /// a flow.
     pub minutes: Option<Range>,
     /// Water the roots can use before the crop suffers, mm.
     pub raw_mm: Range,
@@ -145,17 +152,21 @@ pub struct Plan {
     /// this to a drip system is an approximation: table 20 is given by FAO-56
     /// for evaporation.
     pub store_mm: Range,
-    /// Fewest and most irrigations to divide the central dose into, from the
-    /// largest and the smallest store. Both are 0 when nothing is needed.
-    pub turns: (u32, u32),
-    /// Longest wait between irrigations from now on, days, with the smallest
-    /// store.
-    pub interval_days: u32,
+    /// Net water put back today, mm: `gross_mm` before the system's losses.
+    pub today_mm: Range,
+    /// Central application efficiency of the system.
+    pub efficiency: Option<f64>,
+    /// Runs to divide today's water into, so that none leaves more in the soil
+    /// than the smallest store. 0 when nothing is needed.
+    pub pulses: u32,
+    /// The shortfall is larger than what is applied today.
+    pub partial: bool,
+    /// False when the pulses, with `PULSE_GAP_MIN` between them, do not fit in
+    /// 24 hours at this flow: the system cannot keep up with the crop.
+    pub fits: bool,
     /// The demand added up to more than the root zone can have lost, and was cut
     /// to that (equation 86).
     pub capped: bool,
-    /// The central dose may not fit at once: `turns.1` is more than 1.
-    pub split: bool,
     pub missing: Vec<Missing>,
 }
 
@@ -243,12 +254,39 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         high: short(etc_mm.high),
     };
 
+    let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
+    let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
+    let store_mm = Range {
+        low: raw_mm.low * wet_low,
+        mid: raw_mm.mid * (wet_low + wet_high) / 2.0,
+        high: raw_mm.high * wet_high,
+    };
+    // A shortfall that does not fit cannot be made up at once, but today's use
+    // still has to go in, in as many pulses as the soil needs.
+    let whole = net_mm.mid <= store_mm.low;
+    let today = if whole {
+        net_mm
+    } else {
+        let use_today = etc_mm.mid.min(net_mm.mid);
+        Range {
+            low: use_today,
+            mid: use_today,
+            high: etc_mm.high.min(net_mm.high),
+        }
+    };
+    let partial = net_mm.mid > today.mid;
+
     let gross_mm = request.system.map(|system| {
         let efficiency = system.efficiency();
         Range {
-            low: net_mm.low / efficiency.high,
-            mid: net_mm.mid / efficiency.mid,
-            high: net_mm.high / efficiency.low,
+            low: today.low
+                / if whole {
+                    efficiency.high
+                } else {
+                    efficiency.mid
+                },
+            mid: today.mid / efficiency.mid,
+            high: today.high / efficiency.low,
         }
     });
     if request.system.is_none() {
@@ -267,16 +305,10 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     if request.soil.is_none() {
         missing.push(Missing::Soil);
     }
-    let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
-    let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
-    let store_mm = Range {
-        low: raw_mm.low * wet_low,
-        mid: raw_mm.mid * (wet_low + wet_high) / 2.0,
-        high: raw_mm.high * wet_high,
-    };
-    let turns_of = |store: f64| (net_mm.mid / store).ceil() as u32;
-    let turns = (turns_of(store_mm.high), turns_of(store_mm.low));
-    let interval_days = (store_mm.low / etc_mm.mid).floor().clamp(1.0, 60.0) as u32;
+    let pulses = (today.high / store_mm.low).ceil() as u32;
+    let fits = minutes.is_none_or(|m| {
+        m.high + f64::from(pulses.saturating_sub(1)) * PULSE_GAP_MIN <= 24.0 * 60.0
+    });
 
     Ok(Plan {
         et0_mm,
@@ -287,10 +319,12 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         minutes,
         raw_mm,
         store_mm,
-        turns,
-        interval_days,
+        today_mm: today,
+        efficiency: request.system.map(|s| s.efficiency().mid),
+        pulses,
+        partial,
+        fits,
         capped,
-        split: turns.1 > 1,
         missing,
     })
 }

@@ -152,16 +152,6 @@ fn light_rain_is_ignored_and_heavy_rain_cancels() {
 }
 
 #[test]
-fn large_doses_on_small_stores_are_split() {
-    let mut r = request();
-    r.days_since_irrigation = 30;
-    r.soil = Some(Soil::Sand);
-    assert!(plan(&r).unwrap().split);
-    r.days_since_irrigation = 1;
-    assert!(!plan(&r).unwrap().split);
-}
-
-#[test]
 fn nonsense_is_rejected() {
     let mut r = request();
     r.day.tmax_c = 0.0;
@@ -176,8 +166,10 @@ fn nonsense_is_rejected() {
 
 /// The page's test parcel on 2026-12-28, worked by hand from the FAO-56
 /// equations with the forecast it was given: ET0 6.24, Kc 0.847, three days
-/// make 15.87 mm net, and at 0.95 and 0.90 efficiency 16.70 and 17.63 mm. The
-/// high end takes the tabulated Kc 0.85 and 0.70 efficiency: 22.75 mm. Which 4 L/h emitters on a 1 by 3 m grid give in 12.5 to 17 hours.
+/// make 15.87 mm net. That does not fit under drip emitters, so today takes one
+/// day's use: 5.29 mm net, 5.87 mm at 0.90 efficiency, and at most
+/// 0.85 x 6.24 / 0.70 = 7.58 mm. 4 L/h emitters on a 1 by 3 m grid give that in
+/// 4.4 to 5.7 hours.
 fn december() -> Request {
     let mut r = request();
     r.day = Day {
@@ -210,28 +202,76 @@ fn the_engine_matches_the_hand_calculation() {
     assert!((p.kc.mid - 0.847).abs() < 0.001, "{}", p.kc.mid);
     assert!((p.net_mm.mid - 15.87).abs() < 0.02, "{}", p.net_mm.mid);
     let gross = p.gross_mm.unwrap();
-    assert!((gross.low - 16.70).abs() < 0.05 && (gross.high - 22.75).abs() < 0.05);
+    assert!((gross.low - 5.87).abs() < 0.02, "{}", gross.low);
+    assert!((gross.high - 7.58).abs() < 0.02, "{}", gross.high);
     let minutes = p.minutes.unwrap();
-    assert!((minutes.low / 60.0 - 12.53).abs() < 0.03);
-    assert!((minutes.high / 60.0 - 17.06).abs() < 0.03);
+    assert!((minutes.low / 60.0 - 4.41).abs() < 0.03);
+    assert!((minutes.high / 60.0 - 5.69).abs() < 0.03);
+}
+
+/// Whatever the soil, a farmer behind on water is never told to apply less than
+/// the crop uses in a day, and no pulse leaves more than the wetted soil holds.
+#[test]
+fn todays_water_covers_todays_use_on_every_soil_and_system() {
+    let soils = [
+        None,
+        Some(Soil::Sand),
+        Some(Soil::LoamySand),
+        Some(Soil::SandyLoam),
+        Some(Soil::Loam),
+        Some(Soil::SiltLoam),
+        Some(Soil::ClayLoam),
+        Some(Soil::Clay),
+    ];
+    let systems = [
+        System::Drip,
+        System::Micro,
+        System::Sprinkler,
+        System::Furrow,
+    ];
+    for soil in soils {
+        for system in systems {
+            for days in [1, 3, 10, 30] {
+                let mut r = december();
+                (r.soil, r.system, r.days_since_irrigation) = (soil, Some(system), days);
+                let p = plan(&r).unwrap();
+                let gross = p.gross_mm.unwrap();
+                let pulses = f64::from(p.pulses);
+                let at = format!("{soil:?} {system:?} {days}: {gross:?} in {pulses}");
+                assert!(gross.low >= p.etc_mm.mid.min(p.net_mm.mid) - 1e-9, "{at}");
+                let most_net = if p.partial {
+                    p.etc_mm.high
+                } else {
+                    p.net_mm.high
+                };
+                assert!(most_net / pulses <= p.store_mm.low + 1e-9, "{at}");
+            }
+        }
+    }
 }
 
 #[test]
-fn a_dose_the_roots_cannot_hold_is_divided() {
-    let p = plan(&december()).unwrap();
-    // Unknown soil under drip: from one irrigation (deep clay) to four (sand).
-    assert_eq!(p.turns, (1, 4), "{:?} {:?}", p.store_mm, p.net_mm);
-    assert!(p.split);
-    assert!(p.net_mm.mid / f64::from(p.turns.1) <= p.store_mm.low);
-    assert!(p.net_mm.mid / f64::from(p.turns.1 - 1) > p.store_mm.low);
-    assert_eq!(p.interval_days, 1);
-
-    // A sprinkler on loam wets everything: the same dose fits at once.
+fn sand_takes_the_days_use_in_pulses() {
     let mut r = december();
-    r.system = Some(System::Sprinkler);
-    r.soil = Some(Soil::Loam);
+    r.soil = Some(Soil::Sand);
     let p = plan(&r).unwrap();
-    assert_eq!((p.turns, p.split), ((1, 1), false));
+    assert_eq!((p.pulses, p.partial, p.fits), (2, true, true), "{p:?}");
+    // The case reported: drip on sand must give at least 5.29 / 0.90 mm.
+    assert!(p.gross_mm.unwrap().low >= p.etc_mm.mid / 0.90 - 1e-9);
+}
+
+#[test]
+fn a_system_too_small_for_the_day_is_said_to_be_so() {
+    let mut r = december();
+    r.flow = Some(Flow::Emitters {
+        litres_per_hour: 1.0,
+        emitter_spacing_m: 2.0,
+        line_spacing_m: 5.0,
+    });
+    let p = plan(&r).unwrap();
+    // 0.1 mm/h: more than two days of running for one day's use.
+    assert!(!p.fits);
+    assert!(p.minutes.unwrap().low > 24.0 * 60.0);
 }
 
 #[test]
@@ -252,5 +292,5 @@ fn nothing_needed_means_no_irrigations() {
     let mut r = december();
     r.rain_mm = 80.0;
     let p = plan(&r).unwrap();
-    assert_eq!((p.turns, p.split), ((0, 0), false));
+    assert_eq!((p.pulses, p.partial), (0, false));
 }
