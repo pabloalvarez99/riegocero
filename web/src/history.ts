@@ -1,6 +1,6 @@
 // When may the page trust its own record, and when must it ask first? The record itself and its
 // sums are in ledger.ts.
-import { owed, type Ledger, type PastDay } from "./ledger.ts";
+import { effectiveRain, owed, SHARE, type Ledger, type PastDay } from "./ledger.ts";
 
 export function readLedger(text: string | null): Ledger | null {
   try {
@@ -70,4 +70,23 @@ export function missingPast(ledger: Ledger, past: PastDay[], today: string): boo
 export function missingRain(ledger: Ledger, past: PastDay[], today: string): boolean {
   const first = ledger.log[0]?.date;
   return first !== undefined && past.some((d) => d.rain_mm === null && d.date >= first && d.date < today);
+}
+
+/**
+ * The record after the farmer types when they last watered. How much went in then is not known,
+ * so what the record had short is still owed; a date further back can only add to it.
+ * `claimed` is `startOwed` for the typed date. After days without a card only what the last one
+ * left short is kept: the days since are covered by the typed date.
+ */
+export function corrected(ledger: Ledger, past: PastDay[], today: string, claimed: number, rain_mm: number): Ledger {
+  const last = ledger.log.at(-1);
+  let left = owed(ledger, past, today);
+  if (last && last.date < dayBefore(today)) {
+    left = owed(ledger, past, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - effectiveRain(rain_mm);
+  } else if (last?.date === today && last.did) {
+    left -= last.said_net_mm * SHARE[last.did];
+  }
+  left = Math.min(2000, Math.max(0, left));
+  const start: Ledger = { owed0_mm: Math.max(claimed, left), log: [] };
+  return left > claimed + 0.5 ? { ...start, kept: today } : start;
 }

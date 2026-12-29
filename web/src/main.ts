@@ -1,5 +1,5 @@
 import "./style.css";
-import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status } from "./history.ts";
+import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
@@ -43,6 +43,7 @@ interface Kept {
   noRain: boolean;
   /** Rain was entered as one total for several days: when it fell is unknown. */
   rainWhen: boolean;
+  owedKept: boolean;
 }
 
 interface Data {
@@ -267,7 +268,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
     return;
   }
   // No figure over an unanswered card, or over days nobody has told us about.
-  const state = status(ledgerOf(d), f.date);
+  const state = ledgerOf(d)?.corrected ? "ready" : status(ledgerOf(d), f.date);
   if (state === "ask" || state === "gap" || state === "future") return;
   const answered = mine.irrigation;
   // With a record the engine is told what is owed, not how many days went by.
@@ -276,9 +277,10 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const uses = await inWorker<number[]>({ kind: "uses", reqs: gone.map((p) => p.req) });
   const past: PastDay[] = gone.map((p, i) => ({ date: p.date, etc_mm: uses[i]!, rain_mm: p.rain_mm }));
   let ledger = ledgerOf(d);
-  if (!ledger) {
+  if (!ledger || ledger.corrected) {
     const first = await computeWater(f.date, { day, irrigation: base });
-    ledger = { owed0_mm: startOwed(answered.days_since_irrigation, answered.rain_mm, first.etc_mm), log: [] };
+    const claimed = startOwed(answered.days_since_irrigation, answered.rain_mm, first.etc_mm);
+    ledger = ledger ? corrected(ledger, past, f.date, claimed, answered.rain_mm) : { owed0_mm: claimed, log: [] };
   }
   const noPast = missingPast(ledger, past, f.date);
   ledger = rebase(ledger, past, f.date);
@@ -291,7 +293,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const noRain = missingRain(ledger, past, f.date);
   const rainWhen = !history && answered.days_since_irrigation > 2 && answered.rain_mm > 5;
   write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm)));
-  d.today = { water, asked: new Date(f.asked), record: { days: answered.days_since_irrigation, history, noPast, noRain, rainWhen } };
+  d.today = { water, asked: new Date(f.asked), record: { days: answered.days_since_irrigation, history, noPast, noRain, rainWhen, owedKept: ledger.kept === f.date } };
 }
 
 function ledgerKey(d: Data): string {
@@ -826,8 +828,10 @@ function todayForm(d: Data): HTMLElement {
     const plot = (d.plot ?? d.quick)!;
     const value = (id: string) => f.querySelector<HTMLInputElement>(`#${id}`)!.valueAsNumber;
     plot.irrigation = { ...plot.irrigation, days_since_irrigation: value("today-days"), rain_mm: value("today-rain") };
-    // What the farmer says now replaces the record.
-    forgetLedger(d);
+    // The typed date replaces the record's, but forgives nothing that was short.
+    const ledger = ledgerOf(d);
+    asked++;
+    if (ledger) write(ledgerKey(d), JSON.stringify({ ...ledger, corrected: true }));
     delete d.today;
     blankFigure();
     write(d.quick ? "quick" : `plot:${d.scene.id}`, JSON.stringify(plot));
@@ -1042,6 +1046,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     if (kept?.noPast) box.append(el("p", tr("noPast"), "verdict"));
     if (kept?.noRain) box.append(el("p", tr("noRain"), "verdict"));
     if (kept?.rainWhen) box.append(el("p", tr("rainWhen"), "verdict"));
+    if (kept?.owedKept) box.append(el("p", tr("owedKept"), "verdict"));
     if (w.fits && !w.wait && w.gross_mm) box.append(el("p", tr("mm", { v: num(lang, w.gross_mm.mid) })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
     // Only the farmer's own parcel has a form to ask again with.
