@@ -1,6 +1,6 @@
 # Our dose against the simple method and the FAO table
 
-`scripts/compare_dose.ts` on `2e54ea9`: 780 invented but ordinary cases (13 crops, sand, loam and
+`scripts/compare_dose.ts` on `6249cce`: 780 invented but ordinary cases (13 crops, sand, loam and
 clay, five days from winter to a heat wave, four drip layouts, all data known). "Simple" is
 reference evapotranspiration times the tabulated mid-season Kc (FAO-56 table 12), no soil. The FAO
 table is table 4 of Irrigation Water Management Training Manual 4, approximate net depth by soil and
@@ -26,7 +26,7 @@ not which one the crop prefers.
   49 % of it would drain. We split those into pulses (26 % of cards). The wet bulb (table 19 lowest
   water, 30 % wetted, table 22 depletion) is the same model the engine uses, so this is consistency,
   not evidence.
-- In 5 % of the cases the system cannot give the day's use in 24 hours. We say so; the other two
+- In 2 % of the cases the system cannot give the day's use in 24 hours. We say so; the other two
   methods print a number.
 - The FAO table depth is larger than the wet bulb holds in every case, and its interval comes to a
   median 12 days (up to 64). It is meant for wetting the whole surface; it should not be used for

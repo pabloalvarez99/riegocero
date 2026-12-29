@@ -6,6 +6,17 @@ beats the usual forecast against station data.
 **Status: early development. Nothing here is a forecast or a warning yet.** In an emergency the official
 source rules: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).
 
+## Against the simple method
+
+The usual method is the day's evaporation times a crop coefficient from a table. **Our daily amount is
+almost the same:** a median of 1.03 times it, at most 1.28, the difference being FAO-56's correction
+for wind and humidity. What we add is how to put it in: in pulses when one run would be more than the
+wetted soil holds (26 % of the cases), and a warning when the system cannot give it within a day
+(2 %). Those two rest on our own soil model.
+
+**Nothing has been checked in a field yet.** Method, cases and where we do not win:
+[docs/dose-comparison.md](docs/dose-comparison.md).
+
 ## Layout
 
 | Path | What |
