@@ -18,8 +18,8 @@ export function parseScene(raw: unknown): Scene {
   const count = (v: unknown) => Number.isInteger(v) && (v as number) > 1;
   if (!count(s?.grid?.nx) || !count(s.grid.ny) || !(s.grid.cell_m > 0)) fail("grid");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.night)) fail("night");
-  for (const k of ["parcel", "station"] as const) {
-    const p = s[k];
+  for (const k of s.station ? (["parcel", "station"] as const) : (["parcel"] as const)) {
+    const p = s[k]!;
     const inside = Number.isInteger(p?.col) && Number.isInteger(p.row) && p.col >= 0 && p.row >= 0;
     if (!inside || p.col >= s.grid.nx || p.row >= s.grid.ny) fail(`${k} outside the grid`);
   }

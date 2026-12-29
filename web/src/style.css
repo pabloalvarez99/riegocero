@@ -158,3 +158,6 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
 .matches button { min-height: 3rem; text-align: left; }
 .idea { border: 2px dashed var(--soft); padding: 0 0.6rem; }
 .idea p:first-child { font-weight: 700; font-size: 1.2rem; }
+/* The notice of a new version stays on screen wherever the reader is. */
+.update { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1.5px solid currentColor; padding: 0.5rem 0; margin: 0; }
+.project a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-right: 1.25rem; }

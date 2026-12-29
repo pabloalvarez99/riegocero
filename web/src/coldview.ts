@@ -161,6 +161,7 @@ function above(c: HTMLCanvasElement, scene: Scene, light: Float32Array, tr: Tran
   g.beginPath();
   g.arc(...at(scene.parcel.col, scene.parcel.row), 6, 0, 2 * Math.PI);
   g.stroke();
+  if (!scene.station) return;
   const [sx, sy] = at(scene.station.col, scene.station.row);
   g.strokeStyle = "#fff";
   g.strokeRect(sx - 5, sy - 5, 10, 10);
@@ -277,7 +278,7 @@ export function coldView(
       const sideFig = el("figure");
       sideFig.append(sideCanvas, stretch);
       const planFig = el("figure");
-      planFig.append(planCanvas, el("figcaption", `${tr("coldPlan")} ○ ${parcel} · □ ${tr("station")}`));
+      planFig.append(planCanvas, el("figcaption", `${tr("coldPlan")} ○ ${parcel}${scene.station ? ` · □ ${tr("station")}` : ""}`));
       element.replaceChildren(el("p", tr("coldCaveat"), "soft"), now, sideFig, controls, planFig);
 
       const resize = new ResizeObserver(show);

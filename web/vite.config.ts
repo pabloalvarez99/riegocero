@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -86,5 +87,14 @@ function scene(): string {
   return dirs.map((e) => e.name).sort()[0] ?? "";
 }
 
+/** The date and short name of the commit the page is built from, for the footer and reports. */
+function build(): string {
+  try {
+    return execFileSync("git", ["log", "-1", "--abbrev=7", "--format=%cs %h"], { encoding: "utf8" }).trim();
+  } catch {
+    return "?";
+  }
+}
+
 // Relative paths, so the build works under any GitHub Pages sub-path.
-export default defineConfig({ base: "./", plugins: [offline()], define: { __SCENE__: JSON.stringify(scene()) } });
+export default defineConfig({ base: "./", plugins: [offline()], define: { __SCENE__: JSON.stringify(scene()), __BUILD__: JSON.stringify(build()) } });

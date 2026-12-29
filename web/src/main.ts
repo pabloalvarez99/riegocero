@@ -23,6 +23,7 @@ import { instruction, tooSmall, turnsText, unconfirmed } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
+import { keepFresh } from "./update.ts";
 import { forecastUrl, readForecast, pastWeather, todayDay, type Forecast } from "./today.ts";
 import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
 import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
@@ -76,6 +77,9 @@ const ALERT = 0.3;
 
 /** Chile's weather office: the official word on frost. */
 const OFFICIAL_URL = "https://www.meteochile.gob.cl/";
+const REPO_URL = "https://github.com/pabloalvarez99/riegocero";
+/** A way to report an error without a GitHub account. None has been chosen; empty shows nothing. */
+const CONTACT_URL: string = "";
 /** The weather service's own frost forecast, five days ahead. */
 const FROST_URL = "https://climatologia.meteochile.gob.cl/application/diarioe/vistaMonitordeHeladas";
 
@@ -333,6 +337,7 @@ async function askToday(d: Data): Promise<void> {
 
 /** The scene committed under public/data/, found when the page is built. */
 declare const __SCENE__: string;
+declare const __BUILD__: string;
 
 function computeWater(day: string, req: WaterRequest): Promise<ReturnType<typeof irrigation>> {
   return inWorker({ kind: "water", day, req });
@@ -733,7 +738,7 @@ function todaySection(d: Data): HTMLElement {
 }
 
 function sourceWord(what: string): string {
-  const key = what === "station position" ? "src_station" : (`src_${what}` as Key);
+  const key = `src_${what}` as Key;
   const word = t(lang, key);
   return word === key ? what : word;
 }
@@ -769,6 +774,19 @@ function footer(scene: Scene): HTMLElement[] {
   list.append(soilMap);
   const f = el("footer");
   f.append(el("strong", t(lang, "sources")), list);
+  const project = el("p", "", "project");
+  const links = [
+    [t(lang, "code"), REPO_URL],
+    [t(lang, "licences"), `${REPO_URL}/blob/main/THIRD_PARTY.md`],
+    [t(lang, "reportError"), `${REPO_URL}/issues/new?template=${lang === "es" ? "01-aviso.yml" : "02-report.yml"}&version=${encodeURIComponent(__BUILD__)}`],
+    ...(CONTACT_URL ? [[t(lang, "reportNoAccount"), CONTACT_URL] as const] : []),
+  ] as const;
+  for (const [text, href] of links) {
+    const a = el("a", text);
+    a.href = href;
+    project.append(a, " ");
+  }
+  f.append(project, el("p", t(lang, "version", { v: __BUILD__ }), "soft version"));
   if (scene.sources.some((x) => x.name.startsWith("Copernicus DEM"))) {
     for (const sentence of DEM_NOTICE) {
       const p = el("p", sentence, "soft");
@@ -879,7 +897,8 @@ function figures(scene: Scene, dem: Int16Array) {
   plan.id = "plan";
   plan.setAttribute("role", "img");
   plan.style.aspectRatio = `${scene.grid.nx} / ${scene.grid.ny}`;
-  const key = `○ ${tr(parcelWord())} · □ ${tr("station")}: ${scene.station.name} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`;
+  const station = scene.station ? ` · □ ${tr("station")}: ${scene.station.name}` : "";
+  const key = `○ ${tr(parcelWord())}${station} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`;
   const caption = `${tr(data?.result ? "plan" : "terrainPlan")} ${key}`;
   plan.setAttribute("aria-label", caption);
   const planFig = el("figure");
@@ -1057,7 +1076,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = shareText(lang, leaving(cardText(lang, night, frost, w, kind)), travels());
+    // The version travels with the text, for whoever pastes it into a report; the soil check stays last.
+    const text = shareText(lang, `${leaving(cardText(lang, night, frost, w, kind))}\nv ${__BUILD__}`, travels());
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1068,7 +1088,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   buttons.append(print, copy);
   if (kind !== "example") {
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(shareText(lang, leaving(cardText(lang, night, frost, w, kind, false)), travels()));
+    send.href = whatsappLink(shareText(lang, `${leaving(cardText(lang, night, frost, w, kind, false))}\nv ${__BUILD__}`, travels()));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);
@@ -1122,6 +1142,13 @@ load().then(
 );
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  // Without it the page still works; it just needs signal next time.
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
+  keepFresh((reload) => {
+    const notice = el("p", "", "verdict frost update");
+    notice.setAttribute("role", "alert");
+    const button = el("button", t(lang, "updateNow"));
+    button.type = "button";
+    button.addEventListener("click", reload);
+    notice.append(t(lang, "newVersion"), " ", button);
+    app.before(notice);
+  });
 }

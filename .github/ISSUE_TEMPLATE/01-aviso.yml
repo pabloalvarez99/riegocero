@@ -1,0 +1,25 @@
+name: Avisar un error (en español)
+description: Una cifra o un aviso que no cuadra, o algo de la página que no funciona.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esto es público. **No** escribas nombres, teléfonos, correos ni la ubicación exacta del huerto; con la comuna basta.
+  - type: textarea
+    id: que
+    attributes:
+      label: ¿Qué pasó?
+      description: Lo que mostraba la tarjeta (puedes pegar el mensaje copiado) y por qué no cuadra.
+    validations:
+      required: true
+  - type: textarea
+    id: huerto
+    attributes:
+      label: Comuna, cultivo y riego
+      placeholder: "Ovalle, uva de mesa, 2 goteros de 4 L/h por planta"
+  - type: input
+    id: version
+    attributes:
+      label: Versión
+      description: Sale al pie de la página.
