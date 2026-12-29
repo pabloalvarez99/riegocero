@@ -5,6 +5,7 @@ interface Exports {
   memory: WebAssembly.Memory;
   rc_alloc(len: number): number;
   rc_free(ptr: number, len: number): void;
+  rc_cold(input: number, len: number, out: number, outLen: number): number;
   rc_water(input: number, crop: number, cropLen: number, out: number): number;
 }
 
@@ -72,6 +73,19 @@ export async function load(wasm: BufferSource) {
   const { instance } = await WebAssembly.instantiate(wasm);
   const x = instance.exports as unknown as Exports;
   return {
+    /** Depth of cold air, `outLen` doubles, as `riegocero_bindings::cold` lays them out. */
+    cold(input: Float64Array, outLen: number): Float64Array {
+      const inPtr = x.rc_alloc(input.length);
+      const outPtr = x.rc_alloc(outLen);
+      try {
+        new Float64Array(x.memory.buffer, inPtr, input.length).set(input);
+        if (x.rc_cold(inPtr, input.length, outPtr, outLen) !== 0) throw new Error("the engine refused the night");
+        return new Float64Array(x.memory.buffer, outPtr, outLen).slice();
+      } finally {
+        x.rc_free(inPtr, input.length);
+        x.rc_free(outPtr, outLen);
+      }
+    },
     /** The raw output slots of `riegocero_bindings::water`. */
     water(input: number[], crop: string): number[] {
       const name = new TextEncoder().encode(crop);

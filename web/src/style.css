@@ -85,6 +85,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 .past .card { border: 1px solid var(--soft); }
 .past .minutes .big { font-size: clamp(2.75rem, 13vw, 5rem); }
 .stamp { display: inline-block; margin: -0.9rem 0 0; background: var(--paper); border: 2px dashed var(--soft); padding: 0 0.6rem; font-weight: 700; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.04em; }
+.night-side, .night-plan { background: #111a2b; border: 1px solid var(--ink); }
+.night-side { height: clamp(15rem, 55vw, 22rem); }
+.night-now { font: 700 1.1rem var(--serif); font-variant-numeric: tabular-nums; margin: 0.5rem 0 0; min-height: 3rem; }
+.coldview figure { margin: 0.5rem 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
 details { margin-top: 1.5rem; }
 dt { font-weight: 700; }

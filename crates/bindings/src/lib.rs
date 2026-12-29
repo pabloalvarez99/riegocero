@@ -3,6 +3,7 @@
 //! No JSON and no generated glue. The page parses its files and fills the slots below;
 //! [`water`] is plain Rust, and [`ffi`] is the only place that touches raw pointers.
 
+pub mod cold;
 mod ffi;
 
 use riegocero_water::{Crop, Day, Flow, Request, Soil, Stage, System, plan};

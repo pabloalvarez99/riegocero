@@ -2,6 +2,7 @@
 //! and gives the memory back.
 #![allow(unsafe_code)]
 
+use crate::cold::cold;
 use crate::{Refused, WATER_IN, WATER_OUT, water};
 
 /// Room for `len` doubles, zeroed. Release with [`rc_free`] and the same `len`.
@@ -47,5 +48,33 @@ pub unsafe extern "C" fn rc_water(
             0
         }
         Err(Refused) => 1,
+    }
+}
+
+/// Returns 0 and fills `out`, or 1 when the input cannot be used or `out` is not the size of
+/// the result.
+///
+/// # Safety
+/// `input` must hold `len` doubles and `out` have room for `out_len`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rc_cold(
+    input: *const f64,
+    len: usize,
+    out: *mut f64,
+    out_len: usize,
+) -> u32 {
+    // SAFETY: sizes and validity are the caller's contract, stated above.
+    let (input, out) = unsafe {
+        (
+            std::slice::from_raw_parts(input, len),
+            std::slice::from_raw_parts_mut(out, out_len),
+        )
+    };
+    match cold(input) {
+        Ok(result) if result.len() == out.len() => {
+            out.copy_from_slice(&result);
+            0
+        }
+        _ => 1,
     }
 }

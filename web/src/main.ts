@@ -8,6 +8,9 @@ import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
 import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
+import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
+import { coldView } from "./coldview.ts";
+import type { Job } from "./worker.ts";
 import { irrigation, type WaterRequest } from "./engine.ts";
 import { parseDem, parseScene } from "./load.ts";
 
@@ -22,6 +25,8 @@ interface Data {
   invented: boolean;
   /** The scene's own parcel and request, kept so the farmer's parcel can be swapped in and out. */
   example?: { parcel: Scene["parcel"]; water: Irrigation | null; day: WaterRequest["day"] };
+  /** The replayed night's cold air, computed once. */
+  cold?: { night: Promise<Cold>; startMin: number };
   /** The farmer's parcel is on screen. */
   own?: boolean;
   plot?: Plot;
@@ -73,6 +78,16 @@ async function load(): Promise<Data | null> {
   }
   const loaded: Data = { scene, dem, result: null, water, waterFailed, invented: false };
   if (raw.day) loaded.example = { parcel: scene.parcel, water, day: raw.day };
+  const night = raw as unknown as { forecast?: { model_elev_m?: number; hourly?: Hourly[] } };
+  const { hourly, model_elev_m: elevation } = night.forecast ?? {};
+  if (hourly && hourly.length > 1 && elevation !== undefined) {
+    const shape = coldShape(scene.grid.nx, scene.grid.ny, hourly.length);
+    const job: Job = { kind: "cold", input: coldInput(scene.grid, elevation, hourly, dem), shape };
+    const first = hourly[0]!.t;
+    loaded.cold = { night: inWorker<Cold>(job), startMin: Number(first.slice(11, 13)) * 60 + Number(first.slice(14, 16)) };
+    // The view reports a failure; this keeps it from also being an unhandled one.
+    loaded.cold.night.catch(() => {});
+  }
   const saved = readPlot(read(`plot:${scene.id}`), scene.grid);
   if (saved) await usePlot(loaded, saved).catch(() => {});
   return loaded;
@@ -131,15 +146,19 @@ async function askToday(d: Data): Promise<void> {
 declare const __SCENE__: string;
 
 function computeWater(day: string, req: WaterRequest): Promise<ReturnType<typeof irrigation>> {
+  return inWorker({ kind: "water", day, req });
+}
+
+function inWorker<T>(job: Job): Promise<T> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<{ ok?: ReturnType<typeof irrigation>; error?: string }>) => {
+    worker.onmessage = (e: MessageEvent<{ ok?: T; error?: string }>) => {
       worker.terminate();
       if (e.data.ok) resolve(e.data.ok);
       else reject(new Error(e.data.error));
     };
     worker.onerror = reject;
-    worker.postMessage({ day, req });
+    worker.postMessage(job);
   });
 }
 
@@ -173,6 +192,12 @@ function render(): void {
     el("p", `${scene.name}. ${tr("replay")}`, "soft"),
   );
   app.append(past);
+  let view: ReturnType<typeof coldView> | null = null;
+  if (!result && data.cold) {
+    view = coldView(lang, scene, dem, data.cold.night, data.cold.startMin, tr(parcelWord()));
+    past.append(el("h3", tr("theNight")), view.element);
+    stop = view.stop;
+  }
   const from = result && frostFrom(result, ALERT);
   const frost = typeof from === "number" ? clock(from) : null;
   const verdict = el("p", "", frost ? "verdict frost" : result ? "verdict" : "soft");
@@ -186,6 +211,10 @@ function render(): void {
     past.append(box, el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
   } else past.append(box);
   if (scene.selection_note) past.append(el("p", tr("picked"), "soft"));
+  if (view) {
+    app.append(...footer(scene), official());
+    return;
+  }
   if (!result) {
     // The terrain is real even when the night is not computed: show it, with no cold drawn.
     const v = figures(scene, dem);
