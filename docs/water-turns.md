@@ -24,5 +24,30 @@ Opening the page daily or not gives the same figures.
   would go with a card that knows the next turn is days away and fills the root zone, in several runs.
 - The drainage after 2 days comes from shallow or barely wetted root zones that the class average overstates.
 
+## The turn: what it asks and what goes below the roots
+
+mm over the whole field (1 mm = 10 m³/ha), mean of six turns, per parcel.
+
+| Days without water | 2 | 4 | 7 |
+|---|---|---|---|
+| Asks, median (9 in 10 under) | 15.6 (21.3) | 23.2 (34.5) | 26.6 (40.4) |
+| Asks, most | 22.8 | 38.1 | 60.9 |
+| Of the use since the last turn | 86 % | 70 % | 49 % |
+| Lost below the roots, median (9 in 10 under) | 0.4 (0.8) | 0.0 (0.6) | 0.0 (0.4) |
+| Parcels losing nothing | 28 % | 63 % | 86 % |
+| Worst share lost | 30 % | 44 % | 44 % |
+
+After 7 days: typically nothing is lost and about half of what was used is asked for. The largest volume lost is
+16.9 mm (169 m³/ha) of 38.9 asked: olive on sand, roots 1.2 m, 30 % wetted, whose whole root zone holds 18 mm. The
+largest share is 9 of 20.4 mm (44 %): avocado on sand, 7.5 mm in the whole root zone.
+
+**Why it is lost.**
+
+- After 4 and 7 days: the ground is smaller than the figure assumes. Of the parcels losing over 5 % (65 and 98), 62
+  and all 98 could not take what is asked even bone dry. The card sizes the turn on an average root zone of the soil
+  class; these have the low end of its water, shallow roots and a narrow wet strip.
+- After 2 days, the 471 parcels losing over 5 % are mostly timing: if the whole day's use were already gone when the
+  water went in, only 15 would still lose that much. The water goes in before the plant has used today's share.
+
 To fix it the card has to ask «every how many days do you get water?» and the engine (`crates/water`) has to take it.
 Not done here: it changes the dose.

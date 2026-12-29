@@ -6,6 +6,9 @@
 // does what the card says. Run from web/ after `npm run build`:
 //
 //   RIEGOCERO_DATA=... node --experimental-strip-types ../scripts/season.ts
+//
+// With CAUSES=1 it turns one thing off at a time, to find where the water over and the potato's
+// thirst come from.
 import { readFileSync } from "node:fs";
 import { irrigation, load, waterInput, type WaterRequest } from "../web/src/engine.ts";
 import { missingPast, rebase, startOwed, status } from "../web/src/history.ts";
@@ -112,7 +115,26 @@ const empty = (): Tally => ({ seasons: 0, days: 0, thirsty: 0, any: 0, applied: 
 
 const engine = await load(readFileSync(new URL("../web/src/generated/engine.wasm", import.meta.url)));
 const places = new Map(readFileSync(`${ROOT}/ceaza/stations.csv`, "utf8").split("\n").map((l) => l.split(",")).map((r) => [r[0]!, { lat: Number(r[2]), alt: Number(r[4]) }]));
-const tallies = { real: new Map<string, Tally>(), perfect: new Map<string, Tally>() };
+const CAUSES = process.env.CAUSES === "1";
+/** `recent`: the card sizes today by the last three days. `rain`: none anywhere, or counted whole by the record. */
+interface Mode { name: string; weather: "real" | "perfect"; recent: boolean; rain: "as is" | "none" | "whole" }
+const mode = (name: string, weather: Mode["weather"], recent = true, rain: Mode["rain"] = "as is"): Mode => ({ name, weather, recent, rain });
+const MODES = CAUSES
+  ? [mode("perfect weather", "perfect"), mode("today's use, not the last three days'", "perfect", false), mode("no rain", "perfect", true, "none"), mode("record counts all the rain", "perfect", true, "whole"), mode("today's use and no rain", "perfect", false, "none")]
+  : [mode("real", "real"), mode("perfect", "perfect")];
+const tallies = new Map(MODES.map((m) => [m.name, new Map<string, Tally>()]));
+/** One parcel through one season. */
+const parcels: { name: string; thirsty: number; extra: number }[] = [];
+/** Card's own crop use against the truth's, mm, by mode. */
+const own = new Map(MODES.map((m) => [m.name, { card: 0, truth: 0 }]));
+/** Potato with perfect weather: thirsty days, by how the same water is split and by what the ground is. */
+const potato = new Map<string, { days: number; seasons: number }>();
+const count = (key: string, days: number) => {
+  const c = potato.get(key) ?? { days: 0, seasons: 0 };
+  potato.set(key, c);
+  c.days += days;
+  c.seasons++;
+};
 const covered: string[] = [];
 /** Season totals of a reference use, mm, by the station and by the two model series, and rain. */
 const sky = { station: 0, forecast: 0, past: 0, rain: 0, seasons: 0 };
@@ -137,10 +159,11 @@ for (const code of STATIONS) {
     sky.seasons++;
     for (const [crop, kc, height, rootMin, rootMax, p] of CROPS) {
       const truth = s.days.map((d) => use(d.truth, d, lat, alt, crop, kc, height));
-      for (const mode of ["real", "perfect"] as const) {
+      for (const m of MODES) {
         const uses = new Map<string, number>();
-        for (const known of [...SOILS.map((x) => x[0]), null]) {
-          for (const e of EMITTERS) {
+        const all = !CAUSES || crop === "potato";
+        for (const known of all ? [...SOILS.map((x) => x[0]), null] : ["loam"]) {
+          for (const e of all ? EMITTERS : [EMITTERS[1]!]) {
             const rate = e.l / (e.along * e.between);
             const base: WaterRequest["irrigation"] = { crop, stage: "mid", system: "drip", litres_per_hour: e.l, emitter_spacing_m: e.along, line_spacing_m: e.between, soil: known, days_since_irrigation: 1, rain_mm: 0 };
             const run = (req: WaterRequest, date: string) => irrigation(engine.water(waterInput(req), crop), date, req);
@@ -149,54 +172,76 @@ for (const code of STATIONS) {
             let refused = 0;
             const cards = s.days.map((d, i) => {
               if (ledger) ledger = answer(ledger, s.days[i - 1]!.date, "yes");
-              const past: PastDay[] = (mode === "real" ? gone[i]! : s.days.slice(Math.max(0, i - 14), i).map((x) => ({ date: x.date, day: day(x, x.truth), rain_mm: x.rain }))).map((q) => {
+              const past: PastDay[] = (m.weather === "real" ? gone[i]! : s.days.slice(Math.max(0, i - 14), i).map((x) => ({ date: x.date, day: day(x, x.truth), rain_mm: x.rain }))).map((q) => {
                 let etc = uses.get(q.date);
                 if (etc === undefined) uses.set(q.date, (etc = run({ day: { ...q.day, latitude_deg: lat, elevation_m: alt }, irrigation: base }, q.date).etc_mm));
-                return { date: q.date, etc_mm: etc, rain_mm: q.rain_mm };
+                const fell = q.rain_mm ?? 0;
+                // The record takes half less 1 mm: twice (rain + 1) makes it take all of it.
+                return { date: q.date, etc_mm: etc, rain_mm: m.rain === "none" ? 0 : m.rain === "whole" && fell > 0 ? 2 * (fell + 1) : q.rain_mm };
               });
-              const today = day(d, mode === "real" ? d.forecast : d.truth);
+              const today = day(d, m.weather === "real" ? d.forecast : d.truth);
               ledger ??= { owed0_mm: startOwed(1, 0, run({ day: today, irrigation: base }, d.date).etc_mm), log: [] };
               const state = status(ledger, d.date);
               if (state !== "new" && state !== "ready") throw new Error(`${d.date}: ${state}`);
               if (i > 0 && missingPast(ledger, past, d.date)) throw new Error(`${d.date}: past missing`);
               ledger = rebase(ledger, past, d.date);
-              const w = run({ day: { ...today, rain_chance_pct: mayWait(ledger, d.date) ? null : 0 }, irrigation: { ...base, owed_mm: owed(ledger, past, d.date), recent_etc_mm: recentUse(past, d.date) } }, d.date);
+              const w = run({ day: { ...today, rain_chance_pct: mayWait(ledger, d.date) ? null : 0 }, irrigation: { ...base, owed_mm: owed(ledger, past, d.date), recent_etc_mm: m.recent ? recentUse(past, d.date) : null } }, d.date);
               ledger = record(ledger, d.date, w.wait || !w.fits ? 0 : w.net_mm);
               if (w.falls_short) short++;
               if (!w.fits) refused++;
               const runs = w.wait || !w.fits ? 0 : w.pulses;
-              return { runs, net: runs ? (w.minutes!.mid / 60) * rate * w.efficiency! : 0 };
+              return { runs, net: runs ? (w.minutes!.mid / 60) * rate * w.efficiency! : 0, etc: w.etc_mm };
             });
             for (const [soil, awLow, awHigh] of known ? SOILS.filter((x) => x[0] === known) : SOILS) {
               const key = `${crop},${known ? soil : "unknown"}`;
-              const t = tallies[mode].get(key) ?? empty();
-              tallies[mode].set(key, t);
+              const t = tallies.get(m.name)!.get(key) ?? empty();
+              tallies.get(m.name)!.set(key, t);
+              cards.forEach((c, i) => {
+                own.get(m.name)!.card += c.etc;
+                own.get(m.name)!.truth += truth[i]!;
+              });
               for (const aw of [awLow, awHigh]) for (const root of [rootMin, rootMax]) for (const wetted of WETTED) {
-                let depletion = 0;
-                let thirstyDays = 0;
-                s.days.forEach((d, i) => {
-                  const u = truth[i]!;
-                  const raw = 1000 * aw * root * wetted * Math.min(0.8, Math.max(0.1, p + 0.04 * (5 - u)));
-                  depletion = Math.max(0, depletion - (d.rain > 0.2 * u ? d.rain : 0));
-                  const c = cards[i]!;
-                  const parts = Math.max(1, c.runs);
-                  let thirsty = false;
-                  for (let k = 0; k < parts; k++) {
-                    thirsty ||= depletion > raw * 1.05;
-                    const net = c.net / parts;
-                    t.applied += net;
-                    t.drained += Math.max(0, net - depletion);
-                    depletion = Math.max(0, depletion - net) + u / parts;
-                  }
-                  t.used += u;
-                  if (thirsty) thirstyDays++;
-                });
+                const live = (split: number) => {
+                  let depletion = 0;
+                  const out = { thirsty: 0, applied: 0, used: 0, drained: 0 };
+                  s.days.forEach((d, i) => {
+                    const u = truth[i]!;
+                    const raw = 1000 * aw * root * wetted * Math.min(0.8, Math.max(0.1, p + 0.04 * (5 - u)));
+                    const rain = m.rain === "none" ? 0 : d.rain;
+                    depletion = Math.max(0, depletion - (rain > 0.2 * u ? rain : 0));
+                    const c = cards[i]!;
+                    const parts = Math.max(1, c.runs) * split;
+                    let thirsty = false;
+                    for (let k = 0; k < parts; k++) {
+                      thirsty ||= depletion > raw * 1.05;
+                      const net = c.net / parts;
+                      out.applied += net;
+                      out.drained += Math.max(0, net - depletion);
+                      depletion = Math.max(0, depletion - net) + u / parts;
+                    }
+                    out.used += u;
+                    if (thirsty) out.thirsty++;
+                  });
+                  return out;
+                };
+                const got = live(1);
                 t.seasons++;
                 t.days += s.days.length;
-                t.thirsty += thirstyDays;
-                if (thirstyDays) t.any++;
+                t.thirsty += got.thirsty;
+                if (got.thirsty) t.any++;
+                t.applied += got.applied;
+                t.used += got.used;
+                t.drained += got.drained;
                 t.short += short;
                 t.refused += refused;
+                if (m.name === "real") parcels.push({ name: `${crop}, ${soil}${known ? "" : " (not told)"}, ${code} ${year}, ${e.l} L/h ${e.along}x${e.between} m, holds ${aw}, roots ${root} m, wets ${wetted}`, thirsty: got.thirsty, extra: (100 * (got.applied - got.used)) / got.used });
+                if (CAUSES && crop === "potato" && m.name === "perfect weather" && known) {
+                  for (const split of [1, 2, 4, 8]) count(`split ${split}`, live(split).thirsty);
+                  count(`soil ${soil}`, got.thirsty);
+                  count(`available water ${aw === awLow ? "low" : "high"} end`, got.thirsty);
+                  count(`roots ${root} m`, got.thirsty);
+                  count(`wetted ${wetted}`, got.thirsty);
+                }
               }
             }
           }
@@ -215,11 +260,34 @@ const figures = (t: Tally) => ({
   drained: (100 * t.drained) / t.applied,
   short: (100 * t.short) / t.days,
 });
+if (CAUSES) {
+  console.log("| With the weather known, and | Water beyond use | Drained | Thirsty days | Card's crop use against the truth's |\n|---|---|---|---|---|");
+  for (const m of MODES) {
+    // The same parcels in every row: loam, one emitter.
+    const f = figures(sum(CROPS.map(([c]) => tallies.get(m.name)!.get(`${c},loam`)!)));
+    const o = own.get(m.name)!;
+    console.log(`| ${m.name} | ${f.extra.toFixed(1)} % | ${f.drained.toFixed(1)} % | ${f.thirsty.toFixed(1)} | ${(100 * (o.card / o.truth - 1)).toFixed(2)} % |`);
+  }
+  console.log("\n| Potato | Thirsty days a season |\n|---|---|");
+  for (const [k, c] of potato) console.log(`| ${k} | ${(c.days / c.seasons).toFixed(1)} |`);
+  process.exit(0);
+}
+const rank = (key: "thirsty" | "extra") => {
+  const v = [...parcels].sort((a, b) => a[key] - b[key]);
+  const at = (q: number) => v[Math.min(v.length - 1, Math.floor(q * v.length))]!;
+  return { median: at(0.5)[key], p90: at(0.9)[key], p99: at(0.99)[key], worst: at(1) };
+};
+const th = rank("thirsty");
+const ex = rank("extra");
+console.log(`Parcels one by one (${parcels.length}):\n\n| | Median | 9 in 10 are under | 99 in 100 | Worst |\n|---|---|---|---|---|`);
+console.log(`| Thirsty days a season | ${th.median} | ${th.p90} | ${th.p99} | ${th.worst.thirsty} |`);
+console.log(`| Water beyond use | ${ex.median.toFixed(1)} % | ${ex.p90.toFixed(1)} % | ${ex.p99.toFixed(1)} % | ${ex.worst.extra.toFixed(1)} % |`);
+console.log(`\nParcels with no thirsty day: ${((100 * parcels.filter((x) => !x.thirsty).length) / parcels.length).toFixed(0)} %.\nMost thirst: ${th.worst.name} (${th.worst.thirsty} days, ${th.worst.extra.toFixed(0)} % over).\nMost water over: ${ex.worst.name} (${ex.worst.extra.toFixed(0)} % over, ${ex.worst.thirsty} thirsty days).\n`);
 const row = (name: string, keys: string[]) => {
-  const [r, q] = [tallies.real, tallies.perfect].map((m) => figures(sum(keys.map((k) => m.get(k)!))));
+  const [r, q] = [tallies.get("real")!, tallies.get("perfect")!].map((m) => figures(sum(keys.map((k) => m.get(k)!))));
   console.log(`| ${name} | ${r!.thirsty.toFixed(1)} | ${q!.thirsty.toFixed(1)} | ${r!.any.toFixed(0)} % | ${r!.extra.toFixed(1)} % | ${q!.extra.toFixed(1)} % | ${r!.drained.toFixed(1)} % |`);
 };
-const keys = [...tallies.real.keys()];
+const keys = [...tallies.get("real")!.keys()];
 const head = "| | Thirsty days a season | with perfect weather | Parcels with any | Water beyond use | with perfect weather | Drained below the roots |\n|---|---|---|---|---|---|---|";
 const pct = (x: number) => `${x >= sky.station ? "+" : ""}${(100 * (x / sky.station - 1)).toFixed(0)} %`;
 console.log(`Station seasons: ${covered.join("; ")}\n`);
@@ -230,8 +298,8 @@ for (const [c] of CROPS) row(c, keys.filter((k) => k.startsWith(`${c},`)));
 console.log(`\n${head}`);
 for (const soil of [...SOILS.map((x) => x[0]), "unknown"]) row(soil, keys.filter((k) => k.endsWith(`,${soil}`)));
 console.log(`\n| crop, soil | thirsty days | water beyond use |\n|---|---|---|`);
-for (const [k, t] of tallies.real) {
+for (const [k, t] of tallies.get("real")!) {
   const f = figures(t);
   console.log(`| ${k.replace(",", ", ")} | ${f.thirsty.toFixed(1)} | ${f.extra.toFixed(1)} % |`);
 }
-console.log(`\nCard days that say the system cannot keep up: ${figures(sum([...tallies.real.values()])).short.toFixed(1)} %. Refused: ${sum([...tallies.real.values()]).refused}.`);
+console.log(`\nCard days that say the system cannot keep up: ${figures(sum([...tallies.get("real")!.values()])).short.toFixed(1)} %. Refused: ${sum([...tallies.get("real")!.values()]).refused}.`);

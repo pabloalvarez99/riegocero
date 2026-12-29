@@ -69,6 +69,11 @@ for (const off of [2, 4, 7]) {
       let asked = 0;
       let owedAll = 0;
       let turns = 0;
+      /** Per parcel, the mean turn: what was asked and what went below the roots, mm over the whole ground. */
+      const each: { name: string; asked: number; lost: number; holds: number; use: number }[] = [];
+      let draining = 0;
+      let tooSmallGround = 0;
+      let stillDraining = 0;
       let worst = 0;
       let left = 0;
       for (const [crop, rootMin, rootMax, p] of CROPS) {
@@ -90,6 +95,7 @@ for (const off of [2, 4, 7]) {
               let depletion = 0;
               let applied = 0;
               let drained = 0;
+              const turn_ = { asked: 0, lost: 0, use: 0, over: 0 };
               let after = 0;
               const hit = { overfill: false, thirsty: false, short: false, unavoidable: false };
               // The same days with the root zone filled to the top on every turn: the best any card can do.
@@ -106,13 +112,18 @@ for (const off of [2, 4, 7]) {
                   best = Math.min(total, Math.max(0, best - all_) + c.etc / fills);
                 }
                 if (turn && net > raw * 1.05) hit.overfill = true;
+                // What would not fit even if the whole day's use were already gone from the ground.
+                if (turn) turn_.over += Math.max(0, c.net - Math.min(total, depletion + c.etc));
                 for (let k = 0; k < parts; k++) {
                   if (depletion > raw * 1.05) hit.thirsty = true;
                   applied += net;
                   drained += Math.max(0, net - depletion);
+                  if (turn) turn_.lost += Math.max(0, net - depletion);
                   depletion = Math.min(total, Math.max(0, depletion - net) + c.etc / parts);
                 }
                 if (turn) {
+                  turn_.asked += c.net;
+                  turn_.use += c.etc;
                   if (!c.fits) n.refused++;
                   after = Math.max(0, depletion - c.etc);
                   // Not full again after its turn: more than a tenth of what it can give up is missing.
@@ -123,6 +134,14 @@ for (const off of [2, 4, 7]) {
               const share = applied > 0 ? drained / applied : 0;
               worst = Math.max(worst, share);
               if (share > 0.05) n.pours++;
+              const mean = { name: `${crop} ${soil}, ${e.l} L/h ${e.along}x${e.between} m, holds ${aw}, roots ${root} m, wets ${wetted}`, asked: turn_.asked / TURNS, lost: turn_.lost / TURNS, holds: total, use: turn_.use / TURNS };
+              each.push(mean);
+              if (mean.lost > 0.05 * mean.asked) {
+                draining++;
+                if (turn_.over / TURNS > 0.05 * mean.asked) stillDraining++;
+                // All it asks would not fit even in ground bone dry, with the day's use on top.
+                if (mean.asked > mean.holds + mean.use) tooSmallGround++;
+              }
               if (hit.overfill) n.overfill++;
               if (hit.thirsty) n.thirsty++;
               if (hit.short) n.short++;
@@ -133,6 +152,15 @@ for (const off of [2, 4, 7]) {
       }
       const pct = (k: number) => `${((100 * k) / n.parcels).toFixed(0)} %`;
       console.log(`${off} off, ${opened ? "opened" : "closed"}: a run over what the soil holds ${pct(n.overfill)}; drains over 5 % ${pct(n.pours)} (worst ${(100 * worst).toFixed(0)} %); not full after a turn ${pct(n.short)} (worst, ${(100 * left).toFixed(0)} % of all the root zone holds); thirsty at some point ${pct(n.thirsty)}, ${pct(n.unavoidable)} even if filled every turn; the card asks ${((100 * asked) / owedAll).toFixed(0)} % of the turn's use; days asking more than the class can hold ${n.overDay} of ${turns / 8}; refused turns ${n.refused}; of ${n.parcels}`);
+      const sorted = [...each].sort((a, b) => a.lost / a.asked - b.lost / b.asked);
+      const mid = [...each].sort((a, b) => a.asked - b.asked)[each.length >> 1]!;
+      const worst_ = sorted.at(-1)!;
+      const most = each.reduce((a, b) => (b.lost > a.lost ? b : a));
+      const q = (v: number[], x: number) => [...v].sort((a, b) => a - b)[Math.floor(x * (v.length - 1))]!;
+      const mm = (x: number) => x.toFixed(1);
+      console.log(`  turn: asks median ${mm(q(each.map((x) => x.asked), 0.5))} mm (9 in 10 under ${mm(q(each.map((x) => x.asked), 0.9))}, most ${mm(q(each.map((x) => x.asked), 1))}); lost median ${mm(q(each.map((x) => x.lost), 0.5))} mm, 9 in 10 under ${mm(q(each.map((x) => x.lost), 0.9))}, parcels losing nothing ${((100 * each.filter((x) => x.lost < 0.05).length) / each.length).toFixed(0)} %`);
+      console.log(`  largest share lost: ${worst_.name}: asks ${mm(worst_.asked)}, loses ${mm(worst_.lost)} (${((100 * worst_.lost) / worst_.asked).toFixed(0)} %), root zone holds ${mm(worst_.holds)}, day's use ${mm(worst_.use)}`);
+      console.log(`  largest volume lost: ${most.name}: asks ${mm(most.asked)}, loses ${mm(most.lost)}, holds ${mm(most.holds)}; median asker asks ${mm(mid.asked)}; of ${draining} losing over 5 %, ${tooSmallGround} could not take it even bone dry; still over 5 % if the day's use were all gone first: ${stillDraining}`);
       assert.equal(n.overfill, 0, "a run larger than the soil holds");
       assert.equal(n.overDay, 0, "a day larger than the soil can hold");
     });
