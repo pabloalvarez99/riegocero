@@ -1,9 +1,11 @@
-// The forecast promises rain every day and it never falls. A farmer who waits when told to
-// must still not leave the crop short, on the soil least able to hold water.
+// The forecast promises rain every day and it never falls. The farmer told the page once that
+// they irrigated yesterday and never corrects it; the page only has what it remembered. The crop
+// must still not be left short, on the soil least able to hold water.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
+import { daysSince, type Last } from "../src/waited.ts";
 
 // id, root depth min m, depletion p: FAO-56 table 22.
 const CROPS: [string, number, number][] = [
@@ -37,14 +39,14 @@ test("rain that is promised and fails does not stress the crop", async () => {
           const etc = card(1).etc_mm;
           const raw = 1000 * aw * root * wetted * Math.min(0.8, Math.max(0.1, p + 0.04 * (5 - etc)));
           let depletion = Math.min(etc, raw);
-          let since = 1;
-          for (let d = 1; d <= 14; d++, since++) {
+          let last: Last | null = null;
+          for (let d = 1; d <= 14; d++) {
+            const today = `2026-01-${String(d).padStart(2, "0")}`;
+            const since = daysSince(1, last, today);
             const w = card(since);
+            last = { date: today, since, wait: w.wait };
             if (w.wait) waits++;
-            else {
-              depletion = Math.max(0, depletion - w.net_mm);
-              since = 0;
-            }
+            else depletion = Math.max(0, depletion - w.net_mm);
             depletion += etc;
             // What is used today comes on top; past what the soil can lose the crop suffers.
             if (depletion - (w.wait ? 0 : etc) > raw * 1.05) {
@@ -58,4 +60,12 @@ test("rain that is promised and fails does not stress the crop", async () => {
   }
   assert.deepEqual(stressed.slice(0, 5), [], `${stressed.length} parcels`);
   assert.ok(waits > 100, `the rule never waited: ${waits}`);
+});
+
+test("a day waited is added until the farmer answers again", () => {
+  const waited: Last = { date: "2026-12-30", since: 1, wait: true };
+  assert.equal(daysSince(1, null, "2026-12-30"), 1);
+  assert.equal(daysSince(1, waited, "2026-12-30"), 1);
+  assert.equal(daysSince(1, waited, "2027-01-01"), 3);
+  assert.equal(daysSince(1, { ...waited, wait: false }, "2026-12-31"), 1);
 });
