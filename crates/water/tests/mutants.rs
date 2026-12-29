@@ -241,7 +241,7 @@ fn a_shallow_root_zone_caps_the_shortfall() {
     near(p.net_mm.mid, 1000.0 * 0.11 * 0.5, 1e-9);
 }
 
-/// Rain under 0.2 ET0 evaporates (chapter 8); more than that counts.
+/// Rain up to 0.2 ET0 evaporates (chapter 8); what is over that counts.
 #[test]
 fn only_rain_over_a_fifth_of_et0_counts() {
     let mut r = request();
@@ -252,7 +252,7 @@ fn only_rain_over_a_fifth_of_et0_counts() {
     r.rain_mm = 0.5 * dry.et0_mm.mid;
     near(
         plan(&r).unwrap().net_mm.mid,
-        dry.net_mm.mid - r.rain_mm,
+        dry.net_mm.mid - (r.rain_mm - 0.2 * dry.et0_mm.mid),
         1e-9,
     );
 }
@@ -275,9 +275,10 @@ fn rain_is_waited_for_from_the_amount_that_covers_a_day() {
 }
 
 /// Waiting is safe only if two days at 1.5 times the use, plus what is owed,
-/// less the rain already fallen, fit in the smallest store. Grape on loam under
-/// sprinklers at 5 mm a day: p = 0.35 + 0.04 (5 - 7.5) = 0.25 and the store is
-/// 0.13 x 1000 x 0.25 = 32.5 mm. 15 + owed - 3 fits while owed is at most 20.5.
+/// less the rain already fallen (what of it did not evaporate), fit in the smallest
+/// store. Grape on loam under sprinklers at 5 mm a day: p = 0.35 + 0.04 (5 - 7.5)
+/// = 0.25 and the store is 0.13 x 1000 x 0.25 = 32.5 mm. 15 + owed - rain fits while
+/// owed is at most 17.5 + rain, where rain is 3 - 0.2 ET0.
 #[test]
 fn rain_is_not_waited_for_once_two_days_no_longer_fit() {
     let mut r = request();
@@ -285,9 +286,10 @@ fn rain_is_not_waited_for_once_two_days_no_longer_fit() {
     r.recent_etc_mm = Some(5.0);
     r.rain_mm = 3.0;
     (r.rain_forecast_mm, r.rain_chance_pct) = (Some(100.0), Some(100.0));
-    r.owed_mm = Some(20.45);
+    let limit = 17.5 + 3.0 - 0.2 * plan(&r).unwrap().et0_mm.mid;
+    r.owed_mm = Some(limit - 0.05);
     assert!(plan(&r).unwrap().wait);
-    r.owed_mm = Some(20.55);
+    r.owed_mm = Some(limit + 0.05);
     assert!(!plan(&r).unwrap().wait);
 }
 
@@ -425,4 +427,91 @@ fn a_shortfall_of_exactly_taw_is_not_called_capped() {
     near(p.net_mm.mid, 110.0, 1e-9);
     r.owed_mm = Some(100.5);
     assert!(plan(&r).unwrap().capped);
+}
+
+/// What goes in today never falls when the day is hotter, the crop used more or more days
+/// went by, never rises with rain, and moves no faster than what moved it. Found on the
+/// way: at 23.25 °C the card asked for 24 mm and at 23.5 °C for 3.5 mm of the same 24.
+#[test]
+fn todays_water_has_no_steps() {
+    let asked = |p: &riegocero_water::Plan| if p.wait { 0.0 } else { p.today_mm.mid };
+    let crops = ["citrus", "table_grape", "lettuce", "walnut", "potato"];
+    let soils = [None, Some(Soil::Sand), Some(Soil::Loam), Some(Soil::Clay)];
+    for id in crops {
+        for soil in soils {
+            for owed in [None, Some(0.0), Some(12.0), Some(40.0)] {
+                for litres_per_hour in [1.0, 8.0] {
+                    let mut base = request();
+                    base.crop = Crop::from_id(id).unwrap();
+                    base.soil = soil;
+                    base.system = Some(System::Drip);
+                    base.flow = Some(Flow::Emitters {
+                        litres_per_hour,
+                        emitter_spacing_m: 1.0,
+                        line_spacing_m: 3.0,
+                    });
+                    base.owed_mm = owed;
+                    base.recent_etc_mm = owed.map(|_| 3.0);
+                    base.days_since_irrigation = 7;
+                    let walk = |steps: u32,
+                                step: &dyn Fn(&mut Request, f64),
+                                sign: f64,
+                                most: f64| {
+                        let mut before: Option<f64> = None;
+                        for i in 0..steps {
+                            let mut r = base.clone();
+                            step(&mut r, f64::from(i));
+                            let now = asked(&plan(&r).unwrap());
+                            if let Some(was) = before {
+                                let change = (now - was) * sign;
+                                assert!(
+                                    change >= -1e-9 && change <= most,
+                                    "{id} {soil:?} owed {owed:?} at {litres_per_hour}: step {i}, {was} to {now}"
+                                );
+                            }
+                            before = Some(now);
+                        }
+                    };
+                    // A quarter of a degree moves a day's use by little over a tenth of a
+                    // millimetre, over seven days about one.
+                    walk(100, &|r, i| r.day.tmax_c = 18.0 + 0.25 * i, 1.0, 2.0);
+                    walk(200, &|r, i| r.rain_mm = 0.25 * i, -1.0, 0.25 + 1e-9);
+                    if let Some(mm) = owed {
+                        walk(
+                            200,
+                            &|r, i| r.owed_mm = Some(mm + 0.25 * i),
+                            1.0,
+                            0.25 + 1e-9,
+                        );
+                        walk(100, &|r, i| r.recent_etc_mm = Some(0.1 * i), 1.0, 0.2);
+                    } else {
+                        // One day more is one day's use more, at most.
+                        walk(30, &|r, i| r.days_since_irrigation = i as u32, 1.0, 12.0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Without knowing the soil, the warning of thirst is that of the poorest one.
+#[test]
+fn an_unknown_soil_is_warned_of_thirst_like_the_poorest() {
+    let mut r = request();
+    let holds = |r: &Request| plan(r).unwrap().holds_days;
+    r.system = Some(System::Drip);
+    r.soil = None;
+    let unknown = holds(&r);
+    for soil in [
+        Soil::Sand,
+        Soil::LoamySand,
+        Soil::SandyLoam,
+        Soil::Loam,
+        Soil::SiltLoam,
+        Soil::ClayLoam,
+        Soil::Clay,
+    ] {
+        r.soil = Some(soil);
+        assert!(unknown <= holds(&r), "{soil:?}: {unknown} {}", holds(&r));
+    }
 }
