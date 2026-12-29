@@ -4,6 +4,7 @@ import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
 import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
+import { turnsText } from "./turns.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
@@ -470,7 +471,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     }
     box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
     if (w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
-    if (w.split) box.append(el("p", tr("split")));
+    for (const line of turnsText(lang, w)) box.append(el("p", line));
     if (w.missing.length) {
       const names = w.missing.map((m) => tr(`miss_${m}` as Key)).join(", ");
       box.append(el("p", `${tr("assumed")} ${names}.`, "soft"));

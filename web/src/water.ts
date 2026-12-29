@@ -23,8 +23,14 @@ export interface Irrigation {
   /** Null when the irrigation system is unknown. */
   gross_mm: Range | null;
   minutes: Range | null;
-  /** The dose may not fit in the root zone: apply it in two turns. */
+  /** The dose may not fit at once: `turns.high` is more than 1. */
   split: boolean;
+  /** Fewest and most irrigations to divide the dose into, depending on the soil. */
+  turns: { low: number; high: number };
+  /** Longest wait between irrigations from now on, days. */
+  interval_days: number;
+  /** The demand was cut to what the root zone can have lost. */
+  capped: boolean;
   missing: string[];
 }
 

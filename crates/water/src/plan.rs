@@ -38,6 +38,17 @@ impl System {
         };
         Range { low, mid, high }
     }
+
+    /// Share of the ground the system wets, `(low, high)`: FAO-56 table 20
+    /// (trickle 0.3 to 0.4, furrows 0.3 to 1.0, sprinklers 1.0). The table has
+    /// no micro-sprinkler row, so it spans trickle to sprinkler.
+    fn wetted(self) -> (f64, f64) {
+        match self {
+            Self::Drip => (0.3, 0.4),
+            Self::Micro | Self::Furrow => (0.3, 1.0),
+            Self::Sprinkler => (1.0, 1.0),
+        }
+    }
 }
 
 /// How fast the system applies water.
@@ -129,7 +140,21 @@ pub struct Plan {
     pub minutes: Option<Range>,
     /// Water the roots can use before the crop suffers, mm.
     pub raw_mm: Range,
-    /// The central dose may not fit in the root zone: apply it in two turns.
+    /// Water the wetted part of the root zone takes in one irrigation without
+    /// draining, mm: `raw_mm` times the wetted share of the system. Applying
+    /// this to a drip system is an approximation: table 20 is given by FAO-56
+    /// for evaporation.
+    pub store_mm: Range,
+    /// Fewest and most irrigations to divide the central dose into, from the
+    /// largest and the smallest store. Both are 0 when nothing is needed.
+    pub turns: (u32, u32),
+    /// Longest wait between irrigations from now on, days, with the smallest
+    /// store.
+    pub interval_days: u32,
+    /// The demand added up to more than the root zone can have lost, and was cut
+    /// to that (equation 86).
+    pub capped: bool,
+    /// The central dose may not fit at once: `turns.1` is more than 1.
     pub split: bool,
     pub missing: Vec<Missing>,
 }
@@ -205,7 +230,13 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     } else {
         0.0
     };
-    let short = |etc: f64| (etc * days - rain).max(0.0);
+    // The root zone cannot be short of more than it holds (equations 82 and 86).
+    let largest = request
+        .soil
+        .map_or(Soil::Clay.available().1, |s| s.available().1);
+    let total_mm = 1000.0 * largest * request.crop.root_m;
+    let capped = etc_mm.mid * days - rain > total_mm;
+    let short = |etc: f64| (etc * days - rain).clamp(0.0, total_mm);
     let net_mm = Range {
         low: short(etc_mm.low),
         mid: short(etc_mm.mid),
@@ -237,12 +268,15 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         missing.push(Missing::Soil);
     }
     let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
-    // With the soil unknown, warn as soon as the dose exceeds the smallest store.
-    let store = if request.soil.is_some() {
-        raw_mm.mid
-    } else {
-        raw_mm.low
+    let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
+    let store_mm = Range {
+        low: raw_mm.low * wet_low,
+        mid: raw_mm.mid * (wet_low + wet_high) / 2.0,
+        high: raw_mm.high * wet_high,
     };
+    let turns_of = |store: f64| (net_mm.mid / store).ceil() as u32;
+    let turns = (turns_of(store_mm.high), turns_of(store_mm.low));
+    let interval_days = (store_mm.low / etc_mm.mid).floor().clamp(1.0, 60.0) as u32;
 
     Ok(Plan {
         et0_mm,
@@ -252,7 +286,11 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         gross_mm,
         minutes,
         raw_mm,
-        split: net_mm.mid > store,
+        store_mm,
+        turns,
+        interval_days,
+        capped,
+        split: turns.1 > 1,
         missing,
     })
 }
