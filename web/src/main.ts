@@ -149,7 +149,7 @@ function render(): void {
     margin.textContent = tr("margin", { a: num(lang, lerp(result.p10, pos)), b: num(lang, lerp(result.p90, pos)) });
     chance.textContent = tr("chance", { p: Math.round(lerp(result.pFrost, pos) * 100) });
     const obs = nearestObs(scene, minute);
-    measured.textContent = obs === null ? tr("unmeasured") : tr("measured", { v: num(lang, obs) });
+    measured.textContent = obs === null ? tr(scene.obs.length ? "unmeasured" : "unpublished") : tr("measured", { v: num(lang, obs) });
     const x = drawSide(side, scene, cut, result, pos, { parcel: tr("parcel") });
     sideText.textContent = tr("side", { x });
     side.setAttribute("aria-label", sideText.textContent);
