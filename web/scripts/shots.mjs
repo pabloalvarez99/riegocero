@@ -4,11 +4,12 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { findBrowser } from "./browser.mjs";
 
 const [url, out, language = "es-CL"] = process.argv.slice(2);
 const profile = mkdtempSync(join(tmpdir(), "shots-"));
 const chrome = spawn(
-  process.env.CHROME ?? "chromium",
+  findBrowser() ?? "chromium",
   ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"],
   { stdio: "ignore" },
 );

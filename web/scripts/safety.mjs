@@ -5,14 +5,14 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { runCardAttacks } from "./card-attacks.mjs";
+import { findBrowser } from "./browser.mjs";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 
-const root = new URL("../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../", import.meta.url));
 const warnings = JSON.parse(readFileSync(join(root, "safety.json"), "utf8"));
-const chromium =
-  process.env.CHROME ??
-  ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"].find((p) => existsSync(p));
+const chromium = findBrowser();
 // Never skip: a check that does not run protects nothing.
 if (!chromium) throw new Error("no Chromium found; set CHROME");
 

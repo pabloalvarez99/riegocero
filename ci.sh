@@ -9,13 +9,13 @@ cargo test --locked --workspace
 # Outside the workspace (a subtree with its own lock), so it is not covered above.
 (cd crates/terreno && cargo test --locked)
 cargo build --locked --workspace --lib --target wasm32-unknown-unknown
-if [ -f web/package.json ]; then
-  cd web
-  npm ci --no-audit --no-fund
-  npm run lint
-  npm test
-  npm run build
-  # The warnings that protect people, in a real browser.
-  npm run test:safety
-  node scripts/safety.mjs --card-attacks
-fi
+# Never skip: a missing web is a failure, not a shorter run.
+[ -f web/package.json ] || { echo "ci: web/package.json is missing" >&2; exit 1; }
+cd web
+npm ci --no-audit --no-fund
+npm run lint
+npm test
+npm run build
+# The warnings that protect people, in a real browser.
+npm run test:safety
+node scripts/safety.mjs --card-attacks
