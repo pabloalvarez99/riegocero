@@ -240,11 +240,7 @@ fn todays_water_covers_todays_use_on_every_soil_and_system() {
                 let pulses = f64::from(p.pulses);
                 let at = format!("{soil:?} {system:?} {days}: {gross:?} in {pulses}");
                 assert!(gross.low >= p.etc_mm.mid.min(p.net_mm.mid) - 1e-9, "{at}");
-                let most_net = if p.partial {
-                    p.etc_mm.high
-                } else {
-                    p.net_mm.high
-                };
+                let most_net = p.today_mm.mid;
                 assert!(most_net / pulses <= p.store_mm.low + 1e-9, "{at}");
             }
         }

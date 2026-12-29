@@ -11,7 +11,7 @@ mod plan;
 
 pub use crop::{CROPS, Crop};
 pub use et0::{Day, Et0, et0};
-pub use plan::{Flow, Plan, Request, Soil, Stage, System, plan};
+pub use plan::{ERROR_PCT, Flow, Plan, Request, Soil, Stage, System, plan};
 
 /// A low, central and high value of the same quantity.
 #[derive(Clone, Copy, Debug, PartialEq)]
