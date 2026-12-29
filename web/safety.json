@@ -415,22 +415,40 @@
     "en": "do not jump: add a little at a time and see each time how deep it wets"
   },
   {
+    "id": "clock-back-check-the-day",
+    "why": "a saved card dated ahead is not a reason to move the phone's date",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "Mira qué día es hoy.",
+    "en": "Check what day it is today."
+  },
+  {
     "id": "clock-back-fix-the-date",
     "why": "a wrong phone date has a way out that keeps the record",
     "scenes": [
       "clock-back"
     ],
-    "es": "¿Está mala? Corrígela y la cuenta sigue.",
-    "en": "Is it wrong? Set it right and the count goes on."
+    "es": "Si el teléfono está mal, corrígelo y la cuenta sigue.",
+    "en": "If the phone is wrong, set it right and the count goes on."
   },
   {
     "id": "clock-back-or-delete",
-    "why": "a right phone date has a way out too, and the soil is checked before watering",
+    "why": "a right phone date is never moved; deleting is the way out",
     "scenes": [
       "clock-back"
     ],
-    "es": "¿Está bien? Toca «Borrar mis datos» y responde de nuevo; antes de regar, toca la tierra.",
-    "en": "Is it right? Tap «Delete my answers» and answer again; before watering, feel the soil."
+    "es": "Si el teléfono está bien, no lo adelantes: toca «Borrar mis datos y la cuenta del agua» y responde de nuevo.",
+    "en": "If the phone is right, do not set it forward: tap «Delete my answers and the water count» and answer again."
+  },
+  {
+    "id": "clock-back-delete-costs",
+    "why": "what deleting loses is said before the tap",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "Se pierde la cuenta del agua que faltaba, así que hoy no habrá horas de riego.",
+    "en": "The count of the water that was missing is lost, so there will be no watering hours today."
   },
   {
     "id": "clock-right-again",
@@ -449,5 +467,14 @@
     ],
     "es": "no sabemos cuánta agua faltaba",
     "en": "we do not know how much water was missing"
+  },
+  {
+    "id": "wiped-decide-at-the-roots",
+    "why": "with the count lost the soil at the roots decides",
+    "scenes": [
+      "clock-year-ahead"
+    ],
+    "es": "Toca la tierra donde están las raíces: si está húmeda, no riegues; si está seca, riega como acostumbras.",
+    "en": "Feel the soil where the roots are: if it is moist, do not water; if it is dry, water as you usually do."
   }
 ]
