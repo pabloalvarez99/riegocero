@@ -281,6 +281,36 @@ try {
   await until("!!document.querySelector('#plot-soil') && /propone|suggests/.test(document.querySelector('.wizard').textContent)", "what the soil map says");
   checked++;
   if ((await run("document.querySelector('#plot-soil').value")) !== "") failures.push("the soil map chose a soil by itself");
+  // One question per screen, and «next» does not pass an empty one.
+  await open();
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('.quick .field')", "the first question");
+  const asked1 = "[...document.querySelectorAll('.today .quick .field')].filter((e) => e.checkVisibility()).map((e) => e.querySelector('select, input').id).join()";
+  const press = "[...document.querySelectorAll('.quick button')].find((b) => b.textContent === 'Siguiente').click()";
+  checked++;
+  await run(press);
+  if ((await run(asked1)) !== "quick-comuna") failures.push(`one question per screen: ${await run(asked1)}`);
+  await run(`(()=>{const c=document.querySelector('#quick-comuna');c.value=[...c.options].find((o)=>o.text==='Ovalle').value})()`);
+  await run(press);
+  if ((await run(asked1)) !== "quick-crop") failures.push(`the second question: ${await run(asked1)}`);
+  // The message to WhatsApp carries the figure and no place.
+  await scenes.quick();
+  const message = await run("decodeURIComponent(document.querySelector('.today .card a.as-button')?.href ?? '')");
+  checked++;
+  if (!message.startsWith("https://wa.me/?text=") || !/\d+(,\d+)? (h|min)/.test(message) || !message.includes("revisa la humedad") || /Ovalle|-3\d\.\d|-7\d\.\d/.test(message)) failures.push(`the WhatsApp message: ${message}`);
+  // Without signal the page and today's card are still there.
+  await send("Network.setBypassServiceWorker", { bypass: false });
+  await open();
+  await run("navigator.serviceWorker.ready.then(() => true)");
+  await open();
+  await until("!!navigator.serviceWorker.controller", "the offline copy in charge");
+  down = true;
+  server.close();
+  server.closeAllConnections();
+  await open();
+  await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "today's card without signal");
+  checked++;
   ws.close();
 } finally {
   chrome.kill();

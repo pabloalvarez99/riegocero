@@ -10,7 +10,7 @@ import { SOURCE as SOIL_SOURCE } from "./soilmap.ts";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
-import { cardText, type Kind } from "./sms.ts";
+import { cardText, whatsappLink, type Kind } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
@@ -992,6 +992,17 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   });
   const buttons = el("div", "", "buttons");
   buttons.append(print, copy);
+  if (kind !== "example") {
+    const extra = [
+      kind === "today" && read("turns") === "yes" ? t(lang, "turnsUnhandled") : null,
+      kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
+    ].filter((line): line is string => line !== null);
+    const send = el("a", tr("whatsapp"), "as-button");
+    send.href = whatsappLink(`${cardText(lang, night, frost, w, kind, false)}\n${tr("shareSoil")}`, extra);
+    send.target = "_blank";
+    send.rel = "noopener noreferrer";
+    buttons.append(send);
+  }
   box.append(buttons);
   return box;
 }

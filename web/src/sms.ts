@@ -8,7 +8,7 @@ export type Kind = "example" | "today" | "exampleToday";
 
 const SMS_HEAD = { example: "smsExample", today: "smsToday", exampleToday: "smsExampleToday" } as const;
 
-export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null, kind: Kind = "example"): string {
+export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null, kind: Kind = "example", plain = true): string {
   const d = `${night.slice(8, 10)}/${night.slice(5, 7)}`;
   // A replayed night says so, so that it cannot pass for today's advice.
   const lines = [t(lang, SMS_HEAD[kind], { d })];
@@ -40,5 +40,15 @@ export function cardText(lang: Lang, night: string, frost: string | null | undef
   }
   lines.push(t(lang, "smsNotWarning"));
   // One accented vowel outside the GSM alphabet would cut the message to 70 characters.
-  return lines.join("\n").replace(/[áíóúÁÍÓÚ]/g, (c) => c.normalize("NFD")[0]!);
+  const text = lines.join("\n");
+  if (!plain) return text;
+  return text.replace(/[áíóúÁÍÓÚ]/g, (c) => c.normalize("NFD")[0]!);
+}
+
+/**
+ * A link that opens WhatsApp with the card written out; nothing is sent until the person sends
+ * it. The text carries no comuna and no position. `extra` are the warnings that travel with it.
+ */
+export function whatsappLink(text: string, extra: string[]): string {
+  return `https://wa.me/?text=${encodeURIComponent([...extra, text].join("\n"))}`;
 }
