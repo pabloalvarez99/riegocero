@@ -20,8 +20,8 @@ pub const WATER_IN: usize = 20;
 /// order of [`MISSING`]; fits in a day (0 or 1); demand cut to what the root
 /// zone holds (0 or 1); shortfall larger than today's water (0 or 1);
 /// Kc mid; net mm put back today, mid; efficiency mid (NaN without a system);
-/// net mm short, mid.
-pub const WATER_OUT: usize = 17;
+/// net mm short, mid; how far the figure may be off, percent.
+pub const WATER_OUT: usize = 18;
 
 /// Names of the bits of the last output slot.
 pub const MISSING: [&str; 6] = ["humidity", "wind", "solar", "system", "flow", "soil"];
@@ -150,5 +150,6 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         result.today_mm.mid,
         result.efficiency.unwrap_or(f64::NAN),
         result.net_mm.mid,
+        riegocero_water::ERROR_PCT,
     ])
 }

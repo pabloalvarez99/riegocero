@@ -75,6 +75,7 @@ export function irrigationFixture(): Irrigation {
     net_mm: 5,
     efficiency: 0.9,
     short_mm: 5,
+    error_pct: 30,
     capped: false,
     missing: ["soil"],
   };

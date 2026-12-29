@@ -113,6 +113,14 @@ impl Soil {
 
 const DAY_MIN: f64 = 24.0 * 60.0;
 
+/// How far the card's figure may be off, percent. PROVISIONAL. It covers one
+/// thing: ET0 from the day-ahead forecast against the station that day, 6235
+/// station days at six Limari stations, 2024 to 2026; 80 % of days fell between
+/// 0.71 and 1.22 of the forecast (`examples/forecast_et0.rs`). It leaves out
+/// the crop coefficient, the soil, the real efficiency and flow of the system,
+/// rain, and places outside that valley.
+pub const ERROR_PCT: f64 = 30.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Request {
     pub day: Day,
@@ -315,7 +323,7 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     if request.soil.is_none() {
         missing.push(Missing::Soil);
     }
-    let pulses = (today.high / store_mm.low).ceil() as u32;
+    let pulses = (today.mid / store_mm.low).ceil() as u32;
 
     Ok(Plan {
         et0_mm,
