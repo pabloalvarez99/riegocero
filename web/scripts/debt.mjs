@@ -3,12 +3,13 @@
 // read from the record the page keeps. Run `npm run build` first; run with
 // --experimental-strip-types. DEBT_WALKS sets how many walks (default 6, with a fixed seed).
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findBrowser } from "./browser.mjs";
+import { ended, removed } from "./cleanup.mjs";
 import { dayBefore, status } from "../src/history.ts";
 import { effectiveRain, owed, SHARE } from "../src/ledger.ts";
 import { t } from "../src/i18n.ts";
@@ -109,20 +110,30 @@ try {
       });
     }
   };
-  const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
+  // A script that fails inside the page fails the walk: `undefined` would read as "nothing there".
+  const run = async (expression) => {
+    const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw Object.assign(new Error(`a script failed in the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`), { inPage: true });
+    return result.value;
+  };
   const until = async (expression, what) => {
     for (let i = 0; i < 300; i++) {
-      if (await run(expression)) return;
+      // While the page loads the question itself may fail: that is "not yet".
+      const yes = await run(expression).catch((e) => {
+        if (!e.inPage) throw e;
+      });
+      if (yes) return;
       await wait(100);
     }
     throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}`);
   };
   const stored = () => run("localStorage.getItem('ledger:quick')");
   const ledger = async () => JSON.parse((await stored()) ?? "null");
-  /** Waits until the record has stopped changing. */
+  /** Waits until the record has stopped changing; one that never does is a failure. */
   const settle = async () => {
     let last = await stored();
-    for (let same = 0; same < 8; ) {
+    for (let i = 0, same = 0; same < 8; i++) {
+      if (i === 300) throw new Error("the record never stopped changing");
       await wait(100);
       const now = await stored();
       same = now === last ? same + 1 : 0;
@@ -169,7 +180,8 @@ try {
 
   for (let walk = 0; walk < walks; walk++) {
     ahead = 0;
-    await run("localStorage.clear()").catch(() => {});
+    // The first walk starts on about:blank, which has no storage to clear.
+    if (walk) await run("localStorage.clear()");
     await send("Page.navigate", { url });
     await until("!!document.querySelector('#quick-comuna')", "the short form");
     await run("localStorage.clear();localStorage.setItem('lang','es')");
@@ -286,10 +298,9 @@ try {
     }
   }
 } finally {
-  chrome.kill();
+  await ended(chrome);
   server.close();
-  await wait(300);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  removed(profile);
 }
 
 console.log("checked with water short:", JSON.stringify(Object.fromEntries(checked)));
