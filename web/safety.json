@@ -123,16 +123,6 @@
     "before": ".today .minutes"
   },
   {
-    "id": "rain-after-wait",
-    "why": "after a wait the rain that fell must be asked, or the card gives too much",
-    "scenes": [
-      "waited"
-    ],
-    "es": "Si llovió, toca «Llovió»",
-    "en": "If it rained, tap «It rained»",
-    "before": ".ask-days"
-  },
-  {
     "id": "check-the-soil",
     "why": "what saves the plant when the figure is wrong",
     "scenes": [
@@ -155,5 +145,34 @@
     ],
     "es": "está seca. La planta puede necesitar agua",
     "en": "it is dry. The plant may need water"
+  },
+  {
+    "id": "unanswered-check-the-soil",
+    "why": "no figure rests on an answer that never came",
+    "scenes": [
+      "unanswered"
+    ],
+    "es": "Si no regaste, revisa la tierra hoy",
+    "en": "If you did not water, check the soil today",
+    "before": ".ask-days"
+  },
+  {
+    "id": "gap-asks-first",
+    "why": "days nobody told us about are not charged without asking",
+    "scenes": [
+      "gap"
+    ],
+    "es": "No cargamos atraso sin preguntar",
+    "en": "We charge no shortfall without asking",
+    "before": "#today-days"
+  },
+  {
+    "id": "no-past-weather",
+    "why": "a figure that corrects nothing must say so",
+    "scenes": [
+      "quick"
+    ],
+    "es": "No tenemos el clima real de los días pasados",
+    "en": "We do not have the real weather of the past days"
   }
 ]

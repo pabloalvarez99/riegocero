@@ -124,5 +124,4 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 .ask-days { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ask-days button { flex: 1 1 6rem; min-height: 3rem; }
 .ask-days button[aria-pressed="true"] { outline: 3px solid currentColor; }
-.field[hidden], form button[hidden] { display: none; }
 .soil-check figcaption { color: inherit; font-size: 1rem; }

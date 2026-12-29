@@ -95,6 +95,12 @@ try {
 
   const answers = (drippers, litres) =>
     `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+  /** The reader's card to water, left unanswered and made `ago` days old. */
+  const dated = async (ago) => {
+    await scenes.quick();
+    await run(`(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));for(const e of l.log)e.date=new Date(Date.parse(e.date)-${ago}*86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify(l));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`);
+    await open();
+  };
   const scenes = {
     example: async () => {
       await until("!!document.querySelector('.today .minutes') && !!document.querySelector('.night-side')", "the example figure and night");
@@ -102,24 +108,27 @@ try {
     quick: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4));
-      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('last:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the reader's figure");
+      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the reader's figure");
     },
     "too-small": async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(1, 2));
-      await until("!!localStorage.getItem('last:quick') && !!document.querySelector('.today .card .frost')", "the card with no figure");
+      await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .card .frost')", "the card with no figure");
     },
     wait: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4));
-      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('last:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the figure for tomorrow");
+      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the figure for tomorrow");
     },
-    waited: async () => {
-      await scenes.wait();
-      // The next day: the card that said to wait is yesterday's and its forecast is gone.
-      await run(`(()=>{const l=JSON.parse(localStorage.getItem('last:quick'));const y=new Date(Date.parse(l.date)-86400000).toISOString().slice(0,10);localStorage.setItem('last:quick',JSON.stringify({...l,date:y}));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`);
-      await open();
-      await until("document.querySelector('#today-days')?.value === '2'", "the question about rain, with the waited day counted");
+    unanswered: async () => {
+      await dated(1);
+      await until("document.querySelectorAll('.ask-days button').length === 3", "the three answers");
+      if (await run("!!document.querySelector('.today .minutes')")) throw new Error("a figure over an unanswered card");
+    },
+    gap: async () => {
+      await dated(5);
+      await until("!!document.querySelector('#today-days')", "the question about the days gone");
+      if (await run("!!document.querySelector('.today .minutes')")) throw new Error("a figure over days never told");
     },
   };
 

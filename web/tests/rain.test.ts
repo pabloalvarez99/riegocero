@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
-import { daysSince, readLast, type Last } from "../src/waited.ts";
+import { daysSince, type Last } from "../src/waited.ts";
 
 // id, root depth min m, depletion p: FAO-56 table 22.
 const CROPS: [string, number, number][] = [
@@ -95,11 +95,4 @@ test("a day waited is replaced in full even if the next day is much hotter", asy
     }
   }
   assert.ok(waits > 20, `the rule never waited: ${waits}`);
-});
-
-test("what was saved about the last card is not trusted blindly", () => {
-  assert.equal(readLast(null), null);
-  assert.equal(readLast("{}"), null);
-  assert.equal(readLast('{"date":"ayer","since":1,"wait":true}'), null);
-  assert.deepEqual(readLast('{"date":"2026-12-30","since":2,"wait":true}'), { date: "2026-12-30", since: 2, wait: true });
 });

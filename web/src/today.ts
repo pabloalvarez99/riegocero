@@ -33,6 +33,8 @@ function dayOfYear(date: string): number {
 }
 
 export interface Forecast {
+  /** The days before, when the answer had them. */
+  past?: ReturnType<typeof pastWeather>;
   /** The day it is for, local to the parcel. */
   date: string;
   /** When it was asked, milliseconds since the epoch. */
