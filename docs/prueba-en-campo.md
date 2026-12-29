@@ -2,7 +2,7 @@
 
 Una hilera se riega como siempre y otra con lo que diga la tarjeta. Nadie la ha probado todavía en un huerto. **Manda lo que ves en la tierra y en la planta, no la tarjeta.**
 
-**No la hagas** si el agua te llega por turnos, si el agua es salobre, en floración, cuaja o antes de cosechar, con plantas nuevas o enfermas, o si no puedes regar la hilera sola.
+**No la hagas** si el agua te llega por turnos, si el agua es salobre, en floración, cuaja o antes de cosechar, con plantas nuevas o enfermas, fuera de Copiapó a Curicó (no la hemos revisado para otra zona), o si no puedes regar la hilera sola.
 
 **Necesitas:** una pala o barreno, un vaso medidor, un reloj, este papel y, si puedes, un medidor de agua en la llave de cada hilera.
 
@@ -19,21 +19,33 @@ Una semana igual y **4 semanas de prueba** como mínimo. Si no hubo problemas y 
 
 ## Qué mirar
 
-- **Tierra, lunes y viernes, antes de regar.** En las dos hileras, junto a un gotero, a **30 y 60 cm** (papa, tomate u otra de raíz corta: 20 y 40). Aprieta fuerte un puñado, varias veces. **Una bola sola no basta:** tiene agua solo si queda firme y deja la mano mojada; si se desarma, queda débil o no moja, está seca. En arena: solo si queda en la palma el contorno mojado de la bola. Si dudas, está seca. Tapa el hoyo y la próxima vez cava al lado.
+- **Tierra, lunes y viernes, antes de regar** (ver abajo).
 - **Hojas, a mediodía.** Con calor muchas plantas bajan las hojas aunque tengan agua: compara una hilera con la otra, y vuelve a mirar al atardecer.
 - **Agua.** Anota el medidor antes y después de cada riego. Sin medidor, anota los minutos.
 - **Fruta:** arrugada, blanda, más chica o que se cae.
+
+## La tierra
+
+En las dos hileras, junto a un gotero, a **30 y 60 cm** (papa, tomate u otra de raíz corta: 20 y 40; **palto: también a 20**). Aprieta fuerte un puñado, varias veces. **Tiene agua solo si:**
+
+- Arena y arena franca: queda en la palma el contorno mojado de la bola.
+- Franco arenoso: la bola queda firme y deja su contorno mojado.
+- Franco y franco limoso: queda firme, deja tierra mojada pegada en los dedos (más que una mancha leve) y sale una cinta al apretarla entre pulgar e índice.
+- Franco arcilloso y arcilla: queda firme, deja los dedos bien untados de barro y saca una cinta con facilidad.
+- No sabes tu suelo: queda firme y deja la mano mojada (en arena, el contorno).
+
+Salvo en arena, haz saltar la bola en la palma: si se rompe en 1 a 3 saltos es débil. Débil, desarmada o con dudas es **seca**. **Si la tierra está seca, riega, diga lo que diga la tarjeta.** Tapa el hoyo y la próxima vez cava al lado.
 
 ## Cuándo detenerla
 
 Basta **una**. Ese mismo día la hilera de prueba vuelve al riego de siempre.
 
-- Está seca a 30 o 60 cm y la otra hilera no.
+- Está seca, a cualquier hondura que mires, y la otra hilera no.
 - A mediodía tiene las hojas caídas o enrolladas y la otra no, o al atardecer no se recupera.
 - Hojas quemadas o fruta que se arruga o cae más que en la otra.
 - Charcos, agua que escurre, o tierra que chorrea al apretarla.
 - La cifra es la mitad o el doble de lo que riegas siempre, y no sabes por qué.
-- La tarjeta no carga, dice que tu equipo no alcanza, o anuncian ola de calor ([Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/)).
+- La tarjeta no carga, no da cifra, dice que tu equipo no alcanza, o anuncian ola de calor ([Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/)).
 - Tienes dudas. No hace falta tener razón para parar.
 
 No compenses con un riego enorme: vuelve a lo de siempre y mira la tierra al día siguiente.
