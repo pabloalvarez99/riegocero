@@ -42,6 +42,7 @@ const profile = mkdtempSync(join(tmpdir(), "safety-"));
 const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const failures = [];
 let checked = 0;
+let current = "es";
 try {
   let port;
   for (let i = 0; i < 600 && !port; i++) {
@@ -90,6 +91,7 @@ try {
   };
   await send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }] });
   await send("Network.enable");
+  await send("Page.enable");
   await send("Network.setBypassServiceWorker", { bypass: true });
 
   const answers = (drippers, litres) =>
@@ -108,9 +110,29 @@ try {
       await run(answers(1, 2));
       await until("!!document.querySelector('.today .card .frost')", "the card with no figure");
     },
+    blocked: async () => {
+      // Every access to storage throws, as with cookies blocked. The page must do the same things.
+      const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", {
+        source: "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } })",
+      });
+      try {
+        await open();
+        await until("!!document.querySelector('#quick-comuna')", "the short form without storage");
+        if (!(await run("(()=>{try{localStorage.length;return false}catch{return true}})()"))) throw new Error("storage was not blocked");
+        // The browser's language decides; the button still changes it.
+        if (!(await run(`document.documentElement.lang.startsWith('${current}')`))) await run("document.querySelector('header button').click()");
+        await run(answers(8, 4));
+        await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "a figure without storage");
+        await run("document.querySelector('header button').click(); document.querySelector('header button').click()");
+        await until("document.querySelector('.today .card').textContent.includes('· Ovalle')", "the figure after changing language twice");
+      } finally {
+        await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
+    },
   };
 
   for (const lang of ["es", "en"]) {
+    current = lang;
     for (const [screen, width, height] of [["phone", 360, 740], ["desktop", 1280, 900]]) {
       for (const [scene, reach] of Object.entries(scenes)) {
         await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });

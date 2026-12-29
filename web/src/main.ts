@@ -108,15 +108,28 @@ async function load(): Promise<Data | null> {
 }
 
 /** Storage can be blocked; then what is saved lasts for this visit. */
+const visit = new Map<string, string>();
+
+function blocked(): boolean {
+  try {
+    localStorage.getItem("lang");
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
-    return null;
+    return visit.get(key) ?? null;
   }
 }
 
 function write(key: string, value: string | null): void {
+  if (value === null) visit.delete(key);
+  else visit.set(key, value);
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -422,6 +435,7 @@ function todaySection(d: Data): HTMLElement {
   const date = new Date().toLocaleDateString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", timeZone: "America/Santiago" });
   section.append(el("h2", tr("todayIs", { d: date })));
   const mine = d.own || d.quick !== undefined;
+  if (blocked()) section.append(el("p", tr("notKept"), "verdict"));
   const ask = (saved: Quick | null) =>
     quickForm(lang, d.comunas!, saved, async (q) => {
       write("quick", JSON.stringify(q));
@@ -447,7 +461,7 @@ function todaySection(d: Data): HTMLElement {
       const box = el("section", "", "card");
       box.append(verdict);
       if (d.expired) box.append(el("p", tr("expired")));
-      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"), soilCheck(lang));
+      box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"), soilCheck(lang, (d.plot ?? d.quick ?? d.example)!.irrigation.soil));
       if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
         again.type = "button";
@@ -639,7 +653,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
-    box.append(soilCheck(lang));
+    box.append(soilCheck(lang, kind === "today" ? (data?.plot ?? data?.quick)?.irrigation.soil : data?.example?.irrigation.soil));
     const s = w.setup;
     const system = w.system ? tr(`system_${w.system}` as Key) : "";
     const q = kind === "today" ? data?.quick : undefined;
