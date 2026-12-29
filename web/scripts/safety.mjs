@@ -204,6 +204,15 @@ try {
       await run("(()=>{document.querySelector('#turns-days').value='30';document.querySelector('.turns-every button').click()})()");
       await until("!!document.querySelector('.today .card .minutes') && !!document.querySelector('.today details .turns-every')", "the card of someone on turns");
     },
+    corrected: async () => {
+      await scenes.quick();
+      // The record is 30 mm short; the reader then says they watered yesterday.
+      await run("(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));l.owed0_mm=30;localStorage.setItem('ledger:quick',JSON.stringify(l))})()");
+      await open();
+      await until("!!document.querySelector('#today-days')", "the correction");
+      await run("(()=>{document.querySelector('#today-days').value='1';document.querySelector('#today-rain').value='0';document.querySelector('#today-days').form.requestSubmit()})()");
+      await until("/lo que faltaba|what was missing/.test(document.querySelector('.today .card')?.textContent ?? '') && JSON.parse(localStorage.getItem('ledger:quick')).owed0_mm >= 29", "the card that keeps what was short");
+    },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4, "Temuco"));
