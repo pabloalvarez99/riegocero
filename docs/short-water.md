@@ -12,9 +12,11 @@ Sellés), table 1 and the chapter of each species. Avocado:
 |---|---|---|---|
 | Table grape | Budbreak to fruit set, berry growth | Veraison to harvest | Two seasons, Crimson, plus Californian work |
 | Wine grape | Budbreak to fruit set, berry growth | After veraison, down to 70% | Foreign trials; about quality |
-| Citrus, lemon | Bloom, set, fast fruit growth | Not stated | — |
-| Olive | Bloom, final fruit growth | Not stated | — |
-| Apple, pear | Set, before harvest | Not stated | — |
+| Orange | Bloom, set, fast fruit growth | 20% less all year, small yield loss | One Spanish trial |
+| Lemon | Bloom, set, fast fruit growth | Outside fast fruit growth | One four-year Spanish trial |
+| Olive | Bloom, final fruit growth | No free stage; bears reduced watering well | Spanish trials |
+| Apple | Set, before harvest | Middle stage, not below 45% | One trial; the bulletin calls the question open |
+| Pear | Set, before harvest | Slow fruit growth | Australian and French trials |
 | Peach | Fast fruit growth | Slow growth; after harvest on early varieties | Mostly foreign |
 | Plum, apricot, cherry | Fast fruit growth | As early peach, untested | Weak: by analogy |
 | Walnut | Fruit growth, kernel filling | Not established | No field trials |

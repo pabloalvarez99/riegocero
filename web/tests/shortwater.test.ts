@@ -10,6 +10,6 @@ test("every crop on offer says when water must not lack, or that no source was f
   }
   assert.match(shortWater("es", "avocado")[0]!, /no conocemos un momento seguro/);
   assert.match(shortWater("es", "blueberry")[0]!, /No encontramos una fuente/);
-  assert.match(shortWater("es", "citrus")[1]!, /No encontramos dónde recortar/);
+  assert.match(shortWater("es", "kiwi")[1]!, /no señala un momento seguro/);
   assert.match(saltNote("es"), /no considera la sal/);
 });

@@ -35,7 +35,7 @@ overhead trellis, [Sellés and others, Agricultura Técnica 63(2), 2003](https:/
 - **Our weather runs high.** At the two avocado sites with a station, the bulletin's reference
   evapotranspiration was 1,322 and 1,364 mm a season; ours, from the archive, 1,507 and 1,481
   (14 and 9% more). Much of the excess there comes from that, not from the coefficient.
-- **Shade is not asked.** The bulletin multiplies by the share of ground shaded (0.44 to 0.87 in
+- **Shade is not asked.** The bulletin multiplies by the share of ground shaded (0.49 to 0.87 in
   these orchards); the card does not. On a young or open orchard it asks for too much.
 
 ## By month: avocado near Quillota
@@ -60,7 +60,7 @@ table 1: average-year ET0 times its Kc), beside the card with 2015-2024 weather.
 | December | 4.9 | 4.8 | 5.5 | 5.7 |
 | **Year, m3/ha** | **10,414** | **9,904** | | |
 
-The year is 5% apart, but February to May the card gives 0.6 to 0.8 mm a day **less** (13 to 30%),
+The year is 5% apart, but February to May the card gives 0.6 to 1.0 mm a day **less** (19 to 32%),
 and in late winter more. Here again the difference follows ET0.
 
 ## Not covered

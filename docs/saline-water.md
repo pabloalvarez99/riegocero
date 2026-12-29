@@ -29,7 +29,7 @@ Avocado is classed as sensitive: for it the card should only warn.
 1. Ask for the water's conductivity, from a laboratory or a meter. Without it, only the warning.
 2. Drip already passes about 10% below the roots (efficiency 0.90). Use
    `gross = net / min(0.90, 1 - LR)`, so that the two are not added twice.
-3. Table grapes: water of 1.0 dS/m asks 7% more than the card; 2.0 dS/m, 41% more.
+3. Table grapes: water of 1.0 dS/m asks 6% more than the card; 1.5 dS/m, 20% more.
 4. With `LR` above 0.25, or a crop not in the table, give no figure for the salt: say that this
    water needs advice.
 

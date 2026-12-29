@@ -35,11 +35,41 @@ const CROPS: Record<string, Words> = {
       "After veraison: 70% of demand was reported to give better wine. Cutting more lowers yield sharply.",
     ],
   },
-  citrus: { keep: SET_AND_GROWTH },
-  lemon: { keep: SET_AND_GROWTH },
-  olive: { keep: ["Antes o durante la floración y el crecimiento final del fruto.", "Before or during bloom and the final growth of the fruit."] },
-  apple: { keep: POMES },
-  pear: { keep: POMES },
+  citrus: {
+    keep: SET_AND_GROWTH,
+    less: [
+      "En un ensayo en España con naranjo Salustiana, regar 20 % menos todo el año bajó levemente el rendimiento y mejoró la calidad.",
+      "In a Spanish trial on Salustiana oranges, 20% less all year lowered yield slightly and improved quality.",
+    ],
+  },
+  lemon: {
+    keep: SET_AND_GROWTH,
+    less: [
+      "Fuera del crecimiento rápido del fruto: en un ensayo de cuatro años en España (limón Fino) no bajó la producción.",
+      "Outside the fast growth of the fruit: a four-year Spanish trial (Fino lemon) lost no yield.",
+    ],
+  },
+  olive: {
+    keep: ["Antes o durante la floración y el crecimiento final del fruto.", "Before or during bloom and the final growth of the fruit."],
+    less: [
+      "Cualquier falta de agua quita algo, pero el olivo es de los que mejor aguantan un riego reducido (ensayos en España).",
+      "Any shortage costs something, but the olive bears reduced watering better than most (Spanish trials).",
+    ],
+  },
+  apple: {
+    keep: POMES,
+    less: [
+      "En la etapa media, desde unas 7 semanas después de floración hasta que el brote deja de crecer, sin bajar del 45 % de lo que pide (ensayo en Granny Smith).",
+      "In the middle stage, from about 7 weeks after bloom until shoot growth ends, not below 45% of demand (trial on Granny Smith).",
+    ],
+  },
+  pear: {
+    keep: POMES,
+    less: [
+      "Mientras el fruto crece lento, antes de su crecimiento rápido (ensayos en Australia y Francia con Bartlett).",
+      "While the fruit grows slowly, before its fast growth (Australian and French trials on Bartlett).",
+    ],
+  },
   peach: {
     keep: ["El crecimiento rápido del fruto.", "The fast growth of the fruit."],
     less: [
@@ -76,8 +106,8 @@ const AVOCADO = {
   en: "For avocado we know no safe moment to cut: in Limarí, watering 75 or 50% lowered the crop (INIA, Boletín 240).",
 };
 const LABEL = {
-  es: { keep: "Que no falte: ", less: "Donde menos duele: ", none: "No encontramos dónde recortar sin daño.", note: "Es información de ensayos, no una orden; en tu huerto puede ser distinto." },
-  en: { keep: "Do not run short: ", less: "Where it hurts least: ", none: "We found no stage where cutting does no harm.", note: "This is what trials found, not an instruction; your orchard may differ." },
+  es: { keep: "Que no falte: ", less: "Donde menos duele: ", none: "La fuente no señala un momento seguro para recortar.", note: "Es información de ensayos, no una orden; en tu huerto puede ser distinto." },
+  en: { keep: "Do not run short: ", less: "Where it hurts least: ", none: "The source names no safe moment to cut.", note: "This is what trials found, not an instruction; your orchard may differ." },
 };
 
 /** The lines to show, in order. */
