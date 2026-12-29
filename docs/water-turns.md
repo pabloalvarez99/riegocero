@@ -51,3 +51,22 @@ largest share is 9 of 20.4 mm (44 %): avocado on sand, 7.5 mm in the whole root 
 
 To fix it the card has to ask «every how many days do you get water?» and the engine (`crates/water`) has to take it.
 Not done here: it changes the dose.
+
+## The warning: «cerca de X días con sed aunque llenes hoy»
+
+`thirstyDays(everyDays, card)` in `web/src/thirst.ts`: the days from one turn to the next, less the days a full wetted
+root zone lasts (`card.holds_days`, from the engine: the middle of the soil class over the day's demand), rounded.
+`everyDays` is the answer to «¿cada cuántos días te llega el agua?». It does not change the dose.
+
+Beside the simulation with the root zone filled on every turn:
+
+| Water every | 3 days | 5 days | 8 days |
+|---|---|---|---|
+| The warning says, days | 0.6 | 2.0 | 4.7 |
+| The simulation gives | 0.4 | 1.3 | 3.5 |
+| Within 1 day | 97 % | 78 % | 63 % |
+| Within 2 days | 100 % | 94 % | 80 % |
+| Says too few by over a day | 0 % | 1 % | 2 % |
+
+It errs to the side of more thirst, because the engine takes the shallowest published root depth. A poor, shallow or
+barely wetted ground can still have more. It is the soil of the figure, not a reading of this farm.

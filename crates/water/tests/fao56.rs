@@ -373,3 +373,22 @@ fn when_the_real_use_outgrows_the_system_it_runs_all_day_and_says_so() {
     assert!(p.fits && p.falls_short);
     assert!((p.minutes.unwrap().mid - 24.0 * 60.0).abs() < 1e-6);
 }
+
+/// Table grape on loam under drip, by hand: available water 0.13 to 0.18 (middle 0.155), roots
+/// 1 m, depletion 0.35 + 0.04 (5 - use) (equation in chapter 8), drip wets 0.3 to 0.4 (0.35).
+#[test]
+fn a_full_root_zone_lasts_the_days_worked_by_hand() {
+    let mut asked = request();
+    asked.crop = Crop::from_id("table_grape").unwrap();
+    asked.soil = Some(Soil::Loam);
+    asked.system = Some(System::Drip);
+    let out = plan(&asked).unwrap();
+    let used = out.etc_mm.mid;
+    let fraction = (0.35 + 0.04 * (5.0 - used)).clamp(0.1, 0.8);
+    let by_hand = 1000.0 * 0.155 * 1.0 * fraction * 0.35 / used;
+    assert!(
+        (out.holds_days - by_hand).abs() < 1e-9,
+        "{} {by_hand}",
+        out.holds_days
+    );
+}

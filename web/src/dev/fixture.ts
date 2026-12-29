@@ -78,6 +78,7 @@ export function irrigationFixture(): Irrigation {
     error_pct: 30,
     wait: false,
     falls_short: false,
+    holds_days: 3,
     capped: false,
     missing: ["soil"],
   };

@@ -199,6 +199,9 @@ pub struct Plan {
     /// The real use of the last days is more than the system gives in 24 hours:
     /// the figure is all it can do, and the crop goes short.
     pub falls_short: bool,
+    /// Days a full wetted root zone lasts at today's use before the crop goes thirsty, on an
+    /// average soil of the class: `store_mm.mid` over the day's demand. 0 when nothing is used.
+    pub holds_days: f64,
     pub missing: Vec<Missing>,
 }
 
@@ -432,6 +435,11 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         missing.push(Missing::Soil);
     }
     let pulses = (today.mid / store_mm.low).ceil() as u32;
+    let holds_days = if demand > 0.0 {
+        store_mm.mid / demand
+    } else {
+        0.0
+    };
 
     Ok(Plan {
         et0_mm,
@@ -450,6 +458,7 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         capped,
         wait,
         falls_short,
+        holds_days,
         missing,
     })
 }
