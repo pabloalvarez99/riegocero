@@ -99,13 +99,24 @@ try {
       });
     }
   };
-  const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
+  // A script that fails inside the page fails the check: `undefined` would read as "nothing wrong".
+  const run = async (expression) => {
+    const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw Object.assign(new Error(`a script failed in the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`), { inPage: true });
+    return result.value;
+  };
   const until = async (expression, what) => {
+    let last = "";
     for (let i = 0; i < 300; i++) {
-      if (await run(expression)) return;
+      // While the page loads the question itself may fail: that is "not yet".
+      const yes = await run(expression).catch((e) => {
+        if (!e.inPage) throw e;
+        last = `; last error: ${e.message}`;
+      });
+      if (yes) return;
       await wait(100);
     }
-    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}`);
+    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}${last}`);
   };
   // Page.navigate answers before the new page is there; a marker tells the old one apart.
   const open = async () => {
