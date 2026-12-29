@@ -413,5 +413,23 @@
     ],
     "es": "no subas de golpe: agrega de a poco y mira cada vez hasta dónde moja",
     "en": "do not jump: add a little at a time and see each time how deep it wets"
+  },
+  {
+    "id": "clock-back-says-so",
+    "why": "with an impossible date there is no dose and nothing saved is written over",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "con otra fecha, la cuenta del agua sale mal",
+    "en": "with another date, the water figure comes out wrong"
+  },
+  {
+    "id": "clock-right-again",
+    "why": "once the date is right the record goes on as it was",
+    "scenes": [
+      "clock-right-again"
+    ],
+    "es": "Revisa la humedad de la tierra",
+    "en": "Check how moist the soil is"
   }
 ]

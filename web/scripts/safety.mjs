@@ -141,6 +141,9 @@ try {
     await run(`(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));for(const e of l.log)e.date=new Date(Date.parse(e.date)-${ago}*86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify(l));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`);
     await open();
   };
+  /** Moves the saved days `days` later, as a phone whose clock went back sees them. */
+  const shiftRecord = (days) =>
+    `(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));for(const e of l.log)e.date=new Date(Date.parse(e.date)+(${days})*86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify(l));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`;
   const scenes = {
     example: async () => {
       await until("!!document.querySelector('.today .minutes') && !!document.querySelector('.night-side')", "the example figure and night");
@@ -253,6 +256,27 @@ try {
       await until("!!document.querySelector('#today-days')", "the form to ask for the plot");
       await run("(()=>{document.querySelector('#today-days').value='3';document.querySelector('#today-rain').value='0';document.querySelector('#today-days').form.requestSubmit()})()");
       await until("!!document.querySelector('.today .card .minutes') && document.querySelector('.today .card').textContent.includes('45')", "the furrow card");
+    },
+    "clock-back": async () => {
+      await scenes.quick();
+      // A flat battery: the saved days are now a month ahead of the phone.
+      await run(shiftRecord(30));
+      await open();
+      await until("/(fecha (de tu|del) teléfono|phone's date)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
+      // No figure, and nothing to answer that would write over the saved days.
+      if (await run("!!document.querySelector('.today .minutes, #today-days, .today .quick, .today .did')")) throw new Error("a figure or a form with the clock back");
+    },
+    "clock-right-again": async () => {
+      await scenes.quick();
+      const before = await run("localStorage.getItem('ledger:quick')");
+      await run(shiftRecord(1));
+      await open();
+      await until("!!document.querySelector('.today')", "the page a day back");
+      await run(shiftRecord(-1));
+      await open();
+      await until("!!document.querySelector('.today .card .minutes')", "the figure once the date is right");
+      const after = await run("localStorage.getItem('ledger:quick')");
+      if (after !== before) throw new Error(`the record changed over a clock set back: ${before} -> ${after}`);
     },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
