@@ -47,8 +47,10 @@ const DAY_MS = 86_400_000;
 /** Days the page's clock is ahead of the real one. */
 let ahead = 0;
 const today = () => new Date(Date.now() + ahead * DAY_MS).toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-/** Rain is a matter of the date, so that every answer tells the same past. */
-const rainOn = (date) => ([0, 0, 0, 0, 0, 0, 12][Math.floor(Date.parse(date) / DAY_MS) % 7]);
+/** Rain is a matter of the date, so that every answer tells the same past; counted from the day the
+ * walk starts, so that a seed walks the same way on any date. */
+const start = Date.parse(new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" }));
+const rainOn = (date) => [0, 0, 0, 0, 0, 0, 12][(((Date.parse(date) - start) / DAY_MS) % 7 + 7) % 7];
 function served() {
   const dates = [today()];
   while (dates.length < 15) dates.unshift(dayBefore(dates[0]));
@@ -69,7 +71,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = mkdtempSync(join(tmpdir(), "debt-"));
 const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const failures = [];
-/** How many times each act was checked with water short. */
+/** How many times each act was checked with water short, and the fewest a run must reach. */
+const LEAST = 3;
 const checked = new Map(["open", "answer", "correct", "correct after days away", "wet", "not wet", "change answers", "clock back"].map((a) => [a, 0]));
 
 try {
@@ -211,7 +214,9 @@ try {
       if (yesterday && yesterday.said_net_mm > 0 && (await offers(".today .did button[aria-pressed]"))) can.push("answer", "answer", "answer", "answer", "answer", "answer");
       if (await offers("#today-days")) can.push("correct", "correct");
       if (await offers(".today .card .did button:not([aria-pressed])")) can.push("wet", "not wet", "not wet", "not wet");
-      const act = pick(can);
+      // Half of the time the act checked least so far, so that none is left to luck.
+      const wanting = [...can].sort((x, y) => checked.get(x === "correct" && state === "gap" ? "correct after days away" : x) - checked.get(y === "correct" && state === "gap" ? "correct after days away" : y));
+      const act = random() < 0.5 ? wanting[0] : pick(can);
       let before = await short();
       let allowed = 0;
       let what = act;
@@ -270,7 +275,9 @@ try {
       }
       const after = await short();
       // The use moves a little from one date to another: half a millimetre of it is let pass.
-      if (before - allowed > 0.5) checked.set(what, checked.get(what) + 1);
+      // Wet soil is the one act that may take everything: it is checked that it does.
+      if (act === "wet" ? before > 0.5 : before - allowed > 0.5) checked.set(what, checked.get(what) + 1);
+      if (act === "wet" && after > 0.5) failures.push(`walk ${walk}: ${after.toFixed(1)} mm still owed after the soil was found wet, after: ${trail.join("; ")}`);
       if (after < before - allowed - 0.5) {
         failures.push(`walk ${walk}: what is short dropped from ${before.toFixed(1)} to ${after.toFixed(1)} mm (allowed ${allowed.toFixed(1)}) after: ${trail.join("; ")}`);
         break;
@@ -286,8 +293,8 @@ try {
 }
 
 console.log("checked with water short:", JSON.stringify(Object.fromEntries(checked)));
-// An act that was never checked proves nothing. «Wet» allows the whole drop, so it has no check.
-for (const [act, n] of checked) if (act !== "wet" && n === 0) failures.push(`${act} was never checked with water short`);
+// An act that is seldom checked proves nothing.
+for (const [act, n] of checked) if (n < LEAST) failures.push(`${act} was checked with water short ${n} times, fewer than ${LEAST}`);
 for (const f of failures) console.error(f);
 if (failures.length) process.exit(1);
 console.log("debt: what is short never dropped");
