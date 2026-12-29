@@ -1,10 +1,11 @@
 // Screenshots at phone and desktop size with headless Chromium, software drawing only.
 // Usage: node scripts/shots.mjs http://127.0.0.1:PORT/?demo OUTDIR [es-CL|en-GB]
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findBrowser } from "./browser.mjs";
+import { ended, removed } from "./cleanup.mjs";
 
 const [url, out, language = "es-CL"] = process.argv.slice(2);
 const profile = mkdtempSync(join(tmpdir(), "shots-"));
@@ -64,7 +65,6 @@ try {
   }
   ws.close();
 } finally {
-  chrome.kill();
-  await wait(300);
-  rmSync(profile, { recursive: true, force: true });
+  await ended(chrome);
+  removed(profile);
 }
