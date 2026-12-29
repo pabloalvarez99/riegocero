@@ -71,7 +71,7 @@ export async function runCardAttacks({ send, run, until, open, interceptForecast
   }
 
   async function submitQuick(values = {}) {
-    const fields = { comuna: "Ovalle", crop: "citrus", stage: "mid", drippers: 8, litres: 4, plant: 4, row: 6, ...values };
+    const fields = { comuna: "Ovalle", crop: "citrus", since: 1, stage: "mid", drippers: 8, litres: 4, plant: 4, row: 6, ...values };
     assert.equal(await run(`(() => {
       const fields = ${JSON.stringify(fields)};
       const form = document.querySelector(".quick");
