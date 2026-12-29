@@ -2,7 +2,7 @@
 // on a desktop, in both languages, and fails when one of them is missing, cannot be seen, or sits
 // below the thing it warns about. Run `npm run build` first.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { runCardAttacks } from "./card-attacks.mjs";
 import { findBrowser } from "./browser.mjs";
@@ -10,6 +10,7 @@ import { note } from "./gate.mjs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
+import { ended, removed } from "./cleanup.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const warnings = JSON.parse(readFileSync(join(root, "safety.json"), "utf8"));
@@ -490,10 +491,9 @@ try {
   checked++;
   ws.close();
 } finally {
-  chrome.kill();
+  await ended(chrome);
   server.close();
-  await wait(300);
-  rmSync(profile, { recursive: true, force: true });
+  removed(profile);
 }
 if (failures.length || !checked) {
   console.error(`safety: ${failures.length} of ${checked} checks failed\n${failures.join("\n")}`);

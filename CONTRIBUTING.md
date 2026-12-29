@@ -61,3 +61,9 @@ The dev server binds to `127.0.0.1:5173`. Appending `?demo` loads the synthetic 
 4. Confirm `./ci.sh` passes locally before opening your pull request, and state in the PR description who benefits from the change (*"This helps ___ to ___"*) and how you verified it.
 
 By submitting a contribution, you agree that your work is licensed under the repository's [MIT License](LICENSE).
+
+## How-tos
+
+Short guides, for people and for coding assistants:
+
+- [A wait that runs out is a failure](.agents/skills/timeouts-fail/SKILL.md)
