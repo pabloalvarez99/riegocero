@@ -1,6 +1,8 @@
 //! Radiative cooling and cold air pooling.
 
+pub mod conduction;
 pub mod drainage;
+pub mod surface;
 mod terrain;
 
 pub use terrain::Terrain;
