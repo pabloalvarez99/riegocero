@@ -101,6 +101,12 @@ readings, 6235 station days, six Limarí stations, 2024-2026. Mean absolute diff
 80% of days between 0.71 and 1.22 times the forecast. It leaves out the crop coefficient, the soil,
 the real efficiency and flow of the system, rain, and places outside that valley.
 
+## Past days
+
+The record on the phone uses the last 14 days of the same Open-Meteo answer (`past_days`). That is
+the weather model's analysis, not a station reading: closer to what happened than the forecast, but
+not the truth. Its error in these valleys has not been measured.
+
 ## Sentinel-2 (`crates/satellite`)
 
 - Images and the STAC search send `Access-Control-Allow-Origin: *`, so a page can read them

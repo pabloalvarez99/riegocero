@@ -13,8 +13,8 @@ use riegocero_water::{Crop, Day, Flow, Request, Soil, Stage, System, plan};
 /// wind_height_m, solar_mj_m2, stage (0 initial .. 3 late), system (0 drip, 1 micro,
 /// 2 sprinkler, 3 furrow), litres_per_hour, emitter_spacing_m, line_spacing_m, mm_per_hour,
 /// soil (0 sand .. 6 clay), days_since_irrigation, rain_mm, rain_forecast_mm,
-/// rain_chance_pct.
-pub const WATER_IN: usize = 22;
+/// rain_chance_pct, owed_mm, recent_etc_mm.
+pub const WATER_IN: usize = 24;
 
 /// Output slots of [`water`]: gross low, mid, high (mm); minutes low, mid, high; ET0 mid;
 /// ETc mid; pulses to divide today's water into; missing as a bit set in the
@@ -22,8 +22,8 @@ pub const WATER_IN: usize = 22;
 /// zone holds (0 or 1); shortfall larger than today's water (0 or 1);
 /// Kc mid; net mm put back today, mid; efficiency mid (NaN without a system);
 /// net mm short, mid; how far the figure may be off, percent; wait for rain
-/// (0 or 1).
-pub const WATER_OUT: usize = 19;
+/// (0 or 1); the real use is more than a day of the system gives (0 or 1).
+pub const WATER_OUT: usize = 20;
 
 /// Names of the bits of the last output slot.
 pub const MISSING: [&str; 6] = ["humidity", "wind", "solar", "system", "flow", "soil"];
@@ -74,6 +74,8 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         rain_mm,
         rain_forecast_mm,
         rain_chance_pct,
+        owed_mm,
+        recent_etc_mm,
     ] = *input;
     let flow = match (known(mm_per_hour), known(litres_per_hour)) {
         (Some(rate), _) => Some(Flow::MmPerHour(rate)),
@@ -128,6 +130,8 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         rain_mm,
         rain_forecast_mm: known(rain_forecast_mm),
         rain_chance_pct: known(rain_chance_pct),
+        owed_mm: known(owed_mm),
+        recent_etc_mm: known(recent_etc_mm),
     })
     .map_err(|_| Refused)?;
     let three =
@@ -158,5 +162,6 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         result.net_mm.mid,
         riegocero_water::ERROR_PCT,
         f64::from(u8::from(result.wait)),
+        f64::from(u8::from(result.falls_short)),
     ])
 }
