@@ -38,6 +38,9 @@ dependencies = [
 [[package]]
 name = "riegocero-frost"
 version = "0.1.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "riegocero-satellite"
@@ -54,6 +57,9 @@ version = "0.1.0"
 [[package]]
 name = "riegocero-water"
 version = "0.1.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "terreno-cog"

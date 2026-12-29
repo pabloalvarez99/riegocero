@@ -212,7 +212,7 @@ fn adjusted(table: f64, height_m: f64, day: &Day) -> Option<f64> {
         .rh_min
         .or_else(|| measured_vapour_kpa(day).map(|ea| 100.0 * ea / saturation_kpa(day.tmax_c)))?;
     let rh_min = rh_min.clamp(20.0, 80.0);
-    let change = (0.04 * (wind - 2.0) - 0.004 * (rh_min - 45.0)) * (height_m / 3.0).powf(0.3);
+    let change = (0.04 * (wind - 2.0) - 0.004 * (rh_min - 45.0)) * libm::pow(height_m / 3.0, 0.3);
     Some(table + change)
 }
 

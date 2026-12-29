@@ -290,8 +290,10 @@ impl Layer {
         };
         // A dry grid has no waves yet: also bound the step by the waves of the air it produces.
         if forcing.production > 0.0 {
-            let produced =
-                (CFL * self.cell / (2.0 * (g * forcing.production).sqrt())).powf(2.0 / 3.0);
+            let produced = libm::pow(
+                CFL * self.cell / (2.0 * (g * forcing.production).sqrt()),
+                2.0 / 3.0,
+            );
             dt = dt.min(produced);
         }
         let ratio = dt / self.cell;

@@ -52,26 +52,27 @@ const KRS: [f64; 3] = [0.11, 0.16, 0.18];
 
 /// Saturation vapour pressure, kPa (equation 11).
 pub(crate) fn saturation_kpa(t: f64) -> f64 {
-    0.6108 * (17.27 * t / (t + 237.3)).exp()
+    0.6108 * libm::exp(17.27 * t / (t + 237.3))
 }
 
 /// Wind speed at 2 m from a measurement at `height` metres (equation 47).
 pub(crate) fn wind_at_2m(speed: f64, height: f64) -> f64 {
-    speed * 4.87 / (67.8 * height - 5.42).ln()
+    speed * 4.87 / libm::log(67.8 * height - 5.42)
 }
 
 /// Extraterrestrial radiation, MJ/m2/day (equations 21 to 25).
 fn extraterrestrial(latitude_deg: f64, day_of_year: u32) -> f64 {
     let phi = latitude_deg.to_radians();
     let angle = 2.0 * PI * f64::from(day_of_year) / 365.0;
-    let distance = 1.0 + 0.033 * angle.cos();
-    let declination = 0.409 * (angle - 1.39).sin();
+    let distance = 1.0 + 0.033 * libm::cos(angle);
+    let declination = 0.409 * libm::sin(angle - 1.39);
     // Clamped for polar day and night.
-    let sunset = (-phi.tan() * declination.tan()).clamp(-1.0, 1.0).acos();
+    let sunset = libm::acos((-libm::tan(phi) * libm::tan(declination)).clamp(-1.0, 1.0));
     24.0 * 60.0 / PI
         * 0.0820
         * distance
-        * (sunset * phi.sin() * declination.sin() + phi.cos() * declination.cos() * sunset.sin())
+        * (sunset * libm::sin(phi) * libm::sin(declination)
+            + libm::cos(phi) * libm::cos(declination) * libm::sin(sunset))
 }
 
 /// Actual vapour pressure from measurements, if there are any (equations 14, 17, 18).
@@ -88,7 +89,7 @@ pub(crate) fn measured_vapour_kpa(day: &Day) -> Option<f64> {
 
 fn penman_monteith(day: &Day, vapour: f64, wind_2m: f64, solar: f64) -> f64 {
     let mean = (day.tmin_c + day.tmax_c) / 2.0;
-    let pressure = 101.3 * ((293.0 - 0.0065 * day.elevation_m) / 293.0).powf(5.26);
+    let pressure = 101.3 * libm::pow((293.0 - 0.0065 * day.elevation_m) / 293.0, 5.26);
     let gamma = 0.000_665 * pressure;
     let slope = 4098.0 * saturation_kpa(mean) / (mean + 237.3).powi(2);
     let saturation = (saturation_kpa(day.tmin_c) + saturation_kpa(day.tmax_c)) / 2.0;

@@ -4,7 +4,9 @@ Written by `scripts/third_party.py`. Do not edit by hand.
 
 ## Rust crates inside the WebAssembly module
 
-None.
+| Package | Version | Licence |
+|---|---|---|
+| libm | 0.2.16 | MIT |
 
 The module also links the Rust standard library (MIT OR Apache-2.0).
 `crates/terreno` is a subtree of the `terreno` project, MIT (`crates/terreno/LICENSE`).
@@ -14,7 +16,6 @@ The module also links the Rust standard library (MIT OR Apache-2.0).
 | Package | Version | Licence |
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
-| libm | 0.2.16 | MIT |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 
 ## JavaScript packages shipped to the browser

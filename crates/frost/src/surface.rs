@@ -33,7 +33,7 @@ pub struct Air {
 
 /// Saturation vapour pressure over water, hPa (FAO-56 eq. 11).
 pub fn saturation_hpa(t: f64) -> f64 {
-    6.108 * (17.27 * t / (t + 237.3)).exp()
+    6.108 * libm::exp(17.27 * t / (t + 237.3))
 }
 
 fn specific_humidity(vapour_hpa: f64) -> f64 {
@@ -43,7 +43,7 @@ fn specific_humidity(vapour_hpa: f64) -> f64 {
 /// Longwave radiation arriving from the sky, W/m².
 pub fn sky_longwave(air: &Air) -> f64 {
     let kelvin = air.temperature_c + 273.15;
-    let clear = 1.24 * (saturation_hpa(air.dew_point_c) / kelvin).powf(1.0 / 7.0);
+    let clear = 1.24 * libm::pow(saturation_hpa(air.dew_point_c) / kelvin, 1.0 / 7.0);
     let cloud = air.cloud.clamp(0.0, 1.0);
     // Clouds close the gap between the clear sky and a black body.
     let emissivity = clear + (1.0 - clear) * 0.84 * cloud * cloud;
@@ -82,7 +82,7 @@ fn stability(richardson: f64) -> f64 {
     }
     // Unstable branch for heat with b = c = 5, z = 2 m and z0 = 1 cm: `3 b c C_N sqrt(z / z0)`
     // with the neutral momentum coefficient `C_N = (0.4 / ln(z / z0))^2`.
-    let neutral = (0.4 / 200.0f64.ln()).powi(2);
+    let neutral = (0.4 / libm::log(200.0)).powi(2);
     let convection = 75.0 * neutral * 200.0f64.sqrt();
     1.0 - 15.0 * richardson / (1.0 + convection * (-richardson).sqrt())
 }
