@@ -134,27 +134,33 @@ pub struct Plan {
     pub missing: Vec<Missing>,
 }
 
-/// Mid-season coefficient corrected for wind and dryness (equation 62).
-fn adjusted_mid(crop: &Crop, day: &Day) -> Option<f64> {
+/// A tabulated coefficient corrected for wind and dryness (equations 62 and 65).
+fn adjusted(table: f64, height_m: f64, day: &Day) -> Option<f64> {
     let wind = wind_at_2m(day.wind_ms?, day.wind_height_m).clamp(1.0, 6.0);
     let rh_min = day
         .rh_min
         .or_else(|| measured_vapour_kpa(day).map(|ea| 100.0 * ea / saturation_kpa(day.tmax_c)))?;
     let rh_min = rh_min.clamp(20.0, 80.0);
-    let change = (0.04 * (wind - 2.0) - 0.004 * (rh_min - 45.0)) * (crop.height_m / 3.0).powf(0.3);
-    Some(crop.kc[1] + change)
+    let change = (0.04 * (wind - 2.0) - 0.004 * (rh_min - 45.0)) * (height_m / 3.0).powf(0.3);
+    Some(table + change)
 }
 
 /// The tabulated coefficient and, when wind and humidity allow, the corrected
 /// one. The central value is the corrected one.
 fn coefficient(crop: &Crop, stage: Stage, day: &Day) -> Range {
-    let [initial, table_mid, end] = crop.kc;
-    let mid = adjusted_mid(crop, day).unwrap_or(table_mid);
+    let [initial, table_mid, table_end] = crop.kc;
+    let mid = adjusted(table_mid, crop.height_m, day).unwrap_or(table_mid);
+    // Equation 65 applies only to end values of at least 0.45.
+    let end = if table_end >= 0.45 {
+        adjusted(table_end, crop.height_m, day).unwrap_or(table_end)
+    } else {
+        table_end
+    };
     let (values, central) = match stage {
         Stage::Initial => (vec![initial], initial),
         Stage::Development => (vec![initial, table_mid, mid], (initial + mid) / 2.0),
         Stage::Mid => (vec![table_mid, mid], mid),
-        Stage::Late => (vec![table_mid, mid, end], (mid + end) / 2.0),
+        Stage::Late => (vec![table_mid, mid, table_end, end], (mid + end) / 2.0),
     };
     Range {
         low: values.iter().copied().fold(central, f64::min),
