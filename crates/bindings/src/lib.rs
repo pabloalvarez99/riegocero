@@ -22,8 +22,8 @@ pub const WATER_IN: usize = 24;
 /// zone holds (0 or 1); shortfall larger than today's water (0 or 1);
 /// Kc mid; net mm put back today, mid; efficiency mid (NaN without a system);
 /// net mm short, mid; how far the figure may be off, percent; wait for rain
-/// (0 or 1).
-pub const WATER_OUT: usize = 19;
+/// (0 or 1); the real use is more than a day of the system gives (0 or 1).
+pub const WATER_OUT: usize = 20;
 
 /// Names of the bits of the last output slot.
 pub const MISSING: [&str; 6] = ["humidity", "wind", "solar", "system", "flow", "soil"];
@@ -162,5 +162,6 @@ pub fn water(input: &[f64; WATER_IN], crop_id: &str) -> Result<[f64; WATER_OUT],
         result.net_mm.mid,
         riegocero_water::ERROR_PCT,
         f64::from(u8::from(result.wait)),
+        f64::from(u8::from(result.falls_short)),
     ])
 }

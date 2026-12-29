@@ -335,10 +335,23 @@ fn a_record_repays_what_past_days_left_short() {
     r.owed_mm = Some(3.0);
     let p = plan(&r).unwrap();
     assert!((p.net_mm.mid - 8.29).abs() < 1e-9);
-    assert!((p.today_mm.mid - 8.29_f64.min(5.29 + p.store_mm.low)).abs() < 1e-9);
+    assert!((p.today_mm.mid - 8.29).abs() < 1e-9);
     assert!(p.today_mm.mid / f64::from(p.pulses) <= p.store_mm.low + 1e-9);
     // A forecast 30 % under the real weather does not lower the figure.
     r.day.tmax_c = 20.0;
     r.day.solar_mj_m2 = Some(20.0);
     assert!((plan(&r).unwrap().net_mm.mid - 8.29).abs() < 1e-9);
+}
+
+#[test]
+fn when_the_real_use_outgrows_the_system_it_runs_all_day_and_says_so() {
+    let mut r = december();
+    r.days_since_irrigation = 1;
+    r.flow = Some(Flow::MmPerHour(0.3));
+    r.owed_mm = Some(2.0);
+    // 0.3 mm/h at 0.90 puts back 6.48 mm a day: enough for the forecast 5.29.
+    r.recent_etc_mm = Some(8.0);
+    let p = plan(&r).unwrap();
+    assert!(p.fits && p.falls_short);
+    assert!((p.minutes.unwrap().mid - 24.0 * 60.0).abs() < 1e-6);
 }

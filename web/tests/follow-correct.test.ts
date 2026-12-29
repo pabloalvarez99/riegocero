@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
+import { answer, owed, recentUse, record, type Ledger, type PastDay } from "../src/ledger.ts";
 
 interface Weather {
   tmin: number;
@@ -43,16 +44,32 @@ type Engine = Awaited<ReturnType<typeof load>>;
 type Ask = (today: Today) => WaterRequest;
 
 /**
- * The card of that morning. As it stands the page knows nothing of `past`: it assumes yesterday
- * was watered and no rain fell.
+ * The card of that morning, as the page builds it: the record it keeps on the phone, the real use
+ * of the days gone, computed by the engine itself, and the farmer's answers.
  */
 function follow(engine: Engine, crop: string, today: Today, request: Ask) {
+  const run = (req: WaterRequest) => irrigation(engine.water(waterInput(req), crop), today.date, req);
+  // The first morning: nothing recorded yet.
+  if (today.past.length === 0) phone = { owed0_mm: 0, log: [] };
+  for (const p of today.past.slice(-1)) phone = answer(phone, p.date, p.answer);
+  const past: PastDay[] = today.past.map((p) => {
+    let use = used.get(p);
+    if (use === undefined) used.set(p, (use = run(request({ ...today, forecast: p.weather, rainForecastMm: 0, rainChancePct: 0 })).etc_mm));
+    return { date: p.date, etc_mm: use, rain_mm: p.rainMm };
+  });
   const req = request(today);
-  const w = irrigation(engine.water(waterInput(req), crop), today.date, req);
-  const wait = (w as { wait?: boolean }).wait === true;
-  const runs = wait || !w.fits ? 0 : w.pulses;
+  req.day.rain_forecast_mm = today.rainForecastMm;
+  req.day.rain_chance_pct = today.rainChancePct;
+  req.irrigation.owed_mm = owed(phone, past, today.date);
+  req.irrigation.recent_etc_mm = recentUse(past, today.date);
+  const w = run(req);
+  phone = record(phone, today.date, w.wait || !w.fits ? 0 : w.net_mm);
+  const runs = w.wait || !w.fits ? 0 : w.pulses;
   return { fits: w.fits, runs, minutes: runs ? w.minutes!.mid / runs : 0, declared: w.efficiency! };
 }
+
+let phone: Ledger = { owed0_mm: 0, log: [] };
+const used = new WeakMap<Past, number>();
 
 // FAO-56: table 12 (mid-season Kc, height) and table 22 (rooting depth range, depletion p).
 const CROPS: [string, number, number, number, number, number][] = [
