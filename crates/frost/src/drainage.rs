@@ -321,7 +321,12 @@ impl Layer {
     }
 
     /// Advance exactly `duration` seconds.
+    ///
+    /// # Panics
+    ///
+    /// If `duration` is not finite: the time left would never run out.
     pub fn advance(&mut self, forcing: &Forcing, duration: f64) {
+        assert!(duration.is_finite(), "duration must be finite");
         let mut left = duration;
         while left > 1e-9 {
             left -= self.step(forcing, left);

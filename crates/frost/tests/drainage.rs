@@ -228,3 +228,10 @@ fn thin_air_on_a_slope_keeps_most_of_its_speed() {
         );
     }
 }
+
+#[test]
+#[should_panic(expected = "duration must be finite")]
+fn an_endless_duration_is_refused() {
+    let terrain = bumpy(4, 3);
+    Layer::new(&terrain, Boundary::Wall).advance(&still(G), f64::INFINITY);
+}
