@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path.home() / "Projects/aporte/datos/riegocero"))
+ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.parent / "data"))
 URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 STATIONS = ["TLH", "PICHA", "RPL", "INIA305", "INIA319", "INIA66"]
 FIELDS = ["temperature_2m", "dew_point_2m", "wind_speed_10m", "shortwave_radiation"]

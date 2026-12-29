@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 cargo fmt --all --check
+scripts/third_party.py --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked --workspace --lib --target wasm32-unknown-unknown

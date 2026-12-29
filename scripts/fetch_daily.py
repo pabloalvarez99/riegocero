@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path.home() / "Projects/aporte/datos/riegocero"))
+ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.parent / "data"))
 URL = "https://www.ceazamet.cl/ws/pop_ws.php"
 STATIONS = ["TLH", "PICHA", "RPL", "INIA305", "INIA319", "INIA66"]
 NAMES = {
