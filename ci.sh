@@ -60,6 +60,10 @@ safety() {
   build
   (cd web && node scripts/safety.mjs "$@")
   printf 'ran:web/scripts/safety.mjs\t1\n' >> "$GATE_REPORT"
+  if [ $# -eq 0 ]; then
+    (cd web && node --experimental-strip-types scripts/debt.mjs)
+    printf 'ran:web/scripts/debt.mjs\t1\n' >> "$GATE_REPORT"
+  fi
 }
 
 # gate-parts.txt is the one list of parts: a whole run takes them all, and the gate
