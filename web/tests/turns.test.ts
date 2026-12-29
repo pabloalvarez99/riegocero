@@ -51,10 +51,10 @@ test("a system that cannot keep up is told so instead of given a short figure", 
 });
 
 test("many short pulses that fit in the day are not refused", async () => {
-  // Potato on sand, 1 L/h on 1 by 2 m: under 24 hours of drip, over it if an hour
+  // Potato on sand, 1 L/h on 1 by 2.6 m: under 24 hours of drip, over it if an hour
   // had to pass between pulses.
-  const w = await card({ crop: "potato", soil: "sand", litres_per_hour: 1, emitter_spacing_m: 1, line_spacing_m: 2 });
-  assert.ok(w.minutes!.high < 24 * 60 && w.minutes!.high + (w.pulses - 1) * 60 > 24 * 60, `${w.minutes!.high} ${w.pulses}`);
+  const w = await card({ crop: "potato", soil: "sand", litres_per_hour: 1, emitter_spacing_m: 1, line_spacing_m: 2.6 });
+  assert.ok(w.minutes!.mid < 24 * 60 && w.minutes!.mid + (w.pulses - 1) * 60 > 24 * 60, `${w.minutes!.mid} ${w.pulses}`);
   assert.equal(w.fits, true);
   assert.equal(tooSmall("es", w), null);
 });

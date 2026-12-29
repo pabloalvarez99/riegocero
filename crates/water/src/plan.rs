@@ -111,6 +111,8 @@ impl Soil {
     }
 }
 
+const DAY_MIN: f64 = 24.0 * 60.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Request {
     pub day: Day,
@@ -157,8 +159,8 @@ pub struct Plan {
     pub pulses: u32,
     /// The shortfall is larger than what is applied today.
     pub partial: bool,
-    /// False when today's running time is more than 24 hours at this flow: the
-    /// system cannot keep up with the crop. No wait between pulses is assumed.
+    /// False when the central running time is more than 24 hours at this flow:
+    /// the system cannot keep up with the crop. No wait between pulses is assumed.
     pub fits: bool,
     /// The demand added up to more than the root zone can have lost, and was cut
     /// to that (equation 86).
@@ -272,17 +274,15 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     };
     let partial = net_mm.mid > today.mid;
 
+    // Every figure uses the central efficiency, the one the page states: a range
+    // of efficiencies made the high end waste water and the low end starve. No
+    // figure is below the central use.
     let gross_mm = request.system.map(|system| {
-        let efficiency = system.efficiency();
+        let efficiency = system.efficiency().mid;
         Range {
-            low: today.low
-                / if whole {
-                    efficiency.high
-                } else {
-                    efficiency.mid
-                },
-            mid: today.mid / efficiency.mid,
-            high: today.high / efficiency.low,
+            low: today.mid / efficiency,
+            mid: today.mid / efficiency,
+            high: today.high / efficiency,
         }
     });
     if request.system.is_none() {
@@ -297,12 +297,25 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         mid: gross.mid / rate * 60.0,
         high: gross.high / rate * 60.0,
     });
+    // "Cannot keep up" is said only when the central need is over a day; the
+    // high end of a system that does keep up stops at 24 hours.
+    let fits = minutes.is_none_or(|m| m.mid <= DAY_MIN);
+    let minutes = minutes.map(|m| Range {
+        high: if fits { m.high.min(DAY_MIN) } else { m.high },
+        ..m
+    });
+    let gross_mm = gross_mm.zip(minutes).map_or(gross_mm, |(g, m)| {
+        let rate = g.mid / m.mid;
+        Some(Range {
+            high: if m.mid > 0.0 { rate * m.high } else { g.high },
+            ..g
+        })
+    });
 
     if request.soil.is_none() {
         missing.push(Missing::Soil);
     }
     let pulses = (today.high / store_mm.low).ceil() as u32;
-    let fits = minutes.is_none_or(|m| m.high <= 24.0 * 60.0);
 
     Ok(Plan {
         et0_mm,
