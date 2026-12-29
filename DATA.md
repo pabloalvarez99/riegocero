@@ -67,6 +67,12 @@ Kc = 0.012 × intercepted radiation % − 0.1029) reach 1.2 on a full overhead t
 not ask for the canopy, so a very dense orchard can need 15 to 20% more than it says.
 No mid-season figure measured in Chile was found for walnut, olive or cherry.
 
+## Wind in calm air
+
+The wind at 2 m is never taken as less than 0.5 m/s in the reference evapotranspiration, measured
+or forecast: [FAO-56 chapter 3](https://www.fao.org/4/x0490e/x0490e07.htm) says it "should be
+limited to about u2 ≥ 0.5 m/s", because still warm air still carries vapour away.
+
 ## Soil map
 
 `web/public/soil/`: texture class at 30 to 60 cm, about 300 m cells, Copiapó to Curicó,

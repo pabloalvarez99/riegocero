@@ -392,3 +392,28 @@ fn a_full_root_zone_lasts_the_days_worked_by_hand() {
         out.holds_days
     );
 }
+
+/// Example 18 on a still day, by hand with FAO's own intermediate figures (slope 0.122, gamma
+/// 0.0666, net radiation 13.28, vapour deficit 0.588, mean 16.9) and u2 at its floor of 0.5 m/s:
+/// (0.408 x 0.122 x 13.28 + 0.0666 x 900 / 289.9 x 0.5 x 0.588) / (0.122 + 0.0666 x 1.17) = 3.61.
+/// With no wind at all the figure would be 3.51.
+#[test]
+fn a_still_day_is_computed_with_half_a_metre_a_second_of_wind() {
+    let with = |speed: f64| {
+        let mut day = uccle();
+        day.wind_ms = Some(speed);
+        day.wind_height_m = 2.0;
+        et0(&day).unwrap().mm
+    };
+    let still = with(0.0);
+    assert!((still.mid - 3.61).abs() < 0.02, "{}", still.mid);
+    assert_eq!((still.low, still.high), (still.mid, still.mid));
+    assert_eq!(with(0.3), still);
+    // Equation 47 at 2 m is not exactly 1.
+    assert!((with(0.5).mid - still.mid).abs() < 1e-3);
+    assert!(with(0.6).mid > still.mid);
+    // The floor is on the wind at 2 m: 0.6 m/s at 10 m is 0.45 m/s there.
+    let mut high = uccle();
+    high.wind_ms = Some(0.6);
+    assert_eq!(et0(&high).unwrap().mm, still);
+}

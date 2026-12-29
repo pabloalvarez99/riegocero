@@ -41,7 +41,10 @@ pub struct Et0 {
 /// than half of the station days in the Limari valley, so these were widened to
 /// what was measured there (`examples/station_et0.rs`, fitted on TLH, RPL and
 /// INIA66, checked on three others).
-const WIND: [f64; 3] = [0.5, 1.5, 2.5];
+const WIND: [f64; 3] = [CALM, 1.5, 2.5];
+/// FAO-56 chapter 3: the wind at 2 m "should be limited to about u2 >= 0.5 m/s when used in the
+/// ETo equation". Still air still exchanges vapour, carried up by its own warmth.
+const CALM: f64 = 0.5;
 /// Degrees of dew point under the daily minimum temperature.
 const DEW_BELOW_TMIN: [f64; 3] = [-2.5, 1.5, 8.0];
 /// Hargreaves radiation coefficient (equation 50).
@@ -150,7 +153,7 @@ pub fn et0(day: &Day) -> Result<Et0, Error> {
         }
     };
     let wind: [f64; 3] = match day.wind_ms {
-        Some(v) => [wind_at_2m(v, day.wind_height_m); 3],
+        Some(v) => [wind_at_2m(v, day.wind_height_m).max(CALM); 3],
         None => {
             missing.push(Missing::Wind);
             WIND
