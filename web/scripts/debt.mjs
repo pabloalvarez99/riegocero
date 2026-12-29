@@ -1,7 +1,7 @@
 // Invariant 11 through the page itself: short random walks of taps and days in a real browser, so
 // that what main.ts does between the buttons and the record is under test too. What is short is
 // read from the record the page keeps. Run `npm run build` first; run with
-// --experimental-strip-types. DEBT_WALKS sets how many walks (default 4, with a fixed seed).
+// --experimental-strip-types. DEBT_WALKS sets how many walks (default 6, with a fixed seed).
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -18,7 +18,7 @@ const chromium = findBrowser();
 // Never skip: a check that does not run protects nothing.
 if (!chromium) throw new Error("no Chromium found; set CHROME");
 
-const walks = Number(process.env.DEBT_WALKS ?? 4);
+const walks = Number(process.env.DEBT_WALKS ?? 6);
 let seed = process.env.DEBT_SEED ? Number(process.env.DEBT_SEED) : process.env.DEBT_WALKS ? Date.now() % 2 ** 31 : 20261229;
 console.log(`debt walks: ${walks}, seed ${seed}`);
 /** mulberry32: the same walk again from the same seed. */
@@ -70,7 +70,7 @@ const profile = mkdtempSync(join(tmpdir(), "debt-"));
 const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-platform=headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 const failures = [];
 /** How many times each act was checked with water short. */
-const checked = new Map(["open", "answer", "correct", "correct after days away", "wet", "change answers", "clock back"].map((a) => [a, 0]));
+const checked = new Map(["open", "answer", "correct", "correct after days away", "wet", "not wet", "change answers", "clock back"].map((a) => [a, 0]));
 
 try {
   let port;
@@ -208,9 +208,9 @@ try {
       }
       const offers = async (selector) => run(`!!document.querySelector(${JSON.stringify(selector)})`);
       const can = ["open", "change answers", "clock back"];
-      if (yesterday && yesterday.said_net_mm > 0 && (await offers(".today .did button[aria-pressed]"))) can.push("answer", "answer", "answer");
+      if (yesterday && yesterday.said_net_mm > 0 && (await offers(".today .did button[aria-pressed]"))) can.push("answer", "answer", "answer", "answer", "answer", "answer");
       if (await offers("#today-days")) can.push("correct", "correct");
-      if (await offers(".today .card .did button:not([aria-pressed])")) can.push("wet", "wet", "wet");
+      if (await offers(".today .card .did button:not([aria-pressed])")) can.push("wet", "not wet", "not wet", "not wet");
       const act = pick(can);
       let before = await short();
       let allowed = 0;
@@ -242,6 +242,10 @@ try {
         await run("document.querySelector('.today .card .did button:not([aria-pressed])').click()");
         await settle();
         trail.push("wet");
+      } else if (act === "not wet") {
+        await run("document.querySelectorAll('.today .card .did button:not([aria-pressed])')[1].click()");
+        await settle();
+        trail.push("not wet");
       } else if (act === "change answers") {
         const drippers = pick([2, 4, 8, 12]);
         const litres = pick([2, 4, 8]);
@@ -282,7 +286,7 @@ try {
 }
 
 console.log("checked with water short:", JSON.stringify(Object.fromEntries(checked)));
-// An act that was never checked proves nothing.
+// An act that was never checked proves nothing. «Wet» allows the whole drop, so it has no check.
 for (const [act, n] of checked) if (act !== "wet" && n === 0) failures.push(`${act} was never checked with water short`);
 for (const f of failures) console.error(f);
 if (failures.length) process.exit(1);
