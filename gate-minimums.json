@@ -1,9 +1,9 @@
 {
   "rust:riegocero-bindings": 6,
-  "rust:riegocero-frost": 20,
+  "rust:riegocero-frost": 22,
   "rust:riegocero-satellite": 5,
   "rust:riegocero-soil": 8,
-  "rust:riegocero-water": 19,
+  "rust:riegocero-water": 40,
   "rust:terreno-cog": 6,
   "rust:terreno-height": 4,
   "rust:terreno-tiles": 3,
