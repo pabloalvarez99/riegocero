@@ -287,5 +287,15 @@
     ],
     "es": "La cifra no considera la sal del agua",
     "en": "The figure does not account for salt in the water"
+  },
+  {
+    "id": "no-forecast-since",
+    "why": "days without a forecast are days without a figure, and the grower must know",
+    "scenes": [
+      "down"
+    ],
+    "es": "No tenemos pronóstico nuevo desde el",
+    "en": "We have had no new forecast since",
+    "before": ".today .soil-check"
   }
 ]

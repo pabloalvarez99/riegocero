@@ -48,6 +48,8 @@ let raining = false;
 /** Requests the page made to the photo provider. */
 let asked = 0;
 let attackForecast;
+/** The forecast service answers with an error. */
+let down = false;
 try {
   let port;
   for (let i = 0; i < 600 && !port; i++) {
@@ -78,7 +80,7 @@ try {
     } else if (m.method === "Fetch.requestPaused") {
       send("Fetch.fulfillRequest", {
         requestId: m.params.requestId,
-        responseCode: 200,
+        responseCode: down ? 503 : 200,
         responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
         body: attackForecast
           ? Buffer.from(JSON.stringify(attackForecast(new URL(m.params.request.url)))).toString("base64")
@@ -170,6 +172,20 @@ try {
       await wait(800);
       if (asked) throw new Error(`the photo provider was asked ${asked} times before any tap`);
     },
+    down: async () => {
+      // The last forecast arrived three days ago and the service fails today.
+      // Wait for the first forecast of this page, or it would arrive over what is set below.
+      await until("!!document.querySelector('.today .minutes')", "the first figure");
+      down = true;
+      try {
+        await run("(()=>{const day=(ago)=>new Date(Date.now()-ago*86400000).toLocaleDateString('en-CA',{timeZone:'America/Santiago'});localStorage.setItem('outage',JSON.stringify({ok:day(3),first:day(2),last:day(1)}));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()");
+        await open();
+        await until("/pronóstico nuevo desde|no new forecast since/.test(document.querySelector('.today')?.textContent ?? '')", "since when there is no forecast");
+        if (await run("!!document.querySelector('.today .minutes')")) throw new Error("a figure without a forecast");
+      } finally {
+        down = false;
+      }
+    },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4, "Temuco"));
@@ -200,7 +216,7 @@ try {
         await run(`localStorage.clear(); localStorage.setItem('lang', '${lang}')`);
         await open();
         await until(`document.documentElement.lang.startsWith('${lang}') && !!document.querySelector('.today')`, "today");
-        await reach();
+        await reach().catch((e) => { throw new Error(`[${lang} ${screen} ${scene}] ${e.message}`) });
         const words = await run("document.querySelector('#app').textContent");
         if (/sin abrir esta página|without opening this page/.test(words)) failures.push(`the page claims it was not opened [${lang}, ${screen}, ${scene}]`);
         for (const w of warnings.filter((w) => w.scenes.includes(scene))) {

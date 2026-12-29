@@ -18,6 +18,7 @@ import { chileDay, minutesInDay, wallMinute, watchDay, zoneAt } from "./freshnes
 import { instruction, tooSmall, turnsText, unconfirmed } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
+import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
 import { forecastUrl, readForecast, pastWeather, todayDay, type Forecast } from "./today.ts";
 import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
 import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
@@ -303,14 +304,21 @@ async function askToday(d: Data): Promise<void> {
   const g = ground(d);
   const key = forecastKey(d);
   const wanted = who(d);
-  const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(String(response.status));
-  const answer: unknown = await response.json();
-  const forecast = {
-    ...todayDay(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
-    past: pastWeather(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
-    asked: Date.now(),
-  };
+  let forecast: Forecast;
+  try {
+    const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(String(response.status));
+    const answer: unknown = await response.json();
+    forecast = {
+      ...todayDay(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
+      past: pastWeather(answer, g.lat, g.elevation_m, new Date(), zoneAt(g.lat, g.lon)),
+      asked: Date.now(),
+    };
+  } catch (error) {
+    write("outage", JSON.stringify(failed(readOutage(read("outage")), todayOf(d))));
+    throw error;
+  }
+  write("outage", JSON.stringify(arrived(todayOf(d))));
   // The parcel, the crop or the day may have changed while the answer was on its way.
   if (who(d) !== wanted) return;
   write(key, JSON.stringify(forecast));
@@ -603,9 +611,11 @@ function todaySection(d: Data): HTMLElement {
       const open = waiting && waiting.said_net_mm > 0 && waiting.did === null && (state === "ask" || state === "gap");
       const silent = open ? unconfirmed(lang, 1) : null;
       if (silent) box.append(el("p", silent, "verdict frost"));
+      const since = d.asking ? null : noForecastSince(readOutage(read("outage")), todayOf(d));
+      if (since) box.append(el("p", tr("noForecastSince", { d: day(since) }), "verdict frost"));
       if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
       else if (state === "future") box.append(el("p", tr("clockBack"), "verdict frost"));
-      else if (state !== "ask") box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
+      else if (state !== "ask" && !since) box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
       box.append(soilCheck(lang, (d.plot ?? d.quick ?? d.example)!.irrigation.soil));
       if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
