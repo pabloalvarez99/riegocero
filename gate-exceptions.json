@@ -1,0 +1,9 @@
+{
+  "files": {
+    "web/scripts/browser.mjs": "Finds the browser for safety.mjs; not a check.",
+    "web/scripts/card-attacks.mjs": "Run through safety.mjs --card-attacks, counted as card-attacks.",
+    "web/scripts/gate.mjs": "Writes the counts for the gate; not a check.",
+    "web/scripts/shots.mjs": "Takes screenshots by hand; checks nothing.",
+    "web/scripts/test.mjs": "What npm test runs by hand; ci.sh counts the same files itself."
+  }
+}

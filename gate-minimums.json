@@ -9,5 +9,8 @@
   "rust:terreno-tiles": 3,
   "web": 132,
   "safety": 239,
-  "card-attacks": 15
+  "card-attacks": 15,
+  "scripts-tests": 19,
+  "licences": 1,
+  "wasm-build": 1
 }
