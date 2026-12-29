@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { runCardAttacks } from "./card-attacks.mjs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 
@@ -44,6 +45,7 @@ const failures = [];
 let checked = 0;
 let current = "es";
 let raining = false;
+let attackForecast;
 try {
   let port;
   for (let i = 0; i < 600 && !port; i++) {
@@ -72,7 +74,9 @@ try {
         requestId: m.params.requestId,
         responseCode: 200,
         responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
-        body: forecast(raining),
+        body: attackForecast
+          ? Buffer.from(JSON.stringify(attackForecast(new URL(m.params.request.url)))).toString("base64")
+          : forecast(raining),
       });
     }
   };
@@ -154,7 +158,14 @@ try {
     },
   };
 
-  for (const lang of ["es", "en"]) {
+  if (process.argv.includes("--card-attacks")) {
+    const result = await runCardAttacks({
+      send, run, until, open,
+      interceptForecast: (handler) => { attackForecast = handler; },
+    });
+    checked += result.checked;
+    failures.push(...result.failures);
+  } else for (const lang of ["es", "en"]) {
     current = lang;
     for (const [screen, width, height] of [["phone", 360, 740], ["desktop", 1280, 900]]) {
       for (const [scene, reach] of Object.entries(scenes)) {
