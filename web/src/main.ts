@@ -6,8 +6,8 @@ import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { duration, type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
-import { forecastUrl, todayDay } from "./today.ts";
-import { footprint, latitude, longitude, plotRequest, readPlot, type Plot } from "./plot.ts";
+import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
+import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
 import { irrigation, type WaterRequest } from "./engine.ts";
 import { parseDem, parseScene } from "./load.ts";
 
@@ -73,38 +73,60 @@ async function load(): Promise<Data | null> {
   }
   const loaded: Data = { scene, dem, result: null, water, waterFailed, invented: false };
   if (raw.day) loaded.example = { parcel: scene.parcel, water, day: raw.day };
-  const saved = readPlot(stored(scene), scene.grid);
+  const saved = readPlot(read(`plot:${scene.id}`), scene.grid);
   if (saved) await usePlot(loaded, saved).catch(() => {});
   return loaded;
 }
 
-/** Storage can be blocked; then the parcel lasts for this visit. */
-function stored(scene: Scene): string | null {
+/** Storage can be blocked; then what is saved lasts for this visit. */
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(`plot:${scene.id}`);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function store(scene: Scene, plot: Plot | null): void {
+function write(key: string, value: string | null): void {
   try {
-    if (plot) localStorage.setItem(`plot:${scene.id}`, JSON.stringify(plot));
-    else localStorage.removeItem(`plot:${scene.id}`);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // Same as above.
   }
 }
 
+/** Puts the farmer's parcel on the map. It gets no figure until today's forecast is in. */
 async function usePlot(d: Data, plot: Plot): Promise<void> {
-  const req = plotRequest(plot, d.dem, d.scene.grid, d.example!.day);
-  d.water = await computeWater(d.scene.night, req);
   const at = footprint(plot.corners, d.dem, d.scene.grid);
   d.scene = { ...d.scene, parcel: { ...d.scene.parcel, col: at.col, row: at.row } };
   d.own = true;
   d.plot = plot;
-  delete d.today;
+  d.water = null;
   d.waterFailed = false;
+  delete d.today;
+  // A forecast asked earlier today still stands, also without signal.
+  const kept = readForecast(read(`forecast:${d.scene.id}`), new Date());
+  if (kept) await applyForecast(d, kept);
+}
+
+async function applyForecast(d: Data, f: Forecast): Promise<void> {
+  const plot = d.plot!;
+  const at = footprint(plot.corners, d.dem, d.scene.grid);
+  const day = { ...f.day, latitude_deg: latitude(d.scene.grid, at.row + 0.5), elevation_m: at.elevation_m };
+  d.today = { water: await computeWater(f.date, { day, irrigation: plot.irrigation }), asked: new Date(f.asked) };
+}
+
+/** Asks today's forecast, keeps it for the day and computes the parcel's irrigation. */
+async function askToday(d: Data): Promise<void> {
+  const at = footprint(d.plot!.corners, d.dem, d.scene.grid);
+  const lat = latitude(d.scene.grid, at.row + 0.5);
+  const url = forecastUrl(lat, longitude(d.scene.grid, at.col + 0.5));
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error(String(response.status));
+  const forecast = { ...todayDay(await response.json(), lat, at.elevation_m), asked: Date.now() };
+  write(`forecast:${d.scene.id}`, JSON.stringify(forecast));
+  await applyForecast(d, forecast);
 }
 
 /** The scene committed under public/data/, found when the page is built. */
@@ -151,44 +173,51 @@ function render(): void {
   const frost = typeof from === "number" ? clock(from) : null;
   const verdict = el("p", "", frost ? "verdict frost" : result ? "verdict" : "soft");
   verdict.textContent = !result ? tr("noFrostYet") : frost ? tr("risk", { t: frost }) : tr("noRisk");
-  if (data.today) verdict.textContent = tr("noFrostToday");
-  const box = data.today
-    ? card(verdict, data.today.water, data.today.water.day, undefined)
-    : card(verdict, water, scene.night, result ? frost : undefined);
-  if (data.waterFailed) box.querySelector(".buttons")!.before(el("p", tr("waterFailed")));
-  if (data.today) {
-    const at = data.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
-  } else if (scene.forecast) {
-    // Only the card is printed, so the forecast's source and date have to be on it.
-    const from = tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) });
-    box.querySelector(".buttons")!.before(el("p", from, "soft"));
+  let box: HTMLElement;
+  if (data.own) {
+    // Never the replayed night's figures: someone would water today by June's weather.
+    verdict.textContent = tr("noFrostToday");
+    verdict.className = "soft";
+    if (data.today) {
+      box = card(verdict, data.today.water, data.today.water.day, undefined);
+      const at = data.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
+    } else {
+      box = el("section", "", "card");
+      box.append(verdict, el("p", tr("needForecast"), "verdict"));
+    }
+  } else {
+    box = card(verdict, water, scene.night, result ? frost : undefined);
+    if (data.waterFailed) box.querySelector(".buttons")!.before(el("p", tr("waterFailed")));
+    if (scene.forecast) {
+      // Only the card is printed, so the forecast's source and date have to be on it.
+      const source = tr("forecastFrom", { s: "Open-Meteo", d: day(scene.forecast.issued) });
+      box.querySelector(".buttons")!.before(el("p", source, "soft"));
+    }
   }
   app.append(box);
-  if (data.own && !data.today) box.querySelector(".buttons")!.before(el("p", tr("weatherOf"), "soft"));
   if (data.example) {
     const current = data;
     draft ??= newDraft(scene);
     const steps = wizard(lang, scene, dem, draft, (plot) => {
-      usePlot(current, plot).then(
-        () => {
-          store(scene, plot);
+      write(`plot:${scene.id}`, JSON.stringify(plot));
+      usePlot(current, plot)
+        .then(() => askToday(current))
+        // Without signal the card says it lacks the forecast, and the form below asks again.
+        .catch(() => {})
+        .then(() => {
           render();
           app.querySelector<HTMLElement>(".card")?.scrollIntoView();
-        },
-        () => {
-          current.waterFailed = true;
-          render();
-        },
-      );
+        });
     });
     app.append(steps);
+    if (current.own) steps.querySelector("button")!.textContent = tr("redraw");
     if (current.own) steps.append(todayForm(current));
     if (current.own) {
       const back = el("button", tr("example_back"));
       back.type = "button";
       back.addEventListener("click", () => {
-        store(scene, null);
+        write(`plot:${scene.id}`, null);
         current.scene = { ...current.scene, parcel: current.example!.parcel };
         current.water = current.example!.water;
         current.own = false;
@@ -380,15 +409,11 @@ function todayForm(d: Data): HTMLElement {
     e.preventDefault();
     ask.disabled = true;
     failed.textContent = tr("asking");
+    const plot = d.plot!;
+    plot.irrigation = { ...plot.irrigation, days_since_irrigation: days.valueAsNumber, rain_mm: rain.valueAsNumber };
+    write(`plot:${d.scene.id}`, JSON.stringify(plot));
     try {
-      const plot = d.plot!;
-      const at = footprint(plot.corners, d.dem, d.scene.grid);
-      const lat = latitude(d.scene.grid, at.row + 0.5);
-      const response = await fetch(forecastUrl(lat, longitude(d.scene.grid, at.col + 0.5)), { signal: AbortSignal.timeout(20_000) });
-      if (!response.ok) throw new Error(String(response.status));
-      const { date, day } = todayDay(await response.json(), lat, at.elevation_m);
-      const irrigation = { ...plot.irrigation, days_since_irrigation: days.valueAsNumber, rain_mm: rain.valueAsNumber };
-      d.today = { water: await computeWater(date, { day, irrigation }), asked: new Date() };
+      await askToday(d);
       render();
       app.querySelector<HTMLElement>(".card")?.scrollIntoView();
     } catch {
@@ -452,14 +477,14 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     }
   }
   // Printed on paper the card must still say what night it is about.
-  box.append(el("p", data?.today ? day(night) : `${tr("night")} ${day(night)}`, "print-only"));
+  box.append(el("p", data?.own ? day(night) : `${tr("night")} ${day(night)}`, "print-only"));
   const print = el("button", tr("print"));
   print.type = "button";
   print.addEventListener("click", () => window.print());
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const text = cardText(lang, night, frost, w, data?.today ? "today" : data?.own ? "own" : "example");
+    const text = cardText(lang, night, frost, w, data?.own ? "today" : "example");
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),

@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { irrigationFixture } from "../src/dev/fixture.ts";
 import { cardText } from "../src/sms.ts";
 
-test("the farmer's own plot is not called an example", () => {
-  const text = cardText("es", "2000-07-01", undefined, irrigationFixture(), "own");
-  assert.match(text, /mi parcela, noche del 01\/07/);
+test("today's card is not called an example", () => {
+  const text = cardText("es", "2000-07-01", undefined, irrigationFixture(), "today");
+  assert.match(text, /hoy 01\/07/);
   assert.doesNotMatch(text, /ejemplo|Helada/);
 });
 

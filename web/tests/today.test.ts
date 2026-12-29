@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forecastUrl, todayDay } from "../src/today.ts";
+import { forecastUrl, readForecast, todayDay } from "../src/today.ts";
 
 test("the position leaves the phone rounded", () => {
   const url = forecastUrl(-30.605236, -71.248281);
@@ -16,6 +16,14 @@ test("a forecast value that is missing stays missing", () => {
   assert.equal(day.day_of_year, 362);
   assert.equal(day.dew_c, null);
   assert.equal(day.wind_ms, null);
+});
+
+test("a saved forecast expires with its day in Chile", () => {
+  const saved = JSON.stringify({ date: "2026-12-28", asked: 0, day: { tmin_c: 14, tmax_c: 29 } });
+  // 02:00 UTC of the 29th is still the 28th in Santiago.
+  assert.notEqual(readForecast(saved, new Date("2026-12-29T02:00:00Z")), null);
+  assert.equal(readForecast(saved, new Date("2026-12-29T12:00:00Z")), null);
+  assert.equal(readForecast("garbage", new Date()), null);
 });
 
 test("without temperatures there is no estimate", () => {
