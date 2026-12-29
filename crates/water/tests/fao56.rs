@@ -417,3 +417,27 @@ fn a_still_day_is_computed_with_half_a_metre_a_second_of_wind() {
     high.wind_ms = Some(0.6);
     assert_eq!(et0(&high).unwrap().mm, still);
 }
+
+/// The crops added for small farms, typed again from FAO-56 tables 12 (height, Kc) and 22 (lower
+/// end of the root depth, depletion): a slip in either copy shows.
+#[test]
+fn small_farm_crops_hold_the_printed_values() {
+    for (id, kc, height, root, p) in [
+        ("maize", [0.30, 1.20, 0.35], 2.0, 1.0, 0.55),
+        ("sweet_corn", [0.30, 1.15, 1.05], 1.5, 0.8, 0.50),
+        ("dry_bean", [0.40, 1.15, 0.35], 0.4, 0.6, 0.45),
+        ("green_bean", [0.50, 1.05, 0.90], 0.4, 0.5, 0.45),
+        ("onion", [0.70, 1.05, 0.75], 0.4, 0.3, 0.30),
+        ("lettuce", [0.70, 1.00, 0.95], 0.3, 0.3, 0.30),
+        ("squash", [0.50, 1.00, 0.80], 0.4, 1.0, 0.35),
+        ("zucchini", [0.50, 0.95, 0.75], 0.3, 0.6, 0.50),
+    ] {
+        let crop = riegocero_water::Crop::from_id(id).unwrap();
+        assert_eq!(
+            (crop.kc, crop.height_m, crop.root_m, crop.depletion),
+            (kc, height, root, p),
+            "{id}"
+        );
+        assert!(!crop.local, "{id}");
+    }
+}
