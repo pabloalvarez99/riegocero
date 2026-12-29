@@ -1,0 +1,174 @@
+//! Energy balance of bare or short-grass ground at night.
+//!
+//! Longwave from the sky (Brutsaert 1975, with a quadratic cloud correction), emission from the
+//! ground, sensible heat from the air with a bulk coefficient damped by stability, dew or frost
+//! deposition, and conduction into the soil.
+
+use crate::conduction::Column;
+
+const SIGMA: f64 = 5.670_374e-8;
+const AIR_DENSITY: f64 = 1.2;
+const AIR_HEAT: f64 = 1005.0;
+const VAPOUR_HEAT: f64 = 2.5e6;
+const EMISSIVITY: f64 = 0.96;
+/// Neutral bulk transfer coefficient at 2 m over short vegetation: `k² / (ln(z/z0) ln(z/zh))`
+/// with `z0` = 1 cm and `zh` = 1 mm.
+const TRANSFER: f64 = 0.004;
+/// Smallest wind used, m/s: free convection and drainage keep some exchange in a calm.
+const MIN_WIND: f64 = 0.5;
+
+/// Weather at screen height (2 m).
+#[derive(Clone, Copy, Debug)]
+pub struct Air {
+    pub temperature_c: f64,
+    pub dew_point_c: f64,
+    pub wind_ms: f64,
+    /// Fraction of the sky covered, 0 to 1.
+    pub cloud: f64,
+}
+
+/// Saturation vapour pressure over water, hPa (FAO-56 eq. 11).
+pub fn saturation_hpa(t: f64) -> f64 {
+    6.108 * (17.27 * t / (t + 237.3)).exp()
+}
+
+fn specific_humidity(vapour_hpa: f64) -> f64 {
+    0.622 * vapour_hpa / 1013.25
+}
+
+/// Longwave radiation arriving from the sky, W/m².
+pub fn sky_longwave(air: &Air) -> f64 {
+    let kelvin = air.temperature_c + 273.15;
+    let clear = 1.24 * (saturation_hpa(air.dew_point_c) / kelvin).powf(1.0 / 7.0);
+    let cloud = air.cloud.clamp(0.0, 1.0);
+    // Clouds close the gap between the clear sky and a black body.
+    let emissivity = clear + (1.0 - clear) * 0.84 * cloud * cloud;
+    emissivity * SIGMA * kelvin.powi(4)
+}
+
+/// Fluxes over one step, W/m², positive toward the ground surface.
+#[derive(Clone, Copy, Debug)]
+pub struct Balance {
+    pub surface_c: f64,
+    pub net_longwave: f64,
+    /// Heat given by the air to the ground: what cools the air.
+    pub sensible: f64,
+    pub latent: f64,
+    /// Heat entering the soil.
+    pub ground: f64,
+}
+
+fn exchange(air: &Air, surface_c: f64) -> f64 {
+    let wind = air.wind_ms.max(MIN_WIND);
+    // Bulk Richardson number of a stably stratified 2 m layer, and the Louis (1979) damping.
+    let richardson = (9.81 * 2.0 * (air.temperature_c - surface_c)
+        / (273.15 + air.temperature_c)
+        / wind.powi(2))
+    .clamp(0.0, 2.0);
+    let damping = 1.0 / (1.0 + 4.7 * richardson).powi(2);
+    // Turbulence never fully shuts down at night over rough farmland.
+    TRANSFER * damping.max(0.1) * wind
+}
+
+fn fluxes(air: &Air, sky: f64, surface_c: f64, coefficient: f64) -> (f64, f64, f64) {
+    let net = EMISSIVITY * (sky - SIGMA * (surface_c + 273.15).powi(4));
+    let sensible = AIR_DENSITY * AIR_HEAT * coefficient * (air.temperature_c - surface_c);
+    let excess = specific_humidity(saturation_hpa(air.dew_point_c))
+        - specific_humidity(saturation_hpa(surface_c));
+    // Only deposition: night-time evaporation from farmland is small and depends on soil water.
+    let latent = AIR_DENSITY * VAPOUR_HEAT * coefficient * excess.max(0.0);
+    (net, sensible, latent)
+}
+
+/// Advance the soil `dt` seconds under `air`, finding the surface temperature that closes the
+/// balance at the end of the step. `guess_c` is the previous surface temperature.
+pub fn step(column: &mut Column, air: &Air, guess_c: f64, dt: f64) -> Balance {
+    let sky = sky_longwave(air);
+    // The exchange coefficient is lagged one step, which keeps the equation monotone.
+    let coefficient = exchange(air, guess_c);
+    let (a, b) = column.response(dt);
+    let half = column.top_half_m() / column.conductivity();
+    // Surface temperature satisfies Ts = a + (b + half) * (Rn + H + LE); the right side falls
+    // as Ts rises, so bisection cannot fail.
+    let gap = |ts: f64| {
+        let (net, sensible, latent) = fluxes(air, sky, ts, coefficient);
+        ts - a - (b + half) * (net + sensible + latent)
+    };
+    let (mut low, mut high) = (-60.0, 60.0);
+    for _ in 0..50 {
+        let mid = 0.5 * (low + high);
+        if gap(mid) > 0.0 {
+            high = mid;
+        } else {
+            low = mid;
+        }
+    }
+    let surface_c = 0.5 * (low + high);
+    let (net_longwave, sensible, latent) = fluxes(air, sky, surface_c, coefficient);
+    let ground = net_longwave + sensible + latent;
+    column.step(ground, dt);
+    Balance {
+        surface_c,
+        net_longwave,
+        sensible,
+        latent,
+        ground,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn clear_calm() -> Air {
+        Air {
+            temperature_c: 5.0,
+            dew_point_c: -3.0,
+            wind_ms: 1.0,
+            cloud: 0.0,
+        }
+    }
+
+    fn after_hours(air: Air, hours: usize) -> Balance {
+        let mut column = Column::new(0.01, 1.4, 1.0, air.temperature_c, 1.0, 2.0e6);
+        let mut surface = air.temperature_c;
+        let mut out = None;
+        for _ in 0..hours * 6 {
+            let balance = step(&mut column, &air, surface, 600.0);
+            surface = balance.surface_c;
+            out = Some(balance);
+        }
+        out.unwrap()
+    }
+
+    #[test]
+    fn a_clear_calm_night_cools_the_ground_below_the_air() {
+        let b = after_hours(clear_calm(), 10);
+        assert!(b.surface_c < 3.0 && b.surface_c > -12.0, "{b:?}");
+        assert!(b.net_longwave < -30.0 && b.net_longwave > -110.0, "{b:?}");
+        assert!(b.sensible > 0.0 && b.ground < 0.0, "{b:?}");
+        let sum = b.net_longwave + b.sensible + b.latent - b.ground;
+        assert!(sum.abs() < 1e-9);
+    }
+
+    #[test]
+    fn cloud_wind_and_humidity_each_keep_the_ground_warmer() {
+        let base = after_hours(clear_calm(), 10).surface_c;
+        let cloudy = Air {
+            cloud: 1.0,
+            ..clear_calm()
+        };
+        let windy = Air {
+            wind_ms: 6.0,
+            ..clear_calm()
+        };
+        let humid = Air {
+            dew_point_c: 4.0,
+            ..clear_calm()
+        };
+        for air in [cloudy, windy, humid] {
+            let warmer = after_hours(air, 10).surface_c;
+            assert!(warmer > base + 0.5, "{air:?}: {warmer} vs {base}");
+        }
+    }
+}
