@@ -416,7 +416,7 @@ function render(): void {
   let view: ReturnType<typeof coldView> | null = null;
   if (!result && data.cold) {
     view = coldView(lang, scene, dem, data.cold.night, data.cold.startMin, tr(parcelWord()), tr(data.own ? "onOwn" : "onExample"));
-    past.append(el("h3", tr("theNight")), view.element);
+    past.append(el("h3", tr("theNight")), nothingTonight(), view.element);
     stop = view.stop;
   }
   // With a computed night (only invented data so far) the card says when it froze.
@@ -424,7 +424,8 @@ function render(): void {
     const from = frostFrom(result, ALERT);
     const frost = typeof from === "number" ? clock(from) : null;
     const verdict = el("p", frost ? tr("risk", { t: frost }) : tr("noRisk"), frost ? "verdict frost" : "verdict");
-    past.append(card(verdict, water, scene.night, frost, "example"));
+    verdict.prepend(`${tr("madeUp")} `);
+    past.append(card(verdict, water, scene.night, "example"));
     if (scene.forecast) past.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
   } else if (scene.forecast) {
     // Said on the page itself, since there is no card here.
@@ -505,7 +506,7 @@ function render(): void {
     big.textContent = `${num(lang, temp, 0)}°`;
     where.textContent = `${tr("atParcel")}, ${clock(minute)}`;
     margin.textContent = tr("margin", { a: num(lang, lerp(result.p10, pos)), b: num(lang, lerp(result.p90, pos)) });
-    chance.textContent = tr("chance", { p: Math.round(lerp(result.pFrost, pos) * 100) });
+    chance.textContent = `${tr("madeUp")} ` + tr("chance", { p: Math.round(lerp(result.pFrost, pos) * 100) });
     const obs = nearestObs(scene, minute);
     measured.textContent = obs === null ? tr(scene.obs.length ? "unmeasured" : "unpublished") : tr("measured", { v: num(lang, obs) });
     const x = drawSide(side, scene, cut, result, pos, { parcel: tr(parcelWord()) });
@@ -640,7 +641,7 @@ function todaySection(d: Data): HTMLElement {
     office.href = FROST_URL;
     verdict.append(" ", office, ".");
     if (d.today) {
-      const box = card(verdict, d.today.water, d.today.water.day, undefined, mine ? "today" : "exampleToday", d.today.record);
+      const box = card(verdict, d.today.water, d.today.water.day, mine ? "today" : "exampleToday", d.today.record);
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
       section.append(box);
@@ -945,7 +946,7 @@ function figures(scene: Scene, dem: Int16Array) {
   plan.style.aspectRatio = `${scene.grid.nx} / ${scene.grid.ny}`;
   const station = scene.station ? ` · □ ${tr("station")}: ${scene.station.name}` : "";
   const key = `○ ${tr(parcelWord())}${station} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`;
-  const caption = `${tr(data?.result ? "plan" : "terrainPlan")} ${key}`;
+  const caption = `${data?.result ? `${tr("madeUp")} ${tr("plan")}` : tr("terrainPlan")} ${key}`;
   plan.setAttribute("aria-label", caption);
   const planFig = el("figure");
   planFig.append(plan, el("figcaption", caption));
@@ -1009,11 +1010,13 @@ function turnsWarning(w: Irrigation): string {
   return days > 0 ? `${unhandled} ${t(lang, days === 1 ? "turnsThirstOne" : "turnsThirst", { x: days, n: every })}` : unhandled;
 }
 
-function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
+function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: Kind, kept?: Kept): HTMLElement {
   let startLine: string | null = null;
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
+  // Beside a calm verdict above all: the replayed night is not tonight.
+  if (kind === "example") box.append(nothingTonight());
   if (w) {
     box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick ? comunaName(data.quick.comuna[0]) : tr("yourExample")) : tr("example")}`, "soft"));
     // Said before the figure: where the card has not been looked at.
@@ -1127,7 +1130,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   copy.type = "button";
   copy.addEventListener("click", () => {
     // The version travels with the text, for whoever pastes it into a report; the soil check stays last.
-    const text = shareText(lang, `${leaving(cardText(lang, night, frost, w, kind))}\nv ${__BUILD__}`, travels());
+    const text = shareText(lang, `${leaving(cardText(lang, night, w, kind))}\nv ${__BUILD__}`, travels());
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1135,10 +1138,12 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     );
   });
   const buttons = el("div", "", "buttons");
-  buttons.append(print, copy);
+  buttons.append(print);
+  // The replayed example is for looking at: nothing of it can be passed on.
   if (kind !== "example") {
+    buttons.append(copy);
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(shareText(lang, `${leaving(cardText(lang, night, frost, w, kind, false))}\nv ${__BUILD__}`, travels()));
+    send.href = whatsappLink(shareText(lang, `${leaving(cardText(lang, night, w, kind, false))}\nv ${__BUILD__}`, travels()));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);
@@ -1154,6 +1159,14 @@ function day(iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+function nothingTonight(): HTMLElement {
+  const p = el("p", `${t(lang, "saysNothing")} `, "verdict frost");
+  const office = el("a", t(lang, "frostOfficial"));
+  office.href = FROST_URL;
+  p.append(office, ".");
+  return p;
 }
 
 function official(): HTMLElement {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Nothing about frost can be passed on (29 December 2026)
+
+The replayed example card could be copied with a frost line taken from an invented night. It has no copy button now, no
+message carries a frost line, and the page without JavaScript says first that it does not warn of frost.
+
 ### Today's water no longer drops when the need grows (29 December 2026)
 
 Without a record of past days the engine could ask for only one day's use when more fitted. The page's card did not pass
