@@ -16,7 +16,23 @@ The module also links the Rust standard library (MIT OR Apache-2.0).
 | Package | Version | Licence |
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| autocfg | 1.5.2 | Apache-2.0 OR MIT |
+| bitflags | 2.13.3 | MIT OR Apache-2.0 |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 |
+| core_detect | 1.0.0 | MIT/Apache-2.0 |
+| cpufeatures | 0.3.2 | MIT OR Apache-2.0 |
+| getrandom | 0.4.4 | MIT OR Apache-2.0 |
+| libc | 0.2.192 | MIT OR Apache-2.0 |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 |
+| proptest | 1.12.0 | MIT OR Apache-2.0 |
+| r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
+| rand | 0.10.5 | MIT OR Apache-2.0 |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 |
+| rand_xorshift | 0.5.0 | MIT OR Apache-2.0 |
+| regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
+| unarray | 0.1.4 | MIT OR Apache-2.0 |
 
 ## JavaScript packages shipped to the browser
 
@@ -67,6 +83,7 @@ None.
 | @typescript/typescript-win32-arm64 | 7.1.2 | Apache-2.0 |
 | @typescript/typescript-win32-x64 | 7.1.2 | Apache-2.0 |
 | detect-libc | 2.1.2 | Apache-2.0 |
+| fast-check | 5.0.1 | MIT |
 | fdir | 6.5.0 | MIT |
 | fsevents | 2.3.3 | MIT |
 | lightningcss | 1.33.0 | MPL-2.0 |
@@ -86,6 +103,7 @@ None.
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
 | postcss | 8.5.35 | MIT |
+| pure-rand | 8.4.2 | MIT |
 | rolldown | 1.6.0 | MIT |
 | source-map-js | 1.3.0 | BSD-3-Clause |
 | tinyglobby | 0.2.17 | MIT |

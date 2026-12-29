@@ -10,6 +10,10 @@ license = "MIT"
 repository = "https://github.com/pabloalvarez99/riegocero"
 publish = false
 
+[workspace.dependencies]
+# Tests only. Pinned: a new release could generate other cases.
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 
