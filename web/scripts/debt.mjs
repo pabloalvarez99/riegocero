@@ -2,6 +2,7 @@
 // that what main.ts does between the buttons and the record is under test too. What is short is
 // read from the record the page keeps. Run `npm run build` first; run with
 // --experimental-strip-types. DEBT_WALKS sets how many walks (default 6, with a fixed seed).
+// DEBT_SCRIPT=0 leaves the walks to chance alone, to see what chance finds by itself.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -20,6 +21,7 @@ const chromium = findBrowser();
 if (!chromium) throw new Error("no Chromium found; set CHROME");
 
 const walks = Number(process.env.DEBT_WALKS ?? 6);
+const scripted = process.env.DEBT_SCRIPT !== "0";
 let seed = process.env.DEBT_SEED ? Number(process.env.DEBT_SEED) : process.env.DEBT_WALKS ? Date.now() % 2 ** 31 : 20261229;
 console.log(`debt walks: ${walks}, seed ${seed}`);
 /** mulberry32: the same walk again from the same seed. */
@@ -211,14 +213,16 @@ try {
     await remember();
     // Every walk first goes through each act once, in an order where each has something to compare,
     // and then wanders. An act the script asks for and the page does not offer is a failure.
-    const script = [
-      { days: 1 },
-      // Yesterday's card unanswered, and the answers changed: last watered three days ago.
-      { act: "change answers", drippers: 8, litres: 4, since: "3" },
+    const script = !scripted ? [] : [
       { days: 1 },
       { act: "answer", did: "no" },
       { act: "correct", days: 1 },
       { act: "not wet" },
+      // Yesterday's card unanswered, and the answers changed: last watered three days ago. A form
+      // that does not ask that leaves the question standing, and then it is answered.
+      { days: 1 },
+      { act: "change answers", drippers: 8, litres: 4, since: "3" },
+      { act: "answer", did: "no", ifOffered: true },
       // To drippers so slow that the debt below never fits in a day, whatever was drawn before.
       { act: "change answers", drippers: 2, litres: 2, since: "1" },
       // So much short that it does not fit in a day: the card says none, and none is taken as watered.
@@ -234,7 +238,7 @@ try {
     /** What the rain of the days since then may take off. */
     const rainOf = (n) => (n > 1 ? served().slice(0, -1).slice(-(n - 1)) : []).reduce((sum, date) => sum + effectiveRain(rainOn(date)), 0);
     const trail = [];
-    for (let step = 0; step < script.length + 8; step++) {
+    for (let step = 0; step < script.length + (scripted ? 8 : 16); step++) {
       const forced = script[step];
       const l = await ledger();
       const state = status(l, today());
@@ -259,6 +263,7 @@ try {
       // Half of the time the act checked least so far, so that none is left to luck.
       const wanting = [...can].sort((x, y) => checked.get(x === "correct" && state === "gap" ? "correct after days away" : x) - checked.get(y === "correct" && state === "gap" ? "correct after days away" : y));
       const act = forced ? forced.act : random() < 0.5 ? wanting[0] : pick(can);
+      if (forced?.ifOffered && !can.includes(act)) continue;
       if (!can.includes(act)) {
         failures.push(`walk ${walk}: the page does not offer «${act}» after: ${trail.join("; ")}`);
         break;
@@ -365,7 +370,8 @@ try {
 
 console.log("checked with water short:", JSON.stringify(Object.fromEntries(checked)));
 // An act that is seldom checked proves nothing.
-for (const [act, n] of checked) if ((asksSince || !SINCE_ACTS.includes(act)) && n < LEAST) failures.push(`${act} was checked with water short ${n} times, fewer than ${LEAST}`);
+for (const [act, n] of checked) if (scripted && (asksSince || !SINCE_ACTS.includes(act)) && n < LEAST) failures.push(`${act} was checked with water short ${n} times, fewer than ${LEAST}`);
 for (const f of failures) console.error(f);
+console.log(`walks that failed: ${new Set(failures.map((f) => /^walk (\d+)/.exec(f)?.[1]).filter((w) => w !== undefined)).size} of ${walks}`);
 if (failures.length) process.exit(1);
 console.log("debt: what is short never dropped");
