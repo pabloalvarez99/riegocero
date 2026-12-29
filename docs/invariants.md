@@ -1,0 +1,43 @@
+# Ten things the card must never do to the person who irrigates
+
+Written before the property tests. Each one is to hold for any valid input, not for chosen examples.
+"Water" is the net water the card says to put back today, or its running time.
+**Status:** 1 to 10 and continuity have property tests. 3, 5 and continuity of the dose failed on `b1f5889`
+and hold since the rule that followed. Continuity of the start times still fails (see below).
+
+| # | Invariant | Old defect that must make it fail |
+|---|---|---|
+| 1 | Every valid input gives finite, non-negative, ordered figures, and no run over 24 h said to fit | running times over 24 h |
+| 2 | No pulse puts in more than the wetted root zone holds, and today never exceeds the whole root zone | the whole dose in one go; the store taken as all the soil, not the wetted part |
+| 3 | A hotter day, or less rain, never asks for less water today | none known before the one below |
+| 4 | Soil that holds more water never shortens the days between waterings nor adds pulses | none known: plant one |
+| 5 | "I don't know" never gives a more reassuring answer than any real answer | none known before the one below |
+| 6 | A watering left unanswered never yields a figure, nor a "wait for rain" | a farmer who never answers was reassured; waiting on an unconfirmed watering |
+| 7 | A long record gives the same figure after its old days are folded in | water already repaid was asked again after 14 days |
+| 8 | Every pulse starts and ends within the day, also on 23 h and 25 h days | pulses before the day began or past its end |
+| 9 | The same flow in other units gives the same figure; what is saved reads back unchanged | none known: plant one |
+| 10 | Colder air never gives warmer ground, and a higher frost probability never delays the alarm | none known: plant one |
+
+## What failed on `b1f5889`
+
+**3.** Today's water dropped from the whole shortfall to one day's use when the shortfall stopped
+fitting. Citrus, loam, drip 4 L/h at 1 x 3 m, 7 days without water, mid season, tmin 14, dew point 11,
+wind 2 m/s at 10 m, sun 30 MJ/m2, latitude -30.6, 281 m, day 10: 24.1 mm at tmax 23.25, 3.5 mm at 23.50.
+The same step, from the rain side: a little more rain asked for more water.
+
+**5.** An unknown soil was taken as the average of all, so it lasted longer than sand: 2.2 days of
+table grape against 1.4.
+
+With a record and a system just short of the use, 0.1 C moved the figure from 4.3 to 48 mm.
+
+## What still fails
+
+Start times (`web/src/start.ts`): two pulses on a 23 h day start at 07:00 and 19:00 when each lasts
+240 minutes, and at 07:00 and 12:15 when each lasts 241. All stay within the day. The test is skipped
+and named in `gate-exceptions.json`.
+
+## What the tests allow
+
+Warmer weather may lower the figure only as far as FAO-56 lowers the daily use and the rain that
+evaporates. Pulses may differ by one where only floating-point rounding does it. Invariant 10 sees the
+ground only while it is colder than the air: the engine reports no warming.
