@@ -69,3 +69,29 @@ After the engine is finished and judged good enough on the earlier stations:
 
 Do not run `verify_frost.py score` or anything else that reads the observations in `data/holdout`
 before that.
+
+## Result
+
+Run once on 2026-12-29 with engine a890132. `frost-holdout.json` has the figures.
+
+15 of the 17 stations contributed, 5,784 station nights, 217 with frost. Each method was allowed the
+same 278 false alarms.
+
+| | Frost nights caught, of 217 | Mean error of the night minimum |
+|---|---|---|
+| **Ours** | **124** | 2.5 C |
+| Forecast + its usual error | 112 | 3.0 C |
+| Forecast at station height | 111 | 3.7 C |
+| Common forecast | 108 | |
+
+Ours beats both rivals, and the whole 95% interval of each difference is above zero: 1.3 to 9.8 and
+1.1 to 10.5 points of frost nights. **By the rule committed beforehand, warnings may be switched
+on. They have not been.**
+
+What that does not mean:
+
+- It still misses 93 frost nights in 217, about 4 in 10.
+- At that threshold about 7 warnings in 10 (278 of 402) are followed by no frost.
+- The gain over the simple rivals is small, 12 or 13 frost nights, and the lower end of each
+  interval is close to zero.
+- Winters 2024 to 2026, stations of one region and its neighbours. No field, only weather stations.

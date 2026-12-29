@@ -1,0 +1,30 @@
+{
+ "frost_engine_commit": "a890132",
+ "stations": 15,
+ "station_nights": 5784,
+ "frost_nights": 217,
+ "caught_at_5_percent_false_alarms": {
+  "common forecast": 108,
+  "forecast + its usual error": 112,
+  "ours": 124,
+  "forecast at station height": 111
+ },
+ "false_alarms_allowed": 278,
+ "difference_intervals": {
+  "forecast + its usual error": [
+   0.012759308510638298,
+   0.09844559585492228
+  ],
+  "forecast at station height": [
+   0.011419100236779795,
+   0.10497306629834253
+  ]
+ },
+ "night_min_mae_c": {
+  "forecast + its usual error": 2.9501002523158677,
+  "ours": 2.5083448190869175,
+  "forecast at station height": 3.6538839038727526
+ },
+ "enough_frosts_to_tell": true,
+ "warnings_allowed": true
+}
