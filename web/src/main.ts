@@ -660,6 +660,7 @@ function todaySection(d: Data): HTMLElement {
       forgetLedger(d);
       write("quick", null);
       write("turns", null);
+      write("outage", null);
       write(forecastKey(d), null);
       useExample(d)
         .catch(() => {})
@@ -695,6 +696,7 @@ function todaySection(d: Data): HTMLElement {
       write(`plot:${scene.id}`, null);
       write(`forecast:${scene.id}`, null);
       write("turns", null);
+      write("outage", null);
       draft = null;
       useExample(d)
         .catch(() => {})
