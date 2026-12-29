@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path.home() / "Projects/aporte/datos/riegocero"))
+ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.parent / "data"))
 CEAZA = "https://www.ceazamet.cl/ws/pop_ws.php"
 FORECAST = "https://previous-runs-api.open-meteo.com/v1/forecast"
 DEM = "https://copernicus-dem-30m.s3.amazonaws.com"

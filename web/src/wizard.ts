@@ -1,4 +1,5 @@
 // "Draw your parcel" in three steps: outline, crop, irrigation.
+import { handTest } from "./handfeel.ts";
 import { shade } from "./draw.ts";
 import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { areaHa, type Plot, type Point } from "./plot.ts";
@@ -272,7 +273,14 @@ export function wizard(
       system.addEventListener("change", fit);
       fit();
       f.append(el("p", tr("blankRate"), "soft"));
-      select("soil", "soil", [...words("soil", SOILS), unknown]);
+      const soil = select("soil", "soil", [...words("soil", SOILS), unknown]);
+      // Choosing from the drawings fills the list, where it can still be changed.
+      const hand = handTest(lang, (found) => {
+        soil.value = draft.values["soil"] = found;
+      });
+      hand.hidden = soil.value !== "unknown";
+      soil.addEventListener("input", () => (hand.hidden = soil.value !== "unknown"));
+      f.append(hand);
       number("days_since_irrigation", "days", 0, 60).input.step = "1";
       number("rain_mm", "rain", 0, 2000);
     }
