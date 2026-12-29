@@ -92,13 +92,67 @@ fn matches_the_exact_transient_solution_and_converges() {
     assert!(errors[2] < 0.001, "{errors:?}");
 }
 
-fn balance(column: &Column, before: f64) -> f64 {
-    let t = column.totals();
-    column.water_m() - before - (t.surface - t.drainage - t.uptake)
+/// Saturated water content of the Carsel and Parrish classes, copied here by hand.
+const SATURATED: (f64, f64) = (0.43, 0.38); // loam, clay
+const LOAM_KS_M_DAY: f64 = 0.2496;
+/// Clay at a head of -1 m, worked apart from the code: van Genuchten with the 2 cm air entry,
+/// Se = (1 + 0.8^1.09)^-m / (1 + 0.016^1.09)^-m, m = 1 - 1/1.09, theta = 0.068 + 0.312 Se.
+const CLAY_AT_ONE_METRE: f64 = 0.365_707;
+
+fn column(texture: Texture, head: f64, bottom: Bottom) -> Column {
+    Column::new(Curve::texture(texture), 1.0, 50, head, bottom).unwrap()
 }
 
+fn rain(surface_flux: f64) -> Weather {
+    Weather {
+        surface_flux,
+        transpiration: 0.0,
+    }
+}
+
+/// Saturated soil over free drainage under ponding passes exactly its saturated conductivity:
+/// Darcy with a unit gradient.
 #[test]
-fn water_is_conserved_through_rain_drought_roots_and_drainage() {
+fn ponded_saturated_soil_passes_its_conductivity() {
+    let mut loam = column(Texture::Loam, 0.0, Bottom::FreeDrainage);
+    loam.advance(rain(0.5), None, 2.0, 0.1).unwrap();
+    let t = loam.totals();
+    let through = 2.0 * LOAM_KS_M_DAY;
+    assert!((t.surface - through).abs() < 1e-6, "{t:?}");
+    assert!((t.drainage - through).abs() < 1e-6, "{t:?}");
+    assert!((t.runoff - (1.0 - through)).abs() < 1e-6, "{t:?}");
+    assert!((loam.water_m() - SATURATED.0).abs() < 1e-6);
+}
+
+/// Rain weaker than the soil takes, over a closed bottom: every millimetre stays in.
+#[test]
+fn gentle_rain_on_a_closed_column_all_stays() {
+    let mut loam = column(Texture::Loam, -3.0, Bottom::Closed);
+    let before = loam.water_m();
+    loam.advance(rain(0.01), None, 2.0, 0.1).unwrap();
+    assert!((loam.water_m() - before - 0.02).abs() < 1e-6);
+    assert!(loam.totals().runoff < 1e-9, "{:?}", loam.totals());
+}
+
+/// A closed column under a long storm fills: it takes what was empty and the rest runs off.
+#[test]
+fn a_closed_column_fills_to_saturation_and_the_rest_runs_off() {
+    let mut clay = column(Texture::Clay, -1.0, Bottom::Closed);
+    assert!((clay.water_m() - CLAY_AT_ONE_METRE).abs() < 1e-6);
+    clay.advance(rain(0.5), None, 4.0, 0.05).unwrap();
+    let (t, room) = (clay.totals(), SATURATED.1 - CLAY_AT_ONE_METRE);
+    assert!(
+        (clay.water_m() - SATURATED.1).abs() < 1e-5,
+        "{}",
+        clay.water_m()
+    );
+    assert!((t.surface - room).abs() < 1e-5, "{t:?}");
+    assert!((t.runoff - (2.0 - room)).abs() < 1e-5, "{t:?}");
+}
+
+/// Roots in soil of comfortable moisture take exactly the transpiration asked.
+#[test]
+fn unstressed_roots_take_what_is_asked() {
     let roots = Roots {
         depth_m: 0.8,
         wet_stop: -0.1,
@@ -106,57 +160,25 @@ fn water_is_conserved_through_rain_drought_roots_and_drainage() {
         dry_full: -4.0,
         dry_stop: -80.0,
     };
-    for texture in [Texture::Sand, Texture::Loam, Texture::Clay] {
-        let mut column =
-            Column::new(Curve::texture(texture), 1.5, 60, -3.0, Bottom::FreeDrainage).unwrap();
-        let before = column.water_m();
-        for day in 0..30 {
-            let weather = Weather {
-                surface_flux: if day % 10 == 0 { 0.03 } else { -0.001 },
-                transpiration: 0.005,
-            };
-            column.advance(weather, Some(roots), 1.0, 0.1).unwrap();
-        }
-        let error = balance(&column, before);
-        assert!(error.abs() < 1e-6, "{texture:?}: {error}");
-        assert!(column.totals().uptake > 0.02, "{texture:?}");
-    }
+    let mut loam = column(Texture::Loam, -1.0, Bottom::Closed);
+    let before = loam.water_m();
+    let weather = Weather {
+        surface_flux: 0.0,
+        transpiration: 0.005,
+    };
+    loam.advance(weather, Some(roots), 3.0, 0.1).unwrap();
+    assert!(
+        (loam.totals().uptake - 0.015).abs() < 1e-9,
+        "{:?}",
+        loam.totals()
+    );
+    assert!((before - loam.water_m() - 0.015).abs() < 1e-6);
 }
 
 #[test]
-fn heavy_rain_on_clay_runs_off_and_a_water_table_feeds_evaporation() {
-    let mut clay = Column::new(
-        Curve::texture(Texture::Clay),
-        1.0,
-        50,
-        -1.0,
-        Bottom::FreeDrainage,
-    )
-    .unwrap();
-    let before = clay.water_m();
-    let storm = Weather {
-        surface_flux: 0.5,
-        transpiration: 0.0,
-    };
-    clay.advance(storm, None, 0.5, 0.05).unwrap();
-    let t = clay.totals();
-    assert!(t.runoff > 0.1, "{t:?}");
-    assert!((t.surface + t.runoff - 0.25).abs() < 1e-9, "{t:?}");
-    assert!(balance(&clay, before).abs() < 1e-6);
-
-    let mut loam = Column::new(
-        Curve::texture(Texture::Loam),
-        1.0,
-        50,
-        -0.5,
-        Bottom::Head(0.0),
-    )
-    .unwrap();
-    let evaporation = Weather {
-        surface_flux: -0.002,
-        transpiration: 0.0,
-    };
-    loam.advance(evaporation, None, 60.0, 0.5).unwrap();
+fn a_water_table_feeds_evaporation() {
+    let mut loam = column(Texture::Loam, -0.5, Bottom::Head(0.0));
+    loam.advance(rain(-0.002), None, 60.0, 0.5).unwrap();
     assert!(loam.totals().drainage < -0.01, "{:?}", loam.totals());
 }
 

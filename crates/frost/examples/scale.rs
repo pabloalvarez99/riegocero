@@ -24,12 +24,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .collect();
     let night = Night {
+        before: Vec::new(),
         terrain: Terrain::new(n, n, cell, elevation)?,
         hours: (0..16)
             .map(|h| Hour {
                 air_c: 10.0 - 0.5 * f64::from(h),
                 dew_c: -1.0,
                 wind_ms: 1.0,
+                solar_w_m2: 0.0,
                 cloud: 0.1,
             })
             .collect(),

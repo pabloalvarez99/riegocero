@@ -113,6 +113,17 @@ def fetch_forecast(station):
         get(f"{FORECAST}?{query}", ROOT / "forecast" / f"{station['code']}-{year}.json", pause=2.0)
 
 
+def fetch_solar(station):
+    """Forecast sunshine of the day before, for the ground's heat before dusk and after dawn."""
+    for year in FORECAST_YEARS:
+        query = urllib.parse.urlencode(dict(
+            latitude=station["lat"], longitude=station["lon"], timezone="GMT",
+            hourly="shortwave_radiation_previous_day1",
+            start_date=f"{year}-{SEASON[0]}", end_date=f"{year}-{SEASON[1]}"))
+        get(f"{FORECAST}?{query}", ROOT / "forecast" / f"{station['code']}-{year}-solar.json",
+            pause=2.0)
+
+
 def fetch_dem():
     for lat in (30, 31, 32):
         for lon in (71, 72):
@@ -131,6 +142,7 @@ def main():
             fetch_station(station, wanted)
             if "ta" in wanted:
                 fetch_forecast(station)
+                fetch_solar(station)
             print(i + 1, station["code"], station["name"], wanted, flush=True)
         (ROOT / "stations.json").write_text(json.dumps(found, ensure_ascii=False, indent=1))
 

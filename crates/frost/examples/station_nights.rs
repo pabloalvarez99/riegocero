@@ -2,8 +2,9 @@
 //!
 //! Each station directory holds `terrain.bin` (little-endian: u32 nx, u32 ny, f32 cell_m,
 //! f32 reference elevation, then nx*ny f32 elevations; the station is at the centre cell) and
-//! `forecast.csv` (`night,air_c,dew_c,wind_ms,cloud`, one row per hour, grouped by night).
-//! Writes `physics.csv`: `night,hour,cooling_k,depth_m`.
+//! `forecast.csv` (`night,hour,air_c,dew_c,wind_ms,cloud,solar_w_m2`, one row per hour, grouped by
+//! night; hours below zero are the ones before dusk).
+//! Writes `physics.csv`: `night,hour,cooling_k,depth_m,soil_10cm_c`.
 
 use std::fs;
 use std::io::Write;
@@ -41,34 +42,39 @@ fn station(dir: &Path) -> Result<usize> {
         .index(ground.nx() / 2, ground.ny() / 2)
         .ok_or("empty grid")?;
     let text = fs::read_to_string(dir.join("forecast.csv"))?;
-    let mut nights: Vec<(&str, Vec<Hour>)> = Vec::new();
+    let mut nights: Vec<(&str, Vec<Hour>, Vec<Hour>)> = Vec::new();
     for line in text.lines().skip(1) {
         let mut fields = line.split(',');
         let night = fields.next().ok_or("empty row")?;
+        let index: i32 = fields.next().ok_or("short row")?.parse()?;
         let mut value = || -> Result<f64> { Ok(fields.next().ok_or("short row")?.parse()?) };
         let hour = Hour {
             air_c: value()?,
             dew_c: value()?,
             wind_ms: value()?,
             cloud: value()?,
+            solar_w_m2: value()?,
         };
-        match nights.last_mut() {
-            Some((last, hours)) if *last == night => hours.push(hour),
-            _ => nights.push((night, vec![hour])),
+        if nights.last().is_none_or(|(last, _, _)| *last != night) {
+            nights.push((night, Vec::new(), Vec::new()));
+        }
+        if let Some((_, before, hours)) = nights.last_mut() {
+            if index < 0 { before } else { hours }.push(hour);
         }
     }
-    let mut out = String::from("night,hour,cooling_k,depth_m\n");
-    for (name, hours) in &nights {
+    let mut out = String::from("night,hour,cooling_k,depth_m,soil_10cm_c\n");
+    for (name, before, hours) in &nights {
         let input = Night {
             terrain: ground.clone(),
+            before: before.clone(),
             hours: hours.clone(),
             reference_elevation_m: reference,
         };
         let mut index = 0;
         physics(&input, 3600.0, |s| {
             out.push_str(&format!(
-                "{name},{index},{:.3},{:.3}\n",
-                s.cooling_k, s.cold_depth_m[centre]
+                "{name},{index},{:.3},{:.3},{:.2}\n",
+                s.cooling_k, s.cold_depth_m[centre], s.soil_10cm_c
             ));
             index += 1;
         })?;

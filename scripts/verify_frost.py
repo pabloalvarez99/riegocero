@@ -24,6 +24,7 @@ ROOT = Path(os.environ.get("RIEGOCERO_DATA", Path(__file__).resolve().parent.par
 NIGHTS = ROOT / "nights"
 YEARS = [2024, 2025, 2026]  # years with day-ahead forecasts
 HOURS = 16
+SPIN_UP = 48  # hours before dusk that warm or cool the ground
 CELL_M = 200.0
 CELLS = 81
 METRES_PER_DEGREE = 111_195.0
@@ -81,7 +82,8 @@ def night_hours(year):
 
 
 def forecast(code):
-    """UTC hour -> (air, dew, wind, cloud fraction), and the elevation the values refer to."""
+    """UTC hour -> (air, dew, wind, cloud fraction, sunshine), and the elevation the values refer
+    to."""
     values, elevation = {}, None
     for year in YEARS:
         data = json.loads((ROOT / "forecast" / f"{code}-{year}.json").read_text())
@@ -89,10 +91,13 @@ def forecast(code):
         h = data["hourly"]
         columns = [h[f"{n}_previous_day1"] for n in
                    ("temperature_2m", "dew_point_2m", "wind_speed_10m", "cloud_cover")]
-        for time, air, dew, wind, cloud in zip(h["time"], *columns):
-            if None not in (air, dew, wind, cloud):
+        sun = json.loads((ROOT / "forecast" / f"{code}-{year}-solar.json").read_text())["hourly"]
+        assert sun["time"] == h["time"]
+        columns.append(sun["shortwave_radiation_previous_day1"])
+        for time, air, dew, wind, cloud, solar in zip(h["time"], *columns):
+            if None not in (air, dew, wind, cloud, solar):
                 stamp = dt.datetime.fromisoformat(time).replace(tzinfo=UTC)
-                values[stamp] = (air, dew, wind, cloud / 100)
+                values[stamp] = (air, dew, wind, cloud / 100, solar)
     return values, elevation
 
 
@@ -116,6 +121,7 @@ def observations(code):
 def downloaded(code):
     """Whether every temperature and forecast file of a station is already here."""
     return all((ROOT / "forecast" / f"{code}-{y}.json").exists()
+               and (ROOT / "forecast" / f"{code}-{y}-solar.json").exists()
                and (ROOT / "ceaza" / code / f"ta-{y}.json").exists() for y in YEARS)
 
 
@@ -132,13 +138,17 @@ def prepare():
         grid = dem.window(station["lat"], station["lon"])
         header = struct.pack("<IIff", CELLS, CELLS, CELL_M, reference)
         (out / "terrain.bin").write_bytes(header + grid.astype("<f4").tobytes())
-        lines = ["night,air_c,dew_c,wind_ms,cloud"]
+        lines = ["night,hour,air_c,dew_c,wind_ms,cloud,solar_w_m2"]
+        written = 0
         for year in YEARS:
             for night, hours in night_hours(year):
-                if all(h in fc for h in hours):
-                    lines += [f"{night},{','.join(f'{v:g}' for v in fc[h])}" for h in hours]
+                before = [hours[0] - dt.timedelta(hours=k) for k in range(SPIN_UP, 0, -1)]
+                if all(h in fc for h in before + hours):
+                    written += 1
+                    lines += [f"{night},{i},{','.join(f'{v:g}' for v in fc[h])}"
+                              for i, h in enumerate(before + hours, -SPIN_UP)]
         (out / "forecast.csv").write_text("\n".join(lines) + "\n")
-        print(code, (len(lines) - 1) // HOURS, "nights")
+        print(code, written, "nights")
 
 
 def tpi(grid, radius_m):
@@ -164,7 +174,7 @@ def table():
         obs = observations(code)
         physics = {}
         for line in (folder / "physics.csv").read_text().splitlines()[1:]:
-            night, hour, cooling, depth = line.split(",")
+            night, hour, cooling, depth, _ = line.split(",")
             physics[night, int(hour)] = (float(cooling), float(depth))
         for year in YEARS:
             for night, hours in night_hours(year):
@@ -173,7 +183,7 @@ def table():
                     continue
                 for i, h in enumerate(hours):
                     if h in obs:
-                        air, dew, wind, cloud = fc[h]
+                        air, dew, wind, cloud, _ = fc[h]
                         cooling, depth = physics[night, i]
                         rows.append((code, night, year, i, air, dew, wind, cloud, cooling, depth,
                                      position, obs[h][1]))

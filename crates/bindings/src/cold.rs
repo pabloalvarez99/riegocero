@@ -42,6 +42,8 @@ pub fn cold(input: &[f64]) -> Result<Vec<f64>, Refused> {
             dew_c: h[1],
             wind_ms: h[2],
             cloud: h[3],
+            // The replayed night has no sunshine series.
+            solar_w_m2: 0.0,
         })
         .collect();
     let (cnx, cny, frames) = shape(nx, ny, n);
@@ -58,6 +60,7 @@ pub fn cold(input: &[f64]) -> Result<Vec<f64>, Refused> {
         }
     }
     let night = Night {
+        before: Vec::new(),
         terrain: Terrain::new(cnx, cny, cell_m * COARSEN as f64, coarse).map_err(|_| Refused)?,
         hours,
         reference_elevation_m: reference,
