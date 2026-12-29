@@ -1,0 +1,30 @@
+// The card as one short message: it travels by SMS or chat where the page would not load.
+import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
+import { turnsShort } from "./turns.ts";
+import { duration, type Irrigation } from "./water.ts";
+
+export function cardText(lang: Lang, night: string, frost: string | null | undefined, w: Irrigation | null, kind: "example" | "today" = "example"): string {
+  const d = `${night.slice(8, 10)}/${night.slice(5, 7)}`;
+  // A replayed night says so, so that it cannot pass for today's advice.
+  const lines = [t(lang, kind === "today" ? "smsToday" : "smsExample", { d })];
+  // `undefined`: frost was not computed, so the message says nothing about it either way.
+  if (frost !== undefined) lines.push(frost === null ? t(lang, "smsNoFrost") : t(lang, "smsFrost", { t: frost }));
+  if (w) {
+    let amount: string | null = null;
+    if (w.minutes) {
+      const run = duration(w.minutes);
+      const text = lang === "es" ? run.text.replace(/\./g, ",") : run.text;
+      amount = `${text.replace("–", "-")} ${run.unit === "hours" ? "h" : "min"}`;
+    } else if (w.gross_mm) {
+      amount = `${num(lang, w.gross_mm.low)}-${num(lang, w.gross_mm.high)} mm`;
+    }
+    if (amount) {
+      const what = [cropName(lang, w.crop), w.system ? t(lang, `system_${w.system}` as Key).toLowerCase() : ""];
+      lines.push(`${what.filter(Boolean).join(", ")}: ${amount}${turnsShort(lang, w)}`);
+    }
+    if (w.missing.length) lines.push(t(lang, "smsAssumed"));
+  }
+  lines.push(t(lang, "smsNotWarning"));
+  // One accented vowel outside the GSM alphabet would cut the message to 70 characters.
+  return lines.join("\n").replace(/[áíóúÁÍÓÚ]/g, (c) => c.normalize("NFD")[0]!);
+}
