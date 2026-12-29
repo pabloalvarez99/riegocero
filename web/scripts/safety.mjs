@@ -323,6 +323,24 @@ try {
     if (!copied?.endsWith(line)) failures.push(`the copied message [${code}]: ${copied}`);
   }
   await run("localStorage.setItem('lang', 'es')");
+  // «Print the card» leaves the card on paper, with its figure and what says to water.
+  await open();
+  await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the card to print");
+  await send("Emulation.setEmulatedMedia", { media: "print" });
+  const paper = await run(`(()=>{let seen;window.print=()=>{const box=document.querySelector('.card.printing');const see=(q)=>{const e=box.querySelector(q);return !!e&&e.checkVisibility()};seen=['.minutes','.soil-check figcaption','.print-only'].filter((q)=>!see(q))};document.querySelector('.today .card .buttons button').click();return seen})()`);
+  await send("Emulation.setEmulatedMedia", { media: "" });
+  checked++;
+  if (!paper || paper.length) failures.push(`the printed card lacks: ${paper}`);
+  // Outside the reviewed area, what is copied says so too.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await scenes.outside();
+  const away = await run("new Promise((done) => { navigator.clipboard.writeText = async (text) => done(text); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
+  checked++;
+  if (!/no la hemos revisado/i.test(away ?? "")) failures.push(`the copied message outside the area: ${away}`);
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await scenes.quick();
   // Without signal the page and today's card are still there.
   await send("Network.setBypassServiceWorker", { bypass: false });
   await open();

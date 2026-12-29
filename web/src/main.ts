@@ -1027,12 +1027,17 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     document.body.classList.remove("print-one");
     box.classList.remove("printing");
   });
+  // The warnings that travel with the card, the same whether it is copied or sent.
+  const extra = [
+    kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
+    kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
+    w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
+  ];
+  const travels = () => extra.filter((line): line is string => line !== null);
   const copy = el("button", tr("copy"));
   copy.type = "button";
   copy.addEventListener("click", () => {
-    const turns = kind === "today" && w && read("turns") === "yes" ? `${turnsWarning(w)}\n` : "";
-    const ease = w?.fits ? easeUp(lang, w.crop) : null;
-    const text = turns + shareText(lang, cardText(lang, night, frost, w, kind), ease ? [ease.text] : []);
+    const text = shareText(lang, cardText(lang, night, frost, w, kind), travels());
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1042,13 +1047,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const buttons = el("div", "", "buttons");
   buttons.append(print, copy);
   if (kind !== "example") {
-    const extra = [
-      kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
-      kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
-      w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
-    ].filter((line): line is string => line !== null);
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(shareText(lang, cardText(lang, night, frost, w, kind, false), extra));
+    send.href = whatsappLink(shareText(lang, cardText(lang, night, frost, w, kind, false), travels()));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);
