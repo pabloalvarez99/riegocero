@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { irrigation, load, waterInput, type WaterRequest } from "../src/engine.ts";
 import { cardText } from "../src/sms.ts";
 import { accountLines } from "../src/account.ts";
-import { rangeAdvice, tooSmall, turnsText } from "../src/turns.ts";
+import { instruction, tooSmall, turnsText } from "../src/turns.ts";
 
 // The test parcel on 2026-12-28, through the real engine.
 const request: WaterRequest = {
@@ -25,7 +25,7 @@ test("on sand or unknown soil today covers the day's use, in pulses", async () =
       assert.ok(w.gross_mm!.low >= w.etc_mm / 0.9 - 1e-9, `${soil} ${days}: ${w.gross_mm!.low}`);
       assert.equal(w.pulses, 2);
       const es = turnsText("es", w).join(" ");
-      assert.match(es, /2 pulsos de .* cada uno/);
+      assert.match(es, /Repartidos en el día/);
       assert.doesNotMatch(es, /recuperar/);
       const sms = cardText("es", w.day, undefined, w, "today");
       assert.match(sms, /en 2 pulsos/);
@@ -44,7 +44,7 @@ test("a month behind asks for one day's water, daily", async () => {
 test("a system that cannot keep up is told so instead of given a short figure", async () => {
   const w = await card({ litres_per_hour: 1, emitter_spacing_m: 2, line_spacing_m: 5 });
   assert.equal(w.fits, false);
-  assert.match(tooSmall("es", w)!, /no alcanza.*faltan hasta/);
+  assert.match(tooSmall("es", w)!, /no alcanza.*faltan/);
   const sms = cardText("es", w.day, undefined, w, "today");
   assert.match(sms, /: No caben en un dia: equipo insuficiente/);
   assert.doesNotMatch(sms, /\d (h|min)\b/);
@@ -80,17 +80,19 @@ test("a system that cannot keep up says how many hours are missing and offers no
   const w = await card({ litres_per_hour: 0.6, emitter_spacing_m: 2, line_spacing_m: 4 });
   assert.equal(w.fits, false);
   const words = tooSmall("es", w)!;
-  assert.match(words, /faltan hasta \d+/);
+  assert.match(words, /faltan \d+/);
   assert.match(words, /asesor/);
   assert.doesNotMatch(words, /mm/);
   assert.deepEqual(turnsText("es", w), []);
-  assert.equal(rangeAdvice("es", w), null);
+  assert.equal(instruction("es", w), null);
 });
 
-test("the range is explained from its middle, with the card's own percentage", async () => {
+test("the card gives one instruction, with no range to choose from", async () => {
   const w = await card();
-  const more = Math.round((w.minutes!.high / w.minutes!.mid - 1) * 20) * 5;
-  assert.match(rangeAdvice("es", w)!, new RegExp(`^Parte por el valor del medio.*${more} % más`));
+  const order = instruction("es", w)!;
+  assert.equal(order.runs, w.pulses);
+  assert.doesNotMatch(order.figure, /–/);
+  assert.doesNotMatch(cardText("es", w.day, undefined, w, "today"), /\d-\d/);
 });
 
 test("the page never says it froze: that comes from readings we may not publish", () => {

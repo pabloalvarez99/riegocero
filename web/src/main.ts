@@ -7,8 +7,8 @@ import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
 import { watchDay } from "./freshness.ts";
-import { rangeAdvice, tooSmall, turnsText } from "./turns.ts";
-import { duration, type Irrigation } from "./water.ts";
+import { instruction, tooSmall, turnsText } from "./turns.ts";
+import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { forecastUrl, readForecast, todayDay, type Forecast } from "./today.ts";
 import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
@@ -16,6 +16,7 @@ import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
 import { coldView } from "./coldview.ts";
 import type { Job } from "./worker.ts";
 import { irrigation, type WaterRequest } from "./engine.ts";
+import { quickForm, readQuick, type Comuna, type Quick } from "./quick.ts";
 import { parseDem, parseScene } from "./load.ts";
 
 interface Data {
@@ -34,6 +35,9 @@ interface Data {
   /** The farmer's parcel is on screen. */
   own?: boolean;
   plot?: Plot;
+  /** The figure asked without drawing; never together with `plot`. */
+  quick?: Quick;
+  comunas?: Comuna[];
   /** Irrigation for today, from a forecast asked at `asked`. Replaces the card of the replayed night. */
   today?: { water: Irrigation; asked: Date };
   /** A figure was on screen and its day ended. */
@@ -87,8 +91,14 @@ async function load(): Promise<Data | null> {
     // The view reports a failure; this keeps it from also being an unhandled one.
     loaded.cold.night.catch(() => {});
   }
+  // Without the list the page still works, only without the short way in.
+  await fetch("./data/comunas.json")
+    .then(async (r) => (r.ok ? (loaded.comunas = (await r.json()) as Comuna[]) : undefined))
+    .catch(() => {});
   const saved = readPlot(read(`plot:${scene.id}`), scene.grid);
+  const quick = readQuick(read("quick"));
   if (saved) await usePlot(loaded, saved).catch(() => {});
+  else if (quick) await useQuick(loaded, quick).catch(() => {});
   else await useExample(loaded).catch(() => {});
   return loaded;
 }
@@ -117,13 +127,24 @@ async function usePlot(d: Data, plot: Plot): Promise<void> {
   d.scene = { ...d.scene, parcel: { ...d.scene.parcel, col: at.col, row: at.row } };
   d.own = true;
   d.plot = plot;
+  delete d.quick;
   delete d.today;
+  await useKept(d);
+}
+
+async function useQuick(d: Data, quick: Quick): Promise<void> {
+  d.own = false;
+  delete d.plot;
+  delete d.today;
+  d.quick = quick;
+  if (d.example) d.scene = { ...d.scene, parcel: d.example.parcel };
   await useKept(d);
 }
 
 async function useExample(d: Data): Promise<void> {
   d.own = false;
   delete d.plot;
+  delete d.quick;
   delete d.today;
   if (!d.example) return;
   d.scene = { ...d.scene, parcel: d.example.parcel };
@@ -137,12 +158,14 @@ async function useKept(d: Data): Promise<void> {
 }
 
 function forecastKey(d: Data): string {
+  if (d.quick) return `forecast:quick:${d.quick.comuna[0]}:${d.quick.comuna[1]}`;
   return d.own ? `forecast:${d.scene.id}` : `forecast:${d.scene.id}:example`;
 }
 
 /** The terrain under the parcel on screen. */
 function ground(d: Data): { lat: number; lon: number; elevation_m: number } {
   const { grid, parcel } = d.scene;
+  if (d.quick) return { lat: d.quick.comuna[2], lon: d.quick.comuna[3], elevation_m: d.quick.comuna[4] };
   if (!d.plot) return { lat: d.example!.day.latitude_deg!, lon: longitude(grid, parcel.col + 0.5), elevation_m: d.example!.day.elevation_m! };
   const at = footprint(d.plot.corners, d.dem, grid);
   return { lat: latitude(grid, at.row + 0.5), lon: longitude(grid, at.col + 0.5), elevation_m: at.elevation_m };
@@ -151,20 +174,20 @@ function ground(d: Data): { lat: number; lon: number; elevation_m: number } {
 async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const g = ground(d);
   const day = { ...f.day, latitude_deg: g.lat, elevation_m: g.elevation_m };
-  const irrigation = d.plot?.irrigation ?? d.example!.irrigation;
+  const irrigation = (d.plot ?? d.quick)?.irrigation ?? d.example!.irrigation;
   d.today = { water: await computeWater(f.date, { day, irrigation }), asked: new Date(f.asked) };
 }
 
 /** Asks today's forecast, keeps it for the day and computes the irrigation on screen. */
 async function askToday(d: Data): Promise<void> {
   const g = ground(d);
-  const own = d.own;
+  const key = forecastKey(d);
   const response = await fetch(forecastUrl(g.lat, g.lon), { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(String(response.status));
   const forecast = { ...todayDay(await response.json(), g.lat, g.elevation_m), asked: Date.now() };
   // The farmer may have drawn or deleted a parcel while the answer was on its way.
-  if (d.own !== own) return;
-  write(forecastKey(d), JSON.stringify(forecast));
+  if (forecastKey(d) !== key) return;
+  write(key, JSON.stringify(forecast));
   await applyForecast(d, forecast);
 }
 
@@ -372,7 +395,7 @@ function render(): void {
 
 /** The example needs no button: its position is part of the page, not the reader's. */
 function askExample(d: Data): void {
-  if (d.own || d.today || !d.example) return;
+  if (d.own || d.quick || d.today || !d.example) return;
   d.asking = true;
   render();
   askToday(d)
@@ -394,10 +417,22 @@ function todaySection(d: Data): HTMLElement {
   const section = el("section", "", "today");
   const date = new Date().toLocaleDateString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", timeZone: "America/Santiago" });
   section.append(el("h2", tr("todayIs", { d: date })));
+  const mine = d.own || d.quick !== undefined;
+  const ask = (saved: Quick | null) =>
+    quickForm(lang, d.comunas!, saved, async (q) => {
+      write("quick", JSON.stringify(q));
+      write(`plot:${scene.id}`, null);
+      await useQuick(d, q).catch(() => {});
+      await askToday(d);
+      render();
+      app.querySelector<HTMLElement>(".card")?.scrollIntoView();
+    });
+  // The short way comes first: it is what someone standing in the orchard needs.
+  if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
     const verdict = el("p", tr("noFrostToday"), "soft");
     if (d.today) {
-      const box = card(verdict, d.today.water, d.today.water.day, undefined, d.own ? "today" : "exampleToday");
+      const box = card(verdict, d.today.water, d.today.water.day, undefined, mine ? "today" : "exampleToday");
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
       section.append(box);
@@ -406,7 +441,7 @@ function todaySection(d: Data): HTMLElement {
       box.append(verdict);
       if (d.expired) box.append(el("p", tr("expired")));
       box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
-      if (!d.own && !d.asking) {
+      if (!mine && !d.asking) {
         const again = el("button", tr("askToday"));
         again.type = "button";
         again.addEventListener("click", () => askExample(d));
@@ -414,11 +449,29 @@ function todaySection(d: Data): HTMLElement {
       }
       section.append(box);
     }
-    if (d.own) section.append(todayForm(d));
+    if (mine) section.append(todayForm(d));
+  }
+  if (d.quick && d.comunas) {
+    const change = el("details");
+    change.append(el("summary", tr("changeAnswers")), ask(d.quick));
+    const forget = el("button", tr("forgetAnswers"));
+    forget.type = "button";
+    forget.addEventListener("click", () => {
+      write("quick", null);
+      write(forecastKey(d), null);
+      useExample(d)
+        .catch(() => {})
+        .then(() => {
+          render();
+          askExample(d);
+        });
+    });
+    section.append(change, forget);
   }
   draft ??= newDraft(scene);
   const steps = wizard(lang, scene, dem, draft, (plot) => {
     write(`plot:${scene.id}`, JSON.stringify(plot));
+    write("quick", null);
     usePlot(d, plot)
       .then(() => askToday(d))
       // Without signal the card says it lacks the forecast, and the form asks again.
@@ -473,6 +526,13 @@ function footer(scene: Scene): HTMLElement[] {
     li.append(a, ` (${licence}, ${s.fetched})`);
     list.append(li);
   }
+  if (data?.comunas) {
+    const li = el("li", `${t(lang, "comuna")}: `);
+    const a = el("a", "GeoNames");
+    a.href = "https://www.geonames.org/";
+    li.append(a, " (CC BY 4.0, 2026-12-29)");
+    list.append(li);
+  }
   const f = el("footer");
   f.append(el("strong", t(lang, "sources")), list);
   if (scene.sources.some((x) => x.name.startsWith("Copernicus DEM"))) {
@@ -511,9 +571,9 @@ function todayForm(d: Data): HTMLElement {
     e.preventDefault();
     ask.disabled = true;
     failed.textContent = tr("asking");
-    const plot = d.plot!;
+    const plot = (d.plot ?? d.quick)!;
     plot.irrigation = { ...plot.irrigation, days_since_irrigation: days.valueAsNumber, rain_mm: rain.valueAsNumber };
-    write(`plot:${d.scene.id}`, JSON.stringify(plot));
+    write(d.quick ? "quick" : `plot:${d.scene.id}`, JSON.stringify(plot));
     try {
       await askToday(d);
       render();
@@ -554,35 +614,38 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   const box = el("section", "", "card");
   box.append(verdict);
   if (w) {
-    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${tr(kind === "today" ? "yourExample" : "example")}`, "soft"));
+    box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick?.comuna[0] ?? tr("yourExample")) : tr("example")}`, "soft"));
     const short = tooSmall(lang, w);
+    const order = instruction(lang, w);
     if (short) {
       box.append(el("p", short, "verdict frost"));
-    } else if (w.minutes) {
+    } else if (order) {
       const p = el("p", "", "minutes");
-      const run = duration(w.minutes);
-      const unit = w.partial ? `${tr(run.unit)} ${tr("onlyToday")}` : tr(run.unit);
-      p.append(el("span", run.text.replace(/\./g, lang === "es" ? "," : "."), "big"), " ", el("span", unit));
+      p.append(el("span", tr(order.runs > 1 ? "runs" : "run", { n: order.runs }), "lead"), " ", el("span", order.figure, "big"), " ", el("span", order.unit));
       box.append(p);
-      const advice = rangeAdvice(lang, w);
-      if (advice) box.append(el("p", advice));
+      const times = startTimes(w.pulses, w.minutes!.mid / w.pulses).map(clock);
+      box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
+      // How far off the figure may be, as measured; nothing is said while it is not measured.
+      if (w.error_pct !== undefined) box.append(el("p", tr("mayErr", { p: w.error_pct })));
+    } else if (w.pulses === 0) {
+      box.append(el("p", tr("nothingToday"), "verdict"));
     } else {
       box.append(el("p", tr("noSystem"), "verdict"));
     }
     const s = w.setup;
     const system = w.system ? tr(`system_${w.system}` as Key) : "";
-    if (system && s.mm_per_hour !== null) box.append(el("p", tr("setup_rate", { s: system, r: num(lang, s.mm_per_hour) })));
+    const q = kind === "today" ? data?.quick : undefined;
+    if (q) {
+      const v = { n: q.drippers, q: num(lang, q.litres), p: num(lang, q.plant_m), r: num(lang, q.row_m) };
+      box.append(el("p", tr("setup_plants", v)), el("p", tr("seatForecast", { c: q.comuna[0] }), "soft"));
+    } else if (system && s.mm_per_hour !== null) box.append(el("p", tr("setup_rate", { s: system, r: num(lang, s.mm_per_hour) })));
     else if (system && s.litres_per_hour !== null && s.emitter_spacing_m !== null && s.line_spacing_m !== null) {
       const v = { s: system, q: num(lang, s.litres_per_hour, 0), e: num(lang, s.emitter_spacing_m, 2), l: num(lang, s.line_spacing_m) };
       box.append(el("p", tr("setup_emitters", v)));
     }
-    box.append(el("p", tr("setup_since", { d: s.days_since_irrigation })));
-    if (w.fits && w.gross_mm) box.append(el("p", tr("mm", { v: `${num(lang, w.gross_mm.low)}–${num(lang, w.gross_mm.high)}` })));
+    box.append(el("p", s.days_since_irrigation === 1 ? tr("setup_yesterday") : tr("setup_since", { d: s.days_since_irrigation })));
+    if (w.fits && w.gross_mm) box.append(el("p", tr("mm", { v: num(lang, w.gross_mm.mid) })));
     for (const line of turnsText(lang, w)) box.append(el("p", line));
-    if (w.fits && w.minutes && w.pulses > 0) {
-      const times = startTimes(w.pulses, w.minutes.high / w.pulses).map(clock);
-      box.append(el("p", tr(times.length > 1 ? "startMany" : "startOne", { t: times.join(" · ") }), "start"));
-    }
     // Only the farmer's own parcel has a form to ask again with.
     if (kind === "today" && w.fits && w.partial) box.append(el("p", tr("askTomorrow")));
     if (w.missing.length) {

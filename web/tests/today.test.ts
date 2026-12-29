@@ -9,8 +9,11 @@ test("the position leaves the phone rounded", () => {
 });
 
 test("a forecast value that is missing stays missing", () => {
-  const raw = { daily: { time: ["2026-12-28"], temperature_2m_min: [14.4], temperature_2m_max: [29.1], dew_point_2m_mean: [null] } };
-  const { date, day } = todayDay(raw, -30.6, 280);
+  const raw = {
+    daily_units: { temperature_2m_min: "°C", temperature_2m_max: "°C" },
+    daily: { time: ["2026-12-28"], temperature_2m_min: [14.4], temperature_2m_max: [29.1], dew_point_2m_mean: [null] },
+  };
+  const { date, day } = todayDay(raw, -30.6, 280, new Date("2026-12-28T15:00:00Z"));
   assert.equal(date, "2026-12-28");
   // 2026 is not a leap year: 28 December is day 362.
   assert.equal(day.day_of_year, 362);
@@ -27,6 +30,6 @@ test("a saved forecast expires with its day in Chile", () => {
 });
 
 test("without temperatures there is no estimate", () => {
-  assert.throws(() => todayDay({ daily: { time: ["2026-12-28"] } }, 0, 0), /temperatures/);
+  assert.throws(() => todayDay({ daily: { time: ["2026-12-28"] } }, 0, 0, new Date("2026-12-28T15:00:00Z")), /temperatures/);
   assert.throws(() => todayDay({}, 0, 0), /date/);
 });

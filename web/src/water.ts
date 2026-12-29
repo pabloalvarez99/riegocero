@@ -37,6 +37,8 @@ export interface Irrigation {
   net_mm: number;
   efficiency: number | null;
   short_mm: number;
+  /** By how much the figure may be off, either way, as measured; absent until it is. */
+  error_pct?: number;
   missing: string[];
 }
 

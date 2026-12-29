@@ -3,35 +3,30 @@
 import type { Lang } from "./i18n.ts";
 import { duration, type Irrigation } from "./water.ts";
 
-function span(lang: Lang, w: Irrigation, parts: number): string | null {
+function amount(lang: Lang, w: Irrigation, parts: number): { figure: string; unit: string } | null {
   if (!w.minutes) return null;
-  const run = duration({ low: w.minutes.low / parts, mid: w.minutes.mid / parts, high: w.minutes.high / parts });
+  // One figure to follow, the middle one; how far off it may be is said apart.
+  const m = w.minutes.mid / parts;
+  const run = duration({ low: m, mid: m, high: m });
   const text = lang === "es" ? run.text.replace(/\./g, ",") : run.text;
   const unit = run.unit === "hours" ? (lang === "es" ? "horas" : "hours") : lang === "es" ? "minutos" : "minutes";
-  return `${text} ${unit}`;
+  return { figure: text, unit };
 }
 
 /** Instead of a figure, when today's water does not fit in the hours of a day. */
 export function tooSmall(lang: Lang, w: Irrigation): string | null {
   if (w.fits || !w.minutes) return null;
-  const need = Math.ceil(w.minutes.high / 60);
+  const need = Math.ceil(w.minutes.mid / 60);
   const lack = need - 24;
   return lang === "es"
-    ? `Con este equipo no alcanza. Reponer lo que la planta gasta hoy puede tomar ${need} horas y el día tiene 24: faltan hasta ${lack}. La planta puede quedar con sed. Qué puedes hacer: poner más goteros o más caudal por planta, o preguntar a tu asesor de riego.`
-    : `This system cannot keep up. Replacing what the crop uses today may take ${need} hours and a day has 24: up to ${lack} short. The crop may go thirsty. What you can do: add emitters or flow per plant, or ask your irrigation adviser.`;
+    ? `Con este equipo no alcanza. Reponer lo que la planta gasta hoy toma ${need} horas y el día tiene 24: faltan ${lack}. La planta puede quedar con sed. Qué puedes hacer: poner más goteros o más caudal por planta, o preguntar a tu asesor de riego.`
+    : `This system cannot keep up. Replacing what the crop uses today takes ${need} hours and a day has 24: ${lack} short. The crop may go thirsty. What you can do: add emitters or flow per plant, or ask your irrigation adviser.`;
 }
 
-/** Where to start within the range, with how far the high end is from the middle. */
-export function rangeAdvice(lang: Lang, w: Irrigation): string | null {
-  const m = w.minutes;
-  if (!w.fits || !m || m.mid <= 0) return null;
-  const more = Math.round((m.high / m.mid - 1) * 20) * 5;
-  const mid = span(lang, { ...w, minutes: { low: m.mid, mid: m.mid, high: m.mid } }, 1);
-  const high = span(lang, { ...w, minutes: { low: m.high, mid: m.high, high: m.high } }, 1);
-  if (more < 5 || mid === high) return null;
-  return lang === "es"
-    ? `Parte por el valor del medio: ${mid}. El extremo alto, ${high}, es cerca de un ${more} % más, por si tu equipo reparte peor o la planta gasta más.`
-    : `Start with the middle value: ${mid}. The high end, ${high}, is about ${more} % more, in case your system spreads worse or the crop uses more.`;
+/** The one instruction: how many runs today and how long each. */
+export function instruction(lang: Lang, w: Irrigation): { runs: number; figure: string; unit: string } | null {
+  if (!w.fits || !w.minutes || w.pulses < 1) return null;
+  return { runs: w.pulses, ...amount(lang, w, w.pulses)! };
 }
 
 /** Sentences for the card; empty when the water can go in at once. */
@@ -41,11 +36,7 @@ export function turnsText(lang: Lang, w: Irrigation): string[] {
   // Advice on following a figure makes no sense when there is none to follow.
   if (!w.fits) return out;
   if (w.pulses > 1) {
-    const each = span(lang, w, w.pulses);
-    const of = each ? (es ? ` de ${each} cada uno` : ` of ${each} each`) : "";
-    out.push(es
-      ? `Ponlo hoy en ${w.pulses} pulsos${of}, repartidos en el día. Todo de una vez se iría hacia abajo.`
-      : `Put it on today in ${w.pulses} pulses${of}, spread over the day. All at once it would drain away.`);
+    out.push(es ? "Repartidos en el día: todo de una vez se iría hacia abajo." : "Spread over the day: all at once it would drain away.");
   }
   if (w.partial) {
     out.push(es

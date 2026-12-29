@@ -82,6 +82,8 @@ header { padding-top: max(0.75rem, env(safe-area-inset-top)); padding-bottom: 0.
 .account { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 0.75rem; }
 .account dt { font-weight: 400; }
 .account dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quick button { width: 100%; font-weight: 700; }
+.minutes .lead { display: block; font-size: 1.25rem; font-weight: 700; }
 .field { margin: 0.75rem 0; }
 .field label { display: block; font-weight: 700; }
 select, input[type="number"] { font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 2px; min-height: 2.75rem; width: 100%; max-width: 24rem; padding: 0 0.5rem; }

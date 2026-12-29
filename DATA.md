@@ -48,6 +48,13 @@ The three outcomes in the page's hand test (`web/src/handfeel.ts`) follow the "t
 procedure of S. J. Thien (J. Agronomic Education 8, 1979), as taught by USDA NRCS. The words and
 drawings are our own; no data file is redistributed.
 
+## Comunas
+
+`web/public/data/comunas.json`: the 345 mainland and island comunas of Chile (the Antarctic one
+is left out) with the position and height of their main town, written by `scripts/make_comunas.py`
+from the GeoNames dump of 2026-12-29 (https://download.geonames.org/export/dump/), CC BY 4.0,
+redistributable with attribution. The page credits it.
+
 ## What was found
 
 - **Stations.** CEAZA-Met covers the Coquimbo region with hourly temperature, humidity, wind,

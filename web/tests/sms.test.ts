@@ -16,7 +16,7 @@ test("the message fits in one SMS and keeps the caveats", () => {
     assert.match(text, /^[A-Za-z0-9 \n\/:.,()\-ñÑé?]*$/, text);
     assert.ok(text.length <= 160, `${text.length}: ${text}`);
     assert.match(text, /04:20/);
-    assert.match(text, /18-27 min/);
+    assert.match(text, /22 min/);
     assert.match(text, lang === "es" ? /No es un aviso/ : /Not a warning/);
     // Forwarded, it must still read as an example from a past night.
     assert.match(text, lang === "es" ? /ejemplo, noche del 01\/07/ : /example, night of 01\/07/);

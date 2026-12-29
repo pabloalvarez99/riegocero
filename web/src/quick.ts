@@ -1,0 +1,185 @@
+// A figure without drawing anything: comuna, crop, and the drippers on each plant.
+import type { WaterRequest } from "./engine.ts";
+import { cropName, t, type Key, type Lang } from "./i18n.ts";
+
+/** Name, region, latitude, longitude and height of the comuna's seat. */
+export type Comuna = [string, string, number, number, number];
+
+export interface Quick {
+  comuna: Comuna;
+  /** What the farmer answered about each plant. */
+  drippers: number;
+  litres: number;
+  plant_m: number;
+  row_m: number;
+  irrigation: WaterRequest["irrigation"];
+}
+
+export const CROPS = ["table_grape", "wine_grape", "avocado", "citrus", "olive", "walnut", "almond", "cherry", "peach", "alfalfa"];
+const STAGES = ["initial", "development", "mid", "late"];
+
+export interface Answers {
+  crop: string;
+  stage: string;
+  drippers: number;
+  litres: number;
+  plant_m: number;
+  row_m: number;
+}
+
+/**
+ * The engine takes drippers along a line: several on a plant are the same water as one every
+ * `plant_m / drippers` metres. It is assumed watered yesterday and without rain, and the soil
+ * unknown, which the card says.
+ */
+export function quickPlot(comuna: Comuna, a: Answers): Quick {
+  return {
+    comuna,
+    drippers: a.drippers,
+    litres: a.litres,
+    plant_m: a.plant_m,
+    row_m: a.row_m,
+    irrigation: {
+      crop: a.crop,
+      stage: a.stage,
+      system: "drip",
+      litres_per_hour: a.litres,
+      emitter_spacing_m: a.plant_m / a.drippers,
+      line_spacing_m: a.row_m,
+      mm_per_hour: null,
+      soil: null,
+      days_since_irrigation: 1,
+      rain_mm: 0,
+    },
+  };
+}
+
+/** What was saved, or null when it cannot be used. */
+export function readQuick(text: string | null): Quick | null {
+  try {
+    const q = JSON.parse(text ?? "null") as Quick | null;
+    const numbers = q && [q.drippers, q.litres, q.plant_m, q.row_m, q.comuna[2], q.comuna[3], q.comuna[4]];
+    return numbers?.every((v) => Number.isFinite(v)) && typeof q!.irrigation.crop === "string" ? q : null;
+  } catch {
+    return null;
+  }
+}
+
+const TEXT = {
+  es: {
+    title: "Tu cifra de hoy",
+    lead: "Sin dibujar nada. Tus respuestas quedan en este teléfono; a Open-Meteo solo va la ubicación de tu comuna, redondeada.",
+    comuna: "Comuna",
+    drippers: "Goteros por planta",
+    litres: "Litros por hora de cada gotero",
+    plant: "Metros entre plantas",
+    row: "Metros entre hileras",
+    submit: "Calcular cuánto regar",
+    choose: "Elige…",
+    asking: "Calculando…",
+    failed: "No pudimos traer el pronóstico o calcular. Revisa la señal y los números, e intenta de nuevo.",
+  },
+  en: {
+    title: "Your figure for today",
+    lead: "Nothing to draw. Your answers stay on this phone; Open-Meteo only gets your comuna's position, rounded.",
+    comuna: "Comuna",
+    drippers: "Drippers per plant",
+    litres: "Litres per hour of each dripper",
+    plant: "Metres between plants",
+    row: "Metres between rows",
+    submit: "Work out how much to water",
+    choose: "Choose…",
+    asking: "Working it out…",
+    failed: "We could not get the forecast or compute. Check your signal and the numbers, and try again.",
+  },
+};
+
+/** `done` computes and shows the figure; if it fails the form says so and stays. */
+export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, done: (q: Quick) => Promise<void>): HTMLElement {
+  const words = TEXT[lang];
+  const f = document.createElement("form");
+  f.className = "quick";
+  const head = document.createElement("h3");
+  head.textContent = words.title;
+  const lead = document.createElement("p");
+  lead.className = "soft";
+  lead.textContent = words.lead;
+  f.append(head, lead);
+
+  const field = <C extends HTMLInputElement | HTMLSelectElement>(name: string, label: string, control: C): C => {
+    control.id = `quick-${name}`;
+    control.required = true;
+    const l = document.createElement("label");
+    l.htmlFor = control.id;
+    l.textContent = label;
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.append(l, control);
+    f.append(wrap);
+    return control;
+  };
+  const option = (value: string, text: string) => new Option(text, value);
+
+  const comuna = field("comuna", words.comuna, document.createElement("select"));
+  comuna.append(option("", words.choose));
+  let group: HTMLOptGroupElement | null = null;
+  comunas.forEach(([name, region], i) => {
+    if (group?.label !== region) {
+      group = document.createElement("optgroup");
+      group.label = region;
+      comuna.append(group);
+    }
+    group.append(option(String(i), name));
+  });
+  const select = (name: string, label: string, options: [string, string][]) => {
+    const s = field(name, label, document.createElement("select"));
+    s.append(option("", words.choose), ...options.map(([v, x]) => option(v, x)));
+    return s;
+  };
+  const crop = select("crop", t(lang, "crop"), CROPS.map((id) => [id, cropName(lang, id)]));
+  const stage = select("stage", t(lang, "stage"), STAGES.map((id) => [id, t(lang, `stage_${id}` as Key)]));
+  const number = (name: string, label: string, min: number, max: number, step: string) => {
+    const i = field(name, label, document.createElement("input"));
+    Object.assign(i, { type: "number", inputMode: "decimal", min: String(min), max: String(max), step });
+    return i;
+  };
+  const drippers = number("drippers", words.drippers, 1, 40, "1");
+  const litres = number("litres", words.litres, 0.5, 100, "any");
+  const plant = number("plant", words.plant, 0.1, 15, "any");
+  const row = number("row", words.row, 0.3, 15, "any");
+
+  if (saved) {
+    comuna.value = String(comunas.findIndex((c) => c[0] === saved.comuna[0] && c[1] === saved.comuna[1]));
+    crop.value = saved.irrigation.crop;
+    stage.value = saved.irrigation.stage;
+    drippers.value = String(saved.drippers);
+    litres.value = String(saved.litres);
+    plant.value = String(saved.plant_m);
+    row.value = String(saved.row_m);
+  }
+
+  const submit = document.createElement("button");
+  submit.type = "submit";
+  submit.textContent = words.submit;
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  f.append(submit, status);
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    status.textContent = words.asking;
+    const q = quickPlot(comunas[Number(comuna.value)]!, {
+      crop: crop.value,
+      stage: stage.value,
+      drippers: drippers.valueAsNumber,
+      litres: litres.valueAsNumber,
+      plant_m: plant.valueAsNumber,
+      row_m: row.valueAsNumber,
+    });
+    done(q).catch(() => {
+      status.textContent = words.failed;
+      submit.disabled = false;
+    });
+  });
+  return f;
+}

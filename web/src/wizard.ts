@@ -1,12 +1,12 @@
 // "Draw your parcel" in three steps: outline, crop, irrigation.
 import { handTest } from "./handfeel.ts";
+import { CROPS } from "./quick.ts";
 import { shade } from "./draw.ts";
 import { cropName, num, t, type Key, type Lang } from "./i18n.ts";
 import { areaHa, type Plot, type Point } from "./plot.ts";
 import type { Scene } from "./scene.ts";
 import { ATTRIBUTION, drawTiles } from "./tiles.ts";
 
-const CROPS = ["table_grape", "wine_grape", "avocado", "citrus", "olive", "walnut", "almond", "cherry", "peach", "alfalfa"];
 const STAGES = ["initial", "development", "mid", "late"];
 const SYSTEMS = ["drip", "micro", "sprinkler", "furrow"];
 const SOILS = ["sand", "loamy_sand", "sandy_loam", "loam", "silt_loam", "clay_loam", "clay"];

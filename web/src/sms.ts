@@ -19,11 +19,12 @@ export function cardText(lang: Lang, night: string, frost: string | null | undef
     // A system that cannot keep up gets no figure to follow.
     if (!w.fits) amount = "";
     else if (w.minutes) {
-      const run = duration(w.minutes);
+      const m = w.minutes.mid;
+      const run = duration({ low: m, mid: m, high: m });
       const text = lang === "es" ? run.text.replace(/\./g, ",") : run.text;
       amount = `${text.replace("–", "-")} ${run.unit === "hours" ? "h" : "min"}`;
     } else if (w.gross_mm) {
-      amount = `${num(lang, w.gross_mm.low)}-${num(lang, w.gross_mm.high)} mm`;
+      amount = `${num(lang, w.gross_mm.mid)} mm`;
     }
     if (amount !== null) {
       const what = [cropName(lang, w.crop), w.system ? t(lang, `system_${w.system}` as Key).toLowerCase() : ""];
