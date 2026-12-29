@@ -119,7 +119,17 @@ not the truth. Its error in these valleys has not been measured.
 
 ## Soil moisture check (every card)
 
-`web/src/soilcheck.ts`: the two outcomes are a cut-down reading of "Estimating Soil Moisture by Feel
-and Appearance", USDA NRCS, as reproduced by University of Minnesota Extension
-(https://extension.umn.edu/irrigation/estimating-soil-moisture-feel-and-appearance-method), consulted
-2026-12-29. Wording and drawings are ours; no text or image is copied.
+`web/src/soilcheck.ts`, from "Estimating Soil Moisture by Feel and Appearance", USDA NRCS, revised
+8/01, copy at Texas A&M AgriLife
+(https://nutrientmanagement.tamu.edu/wp-content/uploads/sites/25/legacy-files/content/tools/estimatingsoilmoisture.pdf),
+read 2026-12-29. Wording and drawings are ours; no image is copied.
+
+| Texture group in the table | 25-50 % available (time to irrigate) | What the card asks before "it has water" (row) |
+|---|---|---|
+| Fine sand, loamy fine sand | very weak ball | wet outline of the ball on the palm (100 %) |
+| Sandy loam, fine sandy loam | weak ball, no water staining | firm ball, wet outline on the hand (75-100 %) |
+| Sandy clay loam, loam, silt loam | weak ball, rough, no staining | firm ball, soil-water coating, ribbon (75-100 %) |
+| Clay, clay loam, silty clay loam | weak ball, no water stains | firm ball, medium to heavy coating, ribbons easily (75-100 %) |
+
+The table's "fine sand" stands here for any sand. The 50-75 % row is read as time to water too,
+which errs towards more water.
