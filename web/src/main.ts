@@ -2,6 +2,7 @@ import "./style.css";
 import { drawPlan, drawSide, sample } from "./draw.ts";
 import { compass, num, t, type Key, type Lang } from "./i18n.ts";
 import { clock, frostFrom, nearestObs, type NightResult, type Scene } from "./scene.ts";
+import { cardText } from "./sms.ts";
 import { bestTransect } from "./transect.ts";
 import { rangeText, type Irrigation } from "./water.ts";
 
@@ -67,7 +68,7 @@ function render(): void {
   app.append(el("p", `${tr("night")} ${day(scene.night)} · ${scene.name}`, "soft"));
   const from = frostFrom(result, ALERT);
   const verdict = el("p", from === null ? tr("noRisk") : tr("risk", { t: clock(from) }), from === null ? "verdict" : "verdict frost");
-  app.append(card(verdict, water, scene.night), el("h2", tr("theNight")));
+  app.append(card(verdict, water, scene.night, from === null ? null : clock(from)), el("h2", tr("theNight")));
 
   const reading = el("div", "", "reading");
   const big = el("p", "", "big");
@@ -207,7 +208,7 @@ function render(): void {
 }
 
 /** The one thing to read, and the one thing that prints: frost hour and watering minutes. */
-function card(verdict: HTMLElement, w: Irrigation | null, night: string): HTMLElement {
+function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
@@ -231,7 +232,17 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string): HTMLEl
   const print = el("button", tr("print"));
   print.type = "button";
   print.addEventListener("click", () => window.print());
-  box.append(print);
+  const copy = el("button", tr("copy"));
+  copy.type = "button";
+  copy.addEventListener("click", () => {
+    const text = cardText(lang, night, frost, w);
+    // Where the clipboard is refused, the text is shown to be copied by hand.
+    navigator.clipboard.writeText(text).then(
+      () => (copy.textContent = tr("copied")),
+      () => copy.replaceWith(el("pre", text)),
+    );
+  });
+  box.append(print, " ", copy);
   return box;
 }
 
