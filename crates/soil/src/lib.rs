@@ -348,16 +348,11 @@ impl Column {
                 }
             }
             if change < TOLERANCE {
-                // Fluxes and storage of the accepted state balance to the tolerance.
-                let gained: f64 = (0..n)
-                    .map(|i| (self.curve.content(head[i]) - old[i]) * dz / dt)
-                    .sum();
+                // Both boundary fluxes come from Darcy's law on the accepted state, so the
+                // water balance is a result of the solution and not an identity.
                 let uptake: f64 = sink.iter().sum::<f64>() * dz;
                 let outflow = below_last(&head);
-                let inflow = match top {
-                    Top::Flux(q) => q,
-                    Top::Head(_) => gained + outflow + uptake,
-                };
+                let inflow = above(0, &head);
                 return Some(Solved {
                     head,
                     inflow,
