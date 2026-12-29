@@ -50,6 +50,14 @@ export function turnsText(lang: Lang, w: Irrigation): string[] {
   return out;
 }
 
+/** What the page says instead of a figure when `days` cards to water went unanswered. */
+export function unconfirmed(lang: Lang, days: number): string | null {
+  if (days < 1) return null;
+  return lang === "es"
+    ? "No contestaste si regaste lo que decía la tarjeta, así que no damos una cifra sin saberlo. Si no regaste, revisa la tierra hoy."
+    : "You have not answered whether you watered what the card said, so we give no figure without knowing. If you did not water, check the soil today.";
+}
+
 /** The same in the few characters a text message has. */
 export function turnsShort(lang: Lang, w: Irrigation): string {
   const es = lang === "es";

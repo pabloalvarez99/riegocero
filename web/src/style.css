@@ -120,4 +120,8 @@ footer { margin-top: 2rem; border-top: 3px double var(--ink); padding-top: 0.5re
 .soil-check { border: 2px solid currentColor; padding: 0 0.75rem; margin: 1rem 0; }
 .soil-check figure { display: flex; align-items: center; gap: 0.75rem; margin: 0.5rem 0; }
 .soil-check svg { flex: none; width: 4.5rem; fill: currentColor; }
+.ask { font-weight: 700; }
+.ask-days { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ask-days button { flex: 1 1 6rem; min-height: 3rem; }
+.ask-days button[aria-pressed="true"] { outline: 3px solid currentColor; }
 .soil-check figcaption { color: inherit; font-size: 1rem; }

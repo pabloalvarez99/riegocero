@@ -107,12 +107,33 @@
     "en": "Your soil and your system can add more error"
   },
   {
+    "id": "wait-today",
+    "why": "a figure that is tomorrow's must not be followed today",
+    "scenes": [
+      "wait"
+    ],
+    "es": "hoy no riegues",
+    "en": "do not water today",
+    "before": ".today .minutes"
+  },
+  {
+    "id": "wait-unless-rain",
+    "why": "the wait ends if the rain does not come",
+    "scenes": [
+      "wait"
+    ],
+    "es": "Si mañana no llovió",
+    "en": "If it has not rained by tomorrow",
+    "before": ".today .minutes"
+  },
+  {
     "id": "check-the-soil",
     "why": "what saves the plant when the figure is wrong",
     "scenes": [
       "example",
       "quick",
       "too-small",
+      "wait",
       "blocked"
     ],
     "es": "Revisa la humedad de la tierra",
@@ -125,10 +146,40 @@
       "example",
       "quick",
       "too-small",
+      "wait",
       "blocked"
     ],
     "es": "toca regar, diga lo que diga la cifra",
     "en": "time to water, whatever the figure says"
+  },
+  {
+    "id": "unanswered-check-the-soil",
+    "why": "no figure rests on an answer that never came",
+    "scenes": [
+      "unanswered"
+    ],
+    "es": "Si no regaste, revisa la tierra hoy",
+    "en": "If you did not water, check the soil today",
+    "before": ".ask-days"
+  },
+  {
+    "id": "gap-asks-first",
+    "why": "days nobody told us about are not charged without asking",
+    "scenes": [
+      "gap"
+    ],
+    "es": "No cargamos atraso sin preguntar",
+    "en": "We charge no shortfall without asking",
+    "before": "#today-days"
+  },
+  {
+    "id": "no-past-weather",
+    "why": "a figure that corrects nothing must say so",
+    "scenes": [
+      "quick"
+    ],
+    "es": "No tenemos el clima real de los días pasados",
+    "en": "We do not have the real weather of the past days"
   },
   {
     "id": "moist-only-if",

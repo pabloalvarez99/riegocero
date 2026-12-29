@@ -16,7 +16,7 @@ const SOILS = ["sand", "loamy_sand", "sandy_loam", "loam", "silt_loam", "clay_lo
 
 /** The `day` and `irrigation` objects of scene.json. */
 export interface WaterRequest {
-  day: Partial<Record<(typeof DAY)[number], number | null>>;
+  day: Partial<Record<(typeof DAY)[number] | "rain_forecast_mm" | "rain_chance_pct", number | null>>;
   irrigation: {
     crop: string;
     stage: string;
@@ -28,6 +28,10 @@ export interface WaterRequest {
     soil: string | null;
     days_since_irrigation: number;
     rain_mm: number;
+    /** From the record on the phone (`ledger.ts`): mm left short before today, and
+     * the crop's real use of the last days, mm per day. */
+    owed_mm?: number | null;
+    recent_etc_mm?: number | null;
   };
 }
 
@@ -66,6 +70,10 @@ export function waterInput({ day, irrigation: r }: WaterRequest): number[] {
     code(SOILS, r.soil, "soil"),
     r.days_since_irrigation,
     r.rain_mm,
+    n(day.rain_forecast_mm),
+    n(day.rain_chance_pct),
+    n(r.owed_mm),
+    n(r.recent_etc_mm),
   ];
 }
 
@@ -91,7 +99,7 @@ export async function load(wasm: BufferSource) {
       const name = new TextEncoder().encode(crop);
       const nIn = input.length;
       const nName = Math.max(1, Math.ceil(name.length / 8));
-      const nOut = 18;
+      const nOut = 20;
       const inPtr = x.rc_alloc(nIn);
       const namePtr = x.rc_alloc(nName);
       const outPtr = x.rc_alloc(nOut);
@@ -136,6 +144,8 @@ export function irrigation(out: number[], day: string, req: WaterRequest): Irrig
     efficiency: Number.isNaN(out[15]!) ? null : out[15]!,
     short_mm: out[16]!,
     error_pct: out[17]!,
+    wait: out[18] === 1,
+    falls_short: out[19] === 1,
     missing: MISSING.filter((_, b) => out[9]! & (1 << b)),
   };
 }

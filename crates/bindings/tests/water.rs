@@ -5,7 +5,7 @@ const N: f64 = f64::NAN;
 /// The request that `web/tests/wasm.test.ts` also makes.
 const INPUT: [f64; WATER_IN] = [
     -30.6, 250.0, 10.0, 12.0, 29.0, 11.0, N, N, 2.0, 2.0, N, 2.0, 0.0, 4.0, 1.0, 3.0, N, N, 2.0,
-    0.0,
+    0.0, N, N, N, N,
 ];
 
 #[test]

@@ -26,9 +26,9 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 /** A forecast for today, so that the test needs no network and always has figures. */
-function forecast() {
+function forecast(rain) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
-  const values = { temperature_2m_min: [14, "°C"], temperature_2m_max: [29, "°C"], dew_point_2m_mean: [12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"] };
+  const values = { temperature_2m_min: [rain ? 8 : 14, "°C"], temperature_2m_max: [rain ? 20 : 29, "°C"], dew_point_2m_mean: [rain ? 6 : 12, "°C"], wind_speed_10m_mean: [2, "m/s"], shortwave_radiation_sum: [30, "MJ/m²"], precipitation_sum: [rain ? 60 : 0, "mm"], precipitation_probability_max: [rain ? 100 : 0, "%"] };
   const answer = { daily_units: {}, daily: { time: [today] } };
   for (const [name, [v, unit]] of Object.entries(values)) {
     answer.daily[name] = [v];
@@ -43,6 +43,7 @@ const chrome = spawn(chromium, ["--headless=new", "--disable-gpu", "--ozone-plat
 const failures = [];
 let checked = 0;
 let current = "es";
+let raining = false;
 try {
   let port;
   for (let i = 0; i < 600 && !port; i++) {
@@ -71,7 +72,7 @@ try {
         requestId: m.params.requestId,
         responseCode: 200,
         responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
-        body: forecast(),
+        body: forecast(raining),
       });
     }
   };
@@ -81,7 +82,7 @@ try {
       if (await run(expression)) return;
       await wait(100);
     }
-    throw new Error(`the page never showed ${what}`);
+    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}`);
   };
   // Page.navigate answers before the new page is there; a marker tells the old one apart.
   const open = async () => {
@@ -96,6 +97,12 @@ try {
 
   const answers = (drippers, litres) =>
     `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='Ovalle').value);set('crop','citrus');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+  /** The reader's card to water, left unanswered and made `ago` days old. */
+  const dated = async (ago) => {
+    await scenes.quick();
+    await run(`(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));for(const e of l.log)e.date=new Date(Date.parse(e.date)-${ago}*86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify(l));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`);
+    await open();
+  };
   const scenes = {
     example: async () => {
       await until("!!document.querySelector('.today .minutes') && !!document.querySelector('.night-side')", "the example figure and night");
@@ -103,12 +110,28 @@ try {
     quick: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4));
-      await until("!!document.querySelector('.today .minutes') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the reader's figure");
+      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the reader's figure");
     },
     "too-small": async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(1, 2));
-      await until("!!document.querySelector('.today .card .frost')", "the card with no figure");
+      await until("!!localStorage.getItem('ledger:quick') && !!document.querySelector('.today .card .frost')", "the card with no figure");
+    },
+    wait: async () => {
+      await until("!!document.querySelector('#quick-comuna')", "the short form");
+      await run(answers(8, 4));
+      await until("!!document.querySelector('.today .minutes') && !!localStorage.getItem('ledger:quick') && document.querySelector('.today .card').textContent.includes('· Ovalle')", "the figure for tomorrow");
+    },
+    unanswered: async () => {
+      await dated(1);
+      await until("document.querySelectorAll('.ask-days button').length === 3", "the three answers");
+      if (await run("!!document.querySelector('.today .minutes')")) throw new Error("a figure over an unanswered card");
+      if (!(await run("document.querySelector('.ask-days').getBoundingClientRect().bottom < document.querySelector('.soil-check').getBoundingClientRect().top"))) throw new Error("the question is not under its warning");
+    },
+    gap: async () => {
+      await dated(5);
+      await until("!!document.querySelector('#today-days')", "the question about the days gone");
+      if (await run("!!document.querySelector('.today .minutes')")) throw new Error("a figure over days never told");
     },
     blocked: async () => {
       // Every access to storage throws, as with cookies blocked. The page must do the same things.
@@ -137,6 +160,7 @@ try {
       for (const [scene, reach] of Object.entries(scenes)) {
         await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
         await send("Page.bringToFront");
+        raining = scene.startsWith("wait");
         await open();
         await run(`localStorage.clear(); localStorage.setItem('lang', '${lang}')`);
         await open();

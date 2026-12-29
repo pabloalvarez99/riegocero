@@ -113,6 +113,17 @@ impl Soil {
 
 const DAY_MIN: f64 = 24.0 * 60.0;
 
+/// Below this chance a forecast rain is not waited for, percent. This and
+/// `RAIN_SHARE` are cautious choices of ours, not measurements. They decide
+/// only whether waiting is worth it: the crop's safety does not rest on them.
+const RAIN_CHANCE: f64 = 70.0;
+/// Share of the forecast rain that is counted on.
+const RAIN_SHARE: f64 = 0.5;
+/// Room kept for a hotter tomorrow: the two days must fit in the smallest store
+/// even if the crop's use rises by this factor, which also lowers the share of
+/// the soil water it can take without stress (table 22, note 2).
+const HOTTER: f64 = 1.5;
+
 /// How far the card's figure may be off, percent. PROVISIONAL. It covers one
 /// thing: ET0 from the day-ahead forecast against the station that day, 6235
 /// station days at six Limari stations, 2024 to 2026; 80 % of days fell between
@@ -133,6 +144,15 @@ pub struct Request {
     pub days_since_irrigation: u32,
     /// Rain since the last irrigation.
     pub rain_mm: f64,
+    /// Rain forecast for today, mm, and the chance of it, percent.
+    pub rain_forecast_mm: Option<f64>,
+    pub rain_chance_pct: Option<f64>,
+    /// What the root zone was left short of before today, mm, from a record of
+    /// past days' real weather and irrigation. With it,
+    /// `days_since_irrigation` is not used.
+    pub owed_mm: Option<f64>,
+    /// Crop use of the last days, mm per day, from the weather there really was.
+    pub recent_etc_mm: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -173,6 +193,12 @@ pub struct Plan {
     /// The demand added up to more than the root zone can have lost, and was cut
     /// to that (equation 86).
     pub capped: bool,
+    /// Rain is expected and the soil can stand a day without it: do nothing
+    /// today. The figures are then what to apply tomorrow if it did not rain.
+    pub wait: bool,
+    /// The real use of the last days is more than the system gives in 24 hours:
+    /// the figure is all it can do, and the crop goes short.
+    pub falls_short: bool,
     pub missing: Vec<Missing>,
 }
 
@@ -229,7 +255,7 @@ fn readily_available(crop: &Crop, soil: Option<Soil>, etc: f64) -> Range {
 
 /// Water to replace and how long to run the system.
 pub fn plan(request: &Request) -> Result<Plan, Error> {
-    let days = f64::from(request.days_since_irrigation);
+    let mut days = f64::from(request.days_since_irrigation);
     check("days_since_irrigation", days, 0.0, 60.0)?;
     check("rain_mm", request.rain_mm, 0.0, 2000.0)?;
     let reference = et0(&request.day)?;
@@ -247,19 +273,6 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     } else {
         0.0
     };
-    // The root zone cannot be short of more than it holds (equations 82 and 86).
-    let largest = request
-        .soil
-        .map_or(Soil::Clay.available().1, |s| s.available().1);
-    let total_mm = 1000.0 * largest * request.crop.root_m;
-    let capped = etc_mm.mid * days - rain > total_mm;
-    let short = |etc: f64| (etc * days - rain).clamp(0.0, total_mm);
-    let net_mm = Range {
-        low: short(etc_mm.low),
-        mid: short(etc_mm.mid),
-        high: short(etc_mm.high),
-    };
-
     let raw_mm = readily_available(request.crop, request.soil, etc_mm.mid);
     let (wet_low, wet_high) = request.system.map_or((1.0, 1.0), System::wetted);
     let store_mm = Range {
@@ -267,13 +280,101 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         mid: raw_mm.mid * (wet_low + wet_high) / 2.0,
         high: raw_mm.high * wet_high,
     };
+    // Wait for rain only if, should it fail, tomorrow's shortfall still fits in
+    // the smallest store: a forecast that misses must not leave the crop short.
+    let expected = match (request.rain_forecast_mm, request.rain_chance_pct) {
+        (Some(mm), Some(chance)) => {
+            check("rain_forecast_mm", mm, 0.0, 2000.0)?;
+            check("rain_chance_pct", chance, 0.0, 100.0)?;
+            if chance >= RAIN_CHANCE {
+                (RAIN_SHARE * mm - 0.2 * et0_mm.mid).max(0.0)
+            } else {
+                0.0
+            }
+        }
+        _ => 0.0,
+    };
+    // The record knows what was really used; the forecast counts only as far as
+    // it exceeds that by more than its own error.
+    let owed = request.owed_mm;
+    if let Some(mm) = owed {
+        check("owed_mm", mm, 0.0, 2000.0)?;
+    }
+    let demand = match (owed, request.recent_etc_mm) {
+        (Some(_), Some(recent)) => {
+            check("recent_etc_mm", recent, 0.0, 30.0)?;
+            recent.max(etc_mm.mid / (1.0 + ERROR_PCT / 100.0))
+        }
+        _ => etc_mm.mid,
+    };
+    // Days of demand the figure covers, and what was already owed.
+    let carried = owed.unwrap_or(0.0);
+    let held = if owed.is_some() { 1.0 } else { days };
+    let wait = expected >= demand
+        && HOTTER * demand * (held + 1.0) + carried - rain
+            <= readily_available(request.crop, request.soil, HOTTER * demand).low * wet_low;
+    if wait {
+        days += 1.0;
+    }
+    // The root zone cannot be short of more than it holds (equations 82 and 86).
+    let largest = request
+        .soil
+        .map_or(Soil::Clay.available().1, |s| s.available().1);
+    let total_mm = 1000.0 * largest * request.crop.root_m;
+    let held = if owed.is_some() {
+        if wait { 2.0 } else { 1.0 }
+    } else {
+        days
+    };
+    let each = |etc: f64| {
+        let used = if owed.is_some() { demand } else { etc };
+        used * held + carried - rain
+    };
+    let capped = each(etc_mm.mid) > total_mm;
+    let short = |etc: f64| each(etc).clamp(0.0, total_mm);
+    let net_mm = Range {
+        low: short(etc_mm.low),
+        mid: short(etc_mm.mid),
+        high: short(etc_mm.high),
+    };
     // A shortfall that does not fit cannot be made up at once, but today's use
-    // still has to go in, in as many pulses as the soil needs.
+    // still has to go in, in as many pulses as the soil needs. With a record,
+    // what is owed comes back a store at a time.
+    // With a record the crop's real use also says how much the soil can give up,
+    // so the pulses are sized with it.
+    let store_mm = if owed.is_some() {
+        let raw = readily_available(request.crop, request.soil, demand);
+        Range {
+            low: raw.low * wet_low,
+            mid: raw.mid * (wet_low + wet_high) / 2.0,
+            high: raw.high * wet_high,
+        }
+    } else {
+        store_mm
+    };
+    let rate = request.flow.map(Flow::mm_per_hour).transpose()?;
+    // Net water this system can put back in a day.
+    let a_day = rate
+        .zip(request.system)
+        .map(|(rate, system)| rate * 24.0 * system.efficiency().mid);
     let whole = net_mm.mid <= store_mm.low;
-    let today = if whole {
+    let today = if owed.is_some() {
+        // What is owed comes back in the same day, in pulses: up to the largest
+        // store on top of the day's use. A system the forecast says keeps up
+        // never runs past 24 hours, even when the real use turns out larger.
+        let mut now = net_mm.mid.min(demand + store_mm.high);
+        if let Some(most) = a_day.filter(|&d| etc_mm.mid <= d) {
+            now = now.min(most);
+        }
+        Range {
+            low: now,
+            mid: now,
+            high: now,
+        }
+    } else if whole {
         net_mm
     } else {
-        let use_today = etc_mm.mid.min(net_mm.mid);
+        let use_today = demand.min(net_mm.mid);
         Range {
             low: use_today,
             mid: use_today,
@@ -281,6 +382,7 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         }
     };
     let partial = net_mm.mid > today.mid;
+    let falls_short = owed.is_some() && a_day.is_some_and(|d| demand > d && today.mid <= d);
 
     // Every figure uses the central efficiency, the one the page states: a range
     // of efficiencies made the high end waste water and the low end starve. No
@@ -296,7 +398,6 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     if request.system.is_none() {
         missing.push(Missing::System);
     }
-    let rate = request.flow.map(Flow::mm_per_hour).transpose()?;
     if rate.is_none() {
         missing.push(Missing::Flow);
     }
@@ -307,7 +408,7 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
     });
     // "Cannot keep up" is said only when the central need is over a day; the
     // high end of a system that does keep up stops at 24 hours.
-    let fits = minutes.is_none_or(|m| m.mid <= DAY_MIN);
+    let fits = minutes.is_none_or(|m| m.mid <= DAY_MIN + 1e-6);
     let minutes = minutes.map(|m| Range {
         high: if fits { m.high.min(DAY_MIN) } else { m.high },
         ..m
@@ -340,6 +441,8 @@ pub fn plan(request: &Request) -> Result<Plan, Error> {
         partial,
         fits,
         capped,
+        wait,
+        falls_short,
         missing,
     })
 }

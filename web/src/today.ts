@@ -10,6 +10,8 @@ const FIELDS = [
   ["dew_point_2m_mean", "dew_c", "°C"],
   ["wind_speed_10m_mean", "wind_ms", "m/s"],
   ["shortwave_radiation_sum", "solar_mj_m2", "MJ/m²"],
+  ["precipitation_sum", "rain_forecast_mm", "mm"],
+  ["precipitation_probability_max", "rain_chance_pct", "%"],
 ] as const;
 
 export function forecastUrl(lat: number, lon: number): string {
@@ -20,6 +22,8 @@ export function forecastUrl(lat: number, lon: number): string {
     wind_speed_unit: "ms",
     timezone: "America/Santiago",
     forecast_days: "1",
+    // The weather there really was, to correct what was irrigated by forecast.
+    past_days: "14",
   });
   return `https://api.open-meteo.com/v1/forecast?${q}`;
 }
@@ -29,6 +33,8 @@ function dayOfYear(date: string): number {
 }
 
 export interface Forecast {
+  /** The days before, when the answer had them. */
+  past?: ReturnType<typeof pastWeather>;
   /** The day it is for, local to the parcel. */
   date: string;
   /** When it was asked, milliseconds since the epoch. */
@@ -69,4 +75,27 @@ export function todayDay(raw: unknown, latitude: number, elevation: number, now:
   }
   if (day.tmin_c === null || day.tmax_c === null) throw new Error("forecast: no temperatures");
   return { date, day };
+}
+
+/**
+ * The days before today in the same answer: the weather model's analysis of what there was,
+ * which is closer to the truth than the forecast and is not a station reading. A day without
+ * temperatures is left out.
+ */
+export function pastWeather(raw: unknown, latitude: number, elevation: number, now: Date = new Date()): { date: string; day: WaterRequest["day"]; rain_mm: number }[] {
+  const time = (raw as { daily?: { time?: unknown[] } } | null)?.daily?.time ?? [];
+  const today = chileDay(now);
+  return time.flatMap((date) => {
+    if (typeof date !== "string" || date >= today) return [];
+    try {
+      const at = new Date(`${date}T15:00:00Z`);
+      const { day } = todayDay(raw, latitude, elevation, at);
+      const rain = day.rain_forecast_mm ?? 0;
+      delete day.rain_forecast_mm;
+      delete day.rain_chance_pct;
+      return [{ date, day, rain_mm: rain }];
+    } catch {
+      return [];
+    }
+  });
 }

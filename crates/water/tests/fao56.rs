@@ -100,6 +100,10 @@ fn request() -> Request {
         soil: Some(Soil::Loam),
         days_since_irrigation: 2,
         rain_mm: 0.0,
+        rain_forecast_mm: None,
+        rain_chance_pct: None,
+        owed_mm: None,
+        recent_etc_mm: None,
     }
 }
 
@@ -290,4 +294,64 @@ fn nothing_needed_means_no_irrigations() {
     r.rain_mm = 80.0;
     let p = plan(&r).unwrap();
     assert_eq!((p.pulses, p.partial), (0, false));
+}
+
+#[test]
+fn rain_is_waited_for_only_when_a_miss_does_no_harm() {
+    let mut r = december();
+    r.system = Some(System::Sprinkler);
+    r.soil = Some(Soil::Loam);
+    r.days_since_irrigation = 1;
+    let dry = plan(&r).unwrap();
+    (r.rain_forecast_mm, r.rain_chance_pct) = (Some(30.0), Some(90.0));
+    let p = plan(&r).unwrap();
+    // Wait, and tomorrow without rain owes two days.
+    assert!(p.wait);
+    assert!((p.net_mm.mid - 2.0 * p.etc_mm.mid).abs() < 1e-9);
+    assert!(p.net_mm.mid <= p.store_mm.low && p.pulses == 1);
+    // Unlikely, or too little: water as if there were no forecast.
+    for (mm, chance) in [(30.0, 50.0), (6.0, 100.0)] {
+        (r.rain_forecast_mm, r.rain_chance_pct) = (Some(mm), Some(chance));
+        assert_eq!(plan(&r).unwrap(), dry);
+    }
+    // Sand under drip cannot stand a day: rain or not, the full figure today.
+    let mut r = december();
+    r.soil = Some(Soil::Sand);
+    r.days_since_irrigation = 1;
+    let dry = plan(&r).unwrap();
+    (r.rain_forecast_mm, r.rain_chance_pct) = (Some(100.0), Some(100.0));
+    assert_eq!(plan(&r).unwrap(), dry);
+}
+
+#[test]
+fn a_record_repays_what_past_days_left_short() {
+    let mut r = december();
+    r.days_since_irrigation = 1;
+    r.owed_mm = Some(0.0);
+    r.recent_etc_mm = Some(5.29);
+    let even = plan(&r).unwrap();
+    assert!((even.net_mm.mid - 5.29).abs() < 1e-9);
+    // Owed water comes on top, and no more than a store of it in one day.
+    r.owed_mm = Some(3.0);
+    let p = plan(&r).unwrap();
+    assert!((p.net_mm.mid - 8.29).abs() < 1e-9);
+    assert!((p.today_mm.mid - 8.29).abs() < 1e-9);
+    assert!(p.today_mm.mid / f64::from(p.pulses) <= p.store_mm.low + 1e-9);
+    // A forecast 30 % under the real weather does not lower the figure.
+    r.day.tmax_c = 20.0;
+    r.day.solar_mj_m2 = Some(20.0);
+    assert!((plan(&r).unwrap().net_mm.mid - 8.29).abs() < 1e-9);
+}
+
+#[test]
+fn when_the_real_use_outgrows_the_system_it_runs_all_day_and_says_so() {
+    let mut r = december();
+    r.days_since_irrigation = 1;
+    r.flow = Some(Flow::MmPerHour(0.3));
+    r.owed_mm = Some(2.0);
+    // 0.3 mm/h at 0.90 puts back 6.48 mm a day: enough for the forecast 5.29.
+    r.recent_etc_mm = Some(8.0);
+    let p = plan(&r).unwrap();
+    assert!(p.fits && p.falls_short);
+    assert!((p.minutes.unwrap().mid - 24.0 * 60.0).abs() < 1e-6);
 }
