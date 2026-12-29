@@ -322,6 +322,11 @@ try {
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();
   await until("!!document.querySelector('#quick-search') && !!document.querySelector('.today .minutes')", "the comuna search");
+  // With several matches the keyboard's search key chooses none: it goes to the list.
+  await run("(()=>{const s=document.querySelector('#quick-search');s.value='san';s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))})()");
+  checked++;
+  const after = await run("[document.querySelector('#quick-comuna').value, !!document.activeElement.closest('.matches')]");
+  if (after[0] !== "" || !after[1]) failures.push(`the search key with several matches: ${after}`);
   await run("(()=>{const s=document.querySelector('#quick-search');s.value='ova';s.dispatchEvent(new Event('input',{bubbles:true}))})()");
   checked++;
   await run("[...document.querySelectorAll('.matches button')].find((b) => b.textContent.startsWith('Ovalle'))?.click()");

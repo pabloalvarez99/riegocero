@@ -13,3 +13,13 @@ export function findNames(names: string[], typed: string, most = 8): number[] {
   });
   return found.sort((a, b) => a.rank - b.rank || a.i - b.i).slice(0, most).map((f) => f.i);
 }
+
+/**
+ * What the keyboard's search key may choose on its own: the only match, or the name typed whole.
+ * With several, the reader has to say which: another comuna has other weather.
+ */
+export function enterChoice(names: string[], typed: string): number | null {
+  const found = findNames(names, typed);
+  const exact = found.find((i) => plain(names[i]!) === plain(typed));
+  return exact ?? (found.length === 1 ? found[0]! : null);
+}
