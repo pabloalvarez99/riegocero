@@ -3,7 +3,8 @@
 Written before the property tests. Each one is to hold for any valid input, not for chosen examples.
 "Water" is the net water the card says to put back today, or its running time.
 **Status:** 1 to 11 and continuity have property tests. 3, 5 and continuity of the dose failed on `b1f5889`
-and hold since the rule that followed. Continuity of the start times still fails (see below).
+and hold since the rule that followed, and continuity of the start times since 29-12. One case still
+fails (see below).
 
 | # | Invariant | Old defect that must make it fail |
 |---|---|---|
@@ -33,9 +34,8 @@ With a record and a system just short of the use, 0.1 C moved the figure from 4.
 
 ## What still fails
 
-Start times (`web/src/start.ts`): two pulses on a 23 h day start at 07:00 and 19:00 when each lasts
-240 minutes, and at 07:00 and 12:15 when each lasts 241. All stay within the day. The test is skipped
-and named in `gate-exceptions.json`.
+**11, when the phone's clock goes back** (flat battery, wrong date): the days of the record are then in
+the future, they are not counted, and what was short can drop to nothing.
 
 ## What the tests allow
 
