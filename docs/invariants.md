@@ -38,6 +38,8 @@ and named in `gate-exceptions.json`.
 
 ## What the tests allow
 
-Warmer weather may lower the figure only as far as FAO-56 lowers the daily use and the rain that
-evaporates. Pulses may differ by one where only floating-point rounding does it. Invariant 10 sees the
+Warmer weather may lower the figure only as far as FAO-56 lowers the daily use (at most 0.2 mm a
+day) and the rain that evaporates. The use can fall because with weak sun and little wind the warmer
+ground loses more long-wave heat than it gains; one such day is checked against a separate calculation.
+The days tried lie between 17 and 45 S. Pulses may differ by one where only floating-point rounding does it. Invariant 10 sees the
 ground only while it is colder than the air: the engine reports no warming.
