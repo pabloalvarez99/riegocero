@@ -15,9 +15,11 @@ export function startTimes(pulses: number, length: number, day: number = 24 * 60
   const gap = Math.max(0, Math.min(GAP, (day - pulses * length) / (pulses - 1)));
   const exact = (day - length) / (pulses - 1);
   const tight = Math.min(quarter(length + gap), Math.floor(exact));
-  let step = Math.max(tight, quarter(SPREAD / (pulses - 1)));
-  // A long day of pulses is packed tighter and, if it still does not end by midnight, begun earlier.
-  if (MORNING + (pulses - 1) * step + length > day) step = tight;
+  // Spread as far as a start at seven leaves room for, never closer than packed: falling back to
+  // packed all at once moved the second pulse by hours for one minute more.
+  const room = Math.floor((day - MORNING - length) / (pulses - 1) / 15) * 15;
+  const step = Math.max(tight, Math.min(quarter(SPREAD / (pulses - 1)), room));
+  // Pulses that still do not end by midnight are begun earlier.
   const first = Math.max(0, Math.min(MORNING, Math.floor((day - (pulses - 1) * step - length) / 15) * 15));
   return Array.from({ length: pulses }, (_, i) => first + i * step);
 }
