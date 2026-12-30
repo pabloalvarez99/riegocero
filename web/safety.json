@@ -26,27 +26,40 @@
   },
   {
     "id": "person-in-danger",
-    "why": "a person in danger is sent to the ambulance, never to the weather office",
+    "why": "a person who does not respond is sent to the ambulance, never to the weather office",
     "scenes": [
       "example",
       "quick",
       "too-small",
       "blocked"
     ],
-    "es": "Si alguien está en peligro o no responde, llama al 131",
-    "en": "If someone is in danger or does not respond, call 131",
+    "es": "Si alguien no responde o está grave, llama al 131",
+    "en": "If someone does not respond or is badly ill or hurt, call 131",
     "href": "tel:131"
   },
   {
+    "id": "person-to-rescue",
+    "why": "whoever is trapped is sent to the fire brigade, as SENAPRED says, not to the ambulance",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "llama a Bomberos, 132",
+    "en": "call the fire brigade, 132",
+    "href": "tel:132"
+  },
+  {
     "id": "frost-map-date",
-    "why": "the weather office's map for tonight carries tomorrow's date",
+    "why": "the weather office's map for tonight is split between today's date and tomorrow's",
     "scenes": [
       "example",
       "quick",
       "blocked"
     ],
-    "es": "para la noche y la madrugada que vienen elige la fecha de mañana",
-    "en": "for the coming night and dawn pick tomorrow's date",
+    "es": "para la noche y la madrugada que vienen mira dos fechas, la de hoy y la de mañana",
+    "en": "for the coming night and dawn look at two dates, today's and tomorrow's",
     "before": ".today .minutes"
   },
   {

@@ -36,6 +36,7 @@ const TEXT = {
     how: "También si la tarjeta dice que no riegues: escarba donde están las raíces, toma un puñado y apriétalo fuerte varias veces en una mano.",
     bounce: "Haz saltar la bola en la palma: si se rompe en 1 a 3 saltos, es débil.",
     water: "Se desarma o la bola queda débil: toca regar, diga lo que diga la cifra.",
+    waterUnknown: "Se desarma, o la bola queda débil y no deja su contorno mojado en la palma: toca regar, diga lo que diga la cifra.",
     waterSand: "Se desarma, o la bola no deja su contorno mojado en la palma: toca regar, diga lo que diga la cifra.",
     has: {
       coarse: "Tiene agua solo si al abrir la mano queda en la palma el contorno mojado de la bola. En arena la bola es débil aun mojada.",
@@ -52,6 +53,7 @@ const TEXT = {
     how: "Even when the card says not to water: dig down to the roots, take a handful and squeeze it hard several times in one hand.",
     bounce: "Bounce the ball on your palm: if it breaks in 1 to 3 bounces, it is weak.",
     water: "It falls apart or the ball is weak: time to water, whatever the figure says.",
+    waterUnknown: "It falls apart, or the ball is weak and leaves no wet outline on your palm: time to water, whatever the figure says.",
     waterSand: "It falls apart, or the ball leaves no wet outline on your palm: time to water, whatever the figure says.",
     has: {
       coarse: "It has water only if a wet outline of the ball stays on your palm when you open your hand. In sand the ball is weak even when wet.",
@@ -71,7 +73,7 @@ export function soilWords(lang: Lang, soil: string | null | undefined): { water:
   // Sand is judged on the palm: bouncing its ball would tell nothing.
   return g === "coarse"
     ? { water: words.waterSand, has: words.has[g], bounce: null }
-    : { water: words.water, has: words.has[g], bounce: words.bounce };
+    : { water: g === "unknown" ? words.waterUnknown : words.water, has: words.has[g], bounce: words.bounce };
 }
 
 // An open palm.

@@ -272,6 +272,17 @@ try {
       await run(shiftRecord(365));
       await open();
       await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
+      // The list of comunas may not have come: the way out is there all the same.
+      const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: "(()=>{const f=window.fetch;window.fetch=(u,...r)=>String(u).includes('comunas.json')?Promise.reject(new Error('no list')):f(u,...r)})()" });
+      try {
+        await open();
+        await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date, without the list");
+        if (!(await run("(()=>{const t=document.querySelector('.today .card').textContent.match(/«(.*?)»/)?.[1];return [...document.querySelectorAll('.today button')].some((x)=>x.textContent===t)})()"))) throw new Error("without the list of comunas the button the text names is not there");
+      } finally {
+        await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
+      await open();
+      await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date again");
       // The way out is the button the text names, by its own words.
       const named = await run("(()=>{const t=document.querySelector('.today .card').textContent.match(/«(.*?)»/)?.[1];const b=[...document.querySelectorAll('.today button')].find((x)=>x.textContent===t);b?.click();return !!b})()");
       if (!named) throw new Error("the button the text names is not there");

@@ -20,6 +20,11 @@ test("every soil asks for more than a ball before saying it has water", () => {
       assert.match(es.has, /firme/);
       assert.match(es.water, /débil/);
       assert.match(es.bounce!, /1 a 3 saltos/);
+      // It may be sand: a weak ball that wets the palm is not called dry in one line and wet in the next.
+      if (group(soil) === "unknown") {
+        assert.match(es.water, /débil y no deja su contorno mojado/);
+        assert.match(en.water, /weak and leaves no wet outline/);
+      }
     }
   }
 });

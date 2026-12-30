@@ -22,7 +22,15 @@ test("without JavaScript the hand test is told in the same words as on the card"
 });
 
 test("without JavaScript a person in danger is sent to the ambulance, and tonight's frost to the right map", () => {
-  assert.equal(shown.match(/href="tel:131"/g)?.length, 2);
+  // SENAPRED sends a rescue to the fire brigade; 131 is the ambulance.
+  for (const number of ["131", "132"]) assert.equal(shown.match(new RegExp(`href="tel:${number}"`, "g"))?.length, 2, number);
+  for (const readme of ["README.md", "README.en.md"]) {
+    const page = readFileSync(new URL(`../../${readme}`, import.meta.url), "utf8");
+    assert.ok(page.includes(t(readme === "README.md" ? "es" : "en", "emergency")), readme);
+  }
+  // Each date of the map starts at 20:00 the evening before: before that hour one date is not the whole night.
+  assert.match(t("es", "frostDate"), /dos fechas, la de hoy y la de mañana/);
+  assert.match(t("en", "frostDate"), /two dates, today's and tomorrow's/);
   for (const lang of ["es", "en"] as const) {
     assert.ok(html.includes(t(lang, "frostDate")), lang);
     assert.ok(shown.replace(/<[^>]+>/g, "").includes(t(lang, "emergency")), lang);

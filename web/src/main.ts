@@ -1,6 +1,7 @@
 import "./style.css";
 import { dayBefore, missingPast, missingRain, readLedger, rebase, noFigure, startOwed, status, corrected, foundWet } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
+import { mayBeSame, type Place } from "./lost.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { furrowNote } from "./furrow.ts";
@@ -304,17 +305,18 @@ function ledgerOf(d: Data): Ledger | null {
   return readLedger(read(ledgerKey(d)));
 }
 
-/** Where the orchard is, as far as the page knows: a drawn plot has no comuna. */
-function place(d: Data): string | null {
-  return d.quick ? d.quick.comuna.slice(0, 2).join(":") : null;
+/** Where the orchard on screen is, or null for the example. */
+function place(d: Data): Place | null {
+  if (!d.plot && !d.quick) return null;
+  const { lat, lon } = ground(d);
+  return { comuna: d.quick ? d.quick.comuna.slice(0, 2).join(":") : null, lat, lon };
 }
 
 /** A count was deleted today over a bad date, and nothing says it was another orchard's. */
 function owedLost(d: Data): boolean {
   try {
-    const [date, where] = JSON.parse(read("owed-lost") ?? "[]") as [string?, (string | null)?];
-    if (date !== todayOf(d)) return false;
-    return !where || !place(d) || where === place(d);
+    const [date, where] = JSON.parse(read("owed-lost") ?? "[]") as [string?, (Place | null)?];
+    return date === todayOf(d) && mayBeSame(where, place(d));
   } catch {
     return false;
   }
@@ -718,9 +720,7 @@ function todaySection(d: Data): HTMLElement {
       }
     }
   }
-  if (d.quick && d.comunas) {
-    const change = el("details");
-    change.append(el("summary", tr("changeAnswers")), ask(d.quick));
+  if (d.quick) {
     const forget = el("button", tr("forgetAnswers"));
     forget.type = "button";
     forget.addEventListener("click", () => {
@@ -738,7 +738,12 @@ function todaySection(d: Data): HTMLElement {
         });
     });
     // New answers would be dated by the wrong clock.
-    if (status(ledgerOf(d), todayOf(d)) !== "future") section.append(change);
+    if (d.comunas && status(ledgerOf(d), todayOf(d)) !== "future") {
+      const change = el("details");
+      change.append(el("summary", tr("changeAnswers")), ask(d.quick));
+      section.append(change);
+    }
+    // Without the list of comunas too: a wrong date sends the reader to this button.
     section.append(forget);
   }
   draft ??= newDraft(scene);
@@ -1197,12 +1202,15 @@ function nothingTonight(): HTMLElement {
 function official(): HTMLElement {
   const p = el("p", "", "soft");
   // A person in danger is never sent to the weather office.
-  const [before, after] = t(lang, "emergency").split("131") as [string, string];
-  const call = el("a", "131");
-  call.href = "tel:131";
+  const said = t(lang, "emergency").split(/(13\d)/).map((part) => {
+    if (!/^13\d$/.test(part)) return part;
+    const call = el("a", part);
+    call.href = `tel:${part}`;
+    return call;
+  });
   const a = el("a", t(lang, "official"));
   a.href = OFFICIAL_URL;
-  p.append(before, call, after, " ", a);
+  p.append(...said, " ", a);
   return p;
 }
 
