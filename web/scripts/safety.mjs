@@ -344,6 +344,11 @@ try {
   await until("!!document.querySelector('h1') && document.body.textContent.includes('Cuándo detenerla')", "the field protocol");
   checked++;
   if (!(await run("document.querySelectorAll('li').length > 8 && !!document.querySelector('table') && !document.body.textContent.includes('**')"))) failures.push("the field protocol is not laid out");
+  // It is read on a phone in the field: nothing pushes the page sideways on a small one.
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 1, mobile: false });
+  checked++;
+  const wide = await run("document.documentElement.scrollWidth - innerWidth");
+  if (wide > 0) failures.push(`the field protocol is ${wide} px wider than a 320 px phone`);
   // A drawn plot: the map proposes a soil and chooses nothing.
   await open();
   await run("localStorage.clear()");

@@ -74,7 +74,8 @@ const TRIAL = "prueba-en-campo.html";
 function trialPage(): string {
   return `<!doctype html><html lang="es-CL"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>riegocero: prueba en una hilera</title>
-<style>:root{color-scheme:light dark}body{font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:auto;padding:1rem}table{border-collapse:collapse}td,th{border:1px solid;padding:.4rem;vertical-align:top;text-align:left}@media print{@page{size:A4;margin:9mm}body{font-size:8.4pt;line-height:1.26;max-width:none;padding:0}body>p:first-of-type{display:none}h1{font-size:14pt;margin:0 0 .3em}h2{font-size:10.5pt;margin:.55em 0 .2em}p,ul,ol{margin:.25em 0}table{width:100%;font-size:7.5pt}td,th{padding:.15rem .25rem;height:1.05em}}</style>
+<link rel="icon" href="data:,">
+<style>:root{color-scheme:light dark}body{font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:auto;padding:1rem}table{border-collapse:collapse}td,th{border:1px solid;padding:.4rem;vertical-align:top;text-align:left}@media screen{table{display:block;overflow-x:auto}}@media print{@page{size:A4;margin:9mm}body{font-size:8.4pt;line-height:1.26;max-width:none;padding:0}body>p:first-of-type{display:none}h1{font-size:14pt;margin:0 0 .3em}h2{font-size:10.5pt;margin:.55em 0 .2em}p,ul,ol{margin:.25em 0}table{width:100%;font-size:7.5pt}td,th{padding:.15rem .25rem;height:1.05em}}</style>
 <p><a href="./">← riegocero</a></p>
 ${markdown(readFileSync("../docs/prueba-en-campo.md", "utf8"))}
 `;
