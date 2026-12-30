@@ -5,6 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        **In an emergency do not write an issue: call 131 (ambulance), 132 (fire brigade) or 133 (police).**
+
         This is public. Do **not** write names, phone numbers, email addresses or the orchard's exact location; the comuna is enough.
   - type: textarea
     id: what

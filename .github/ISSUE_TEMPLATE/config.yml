@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Private security, safety, or Code of Conduct report
+  - name: "Reporte privado: seguridad o conducta / Private security or conduct report"
     url: https://github.com/pabloalvarez99/riegocero/security/advisories/new
-    about: Report a security vulnerability, privacy leak, or Code of Conduct issue privately on GitHub (no email needed).
+    about: "Solo los mantenedores lo ven. No es para emergencias. Only maintainers see it. Not for emergencies."
