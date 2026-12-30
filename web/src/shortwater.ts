@@ -1,6 +1,6 @@
 // For whoever has less water than the card asks: when each crop suffers most for lack of it, and
-// where a source found it suffers least. Information, not an instruction. From INIA, Boletín 60,
-// "Frutales, riego deficitario controlado" (Ferreyra, Sellés and Sellés); docs/short-water.md.
+// where a source found it suffers least. Information, not an instruction. From INIA, Serie La Platina 70,
+// "Frutales. Riego deficitario controlado" (Ferreyra, Selles and Burgos, 1998); docs/short-water.md.
 import type { Lang } from "./i18n.ts";
 
 export const SOURCE = "https://biblioteca.inia.cl/handle/20.500.14001/32540";
@@ -59,8 +59,8 @@ const CROPS: Record<string, Words> = {
   apple: {
     keep: POMES,
     less: [
-      "En la etapa media, desde unas 7 semanas después de floración hasta que el brote deja de crecer, sin bajar del 45 % de lo que pide (ensayo en Granny Smith).",
-      "In the middle stage, from about 7 weeks after bloom until shoot growth ends, not below 45% of demand (trial on Granny Smith).",
+      "En la etapa media, desde unas 7 semanas después de floración hasta que el brote deja de crecer, un ensayo extranjero en Granny Smith pudo regar menos. La fuente no alcanza para decir cuántos minutos menos.",
+      "In the middle stage, from about 7 weeks after bloom until shoot growth ends, a trial abroad on Granny Smith could water less. The source is not enough to say how many minutes less.",
     ],
   },
   pear: {
