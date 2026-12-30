@@ -10,7 +10,14 @@ message carries a frost line, and the page without JavaScript says first that it
 ### The phone's clock going back no longer erases what was short (30 December 2026)
 
 With the phone's date behind the last card's there is no figure and nothing is written. The page says to check the day, not
-to set a right phone forward, and what deleting the record loses before it is deleted.
+to set a right phone forward, and what deleting the record loses before it is deleted. Once deleted, that is said at once, with or without signal, only for
+the comuna whose record was lost, and the hand test on the same card decides.
+
+### A person in danger is sent to the ambulance (30 December 2026)
+
+The foot of the page said that in an emergency the weather office rules. It now gives 131 first and keeps the weather
+office for weather and frost. The page also says which date to pick on the office's frost map: the coming night is under
+tomorrow's date.
 
 ### Today's water no longer drops when the need grows (29 December 2026)
 

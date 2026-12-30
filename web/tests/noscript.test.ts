@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { t } from "../src/i18n.ts";
 import { soilWords } from "../src/soilcheck.ts";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -18,6 +19,21 @@ test("without JavaScript the hand test is told in the same words as on the card"
     const said = soilWords(lang, null);
     for (const line of [said.water, said.has, said.bounce!]) assert.ok(shown.includes(line), line);
   }
+});
+
+test("without JavaScript a person in danger is sent to the ambulance, and tonight's frost to the right map", () => {
+  assert.equal(shown.match(/href="tel:131"/g)?.length, 2);
+  for (const lang of ["es", "en"] as const) {
+    assert.ok(html.includes(t(lang, "frostDate")), lang);
+    assert.ok(shown.replace(/<[^>]+>/g, "").includes(t(lang, "emergency")), lang);
+    assert.doesNotMatch(t(lang, "official"), /emergenc/i);
+  }
+});
+
+test("with the count lost the card and its hand test give the same order", () => {
+  assert.match(t("es", "owedLost"), /si toca regar, riega .*; si tiene agua, no riegues/);
+  assert.match(t("en", "owedLost"), /if it is time to water, water .*; if it has water, do not/);
+  for (const lang of ["es", "en"] as const) assert.doesNotMatch(t(lang, "owedLost"), /húmeda|moist/);
 });
 
 test("before any script runs, the page says it gives no frost warnings and promises none", () => {

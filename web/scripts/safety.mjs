@@ -276,7 +276,23 @@ try {
       const named = await run("(()=>{const t=document.querySelector('.today .card').textContent.match(/«(.*?)»/)?.[1];const b=[...document.querySelectorAll('.today button')].find((x)=>x.textContent===t);b?.click();return !!b})()");
       if (!named) throw new Error("the button the text names is not there");
       await until("!!document.querySelector('#quick-comuna') && !localStorage.getItem('ledger:quick')", "the short form again");
-      await run(answers(8, 4));
+      const lost = "/(cuánta agua faltaba|how much water was missing)/.test(document.querySelector('.today')?.textContent ?? '')";
+      // Said at once, with the hand test, before any answer or forecast.
+      await until(`${lost} && !!document.querySelector('.today .soil-check')`, "what was lost, as soon as it is deleted");
+      // Another comuna is another orchard: its count was not the one deleted.
+      await run(answers(8, 4, "Temuco"));
+      await until("/· Temuco/.test(document.querySelector('.today .card')?.textContent ?? '') && !!localStorage.getItem('ledger:quick')", "the card of the other orchard");
+      if (await run(lost)) throw new Error("the other orchard was told its count was deleted");
+      // Back to the first one with no signal: the word comes all the same.
+      await until("!!document.querySelector('#quick-comuna')", "the form to change the answers");
+      down = true;
+      try {
+        await run(answers(8, 4));
+        await until(`${lost} && !document.querySelector('.today .minutes')`, "what was lost, without signal");
+      } finally {
+        down = false;
+      }
+      await open();
       await until("/(cuánta agua faltaba|how much water was missing)/.test(document.querySelector('.today .card')?.textContent ?? '')", "what is not known any more");
       if (await run("!!document.querySelector('.today .minutes, #today-days')")) throw new Error("hours, or a way to them, with what was short unknown");
     },

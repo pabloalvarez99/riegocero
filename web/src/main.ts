@@ -269,7 +269,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
     return;
   }
   if (noFigure(ledgerOf(d), f.date)) return;
-  if (read("owed-lost") === f.date) return;
+  if (owedLost(d)) return;
   const answered = mine.irrigation;
   // With a record the engine is told what is owed, not how many days went by.
   const base = { ...answered, days_since_irrigation: 1, rain_mm: 0 };
@@ -304,10 +304,26 @@ function ledgerOf(d: Data): Ledger | null {
   return readLedger(read(ledgerKey(d)));
 }
 
+/** Where the orchard is, as far as the page knows: a drawn plot has no comuna. */
+function place(d: Data): string | null {
+  return d.quick ? d.quick.comuna.slice(0, 2).join(":") : null;
+}
+
+/** A count was deleted today over a bad date, and nothing says it was another orchard's. */
+function owedLost(d: Data): boolean {
+  try {
+    const [date, where] = JSON.parse(read("owed-lost") ?? "[]") as [string?, (string | null)?];
+    if (date !== todayOf(d)) return false;
+    return !where || !place(d) || where === place(d);
+  } catch {
+    return false;
+  }
+}
+
 /** A new parcel or crop, or the farmer deleting their data, starts the record again. */
 function forgetLedger(d: Data): void {
   // Deleted with days ahead of the phone: what was short is no longer known, so today has no hours.
-  if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", todayOf(d));
+  if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", JSON.stringify([todayOf(d), place(d)]));
   asked++;
   write("ledger:quick", null);
   write(`ledger:${d.scene.id}`, null);
@@ -630,17 +646,22 @@ function todaySection(d: Data): HTMLElement {
       write(`plot:${scene.id}`, null);
       blankFigure();
       await useQuick(d, q).catch(() => {});
-      await askToday(d);
+      // With the count lost there are no hours to wait for: the card says so, signal or not.
+      await askToday(d).catch((error) => {
+        if (!owedLost(d)) throw error;
+      });
       render();
       app.querySelector<HTMLElement>(".card")?.scrollIntoView();
     }, glance);
+  // Said from the moment it is deleted, before any answer or forecast.
+  if (!mine && owedLost(d)) section.append(el("p", tr("owedLost"), "verdict frost"), soilCheck(lang, null));
   // The short way comes first: it is what someone standing in the orchard needs.
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
     const verdict = el("p", tr("noFrostToday"), "soft");
     const office = el("a", tr("frostOfficial"));
     office.href = FROST_URL;
-    verdict.append(" ", office, ".");
+    verdict.append(" ", office, ". ", tr("frostDate"));
     if (d.today) {
       const box = card(verdict, d.today.water, d.today.water.day, mine ? "today" : "exampleToday", d.today.record);
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -658,7 +679,7 @@ function todaySection(d: Data): HTMLElement {
       if (silent) box.append(el("p", silent, "verdict frost"));
       const since = d.asking ? null : noForecastSince(readOutage(read("outage")), todayOf(d));
       if (since) box.append(el("p", tr("noForecastSince", { d: day(since) }), "verdict frost"));
-      if (mine && read("owed-lost") === todayOf(d)) box.append(el("p", tr("owedLost"), "verdict frost"));
+      if (mine && owedLost(d)) box.append(el("p", tr("owedLost"), "verdict frost"));
       else if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
       else if (state === "future") box.append(el("p", tr("clockBack", { b: tr(d.quick ? "forgetAnswers" : "forget") }), "verdict frost"));
       else if (state !== "ask" && !since) box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
@@ -683,7 +704,7 @@ function todaySection(d: Data): HTMLElement {
         if (check) check.before(question);
         else section.append(question);
       }
-      if ((state === "new" || state === "gap") && read("owed-lost") !== today) section.append(todayForm(d));
+      if ((state === "new" || state === "gap") && !owedLost(d)) section.append(todayForm(d));
       else if (state === "ready") {
         const other = el("details");
         other.append(el("summary", tr("correctDays")), todayForm(d));
@@ -1169,15 +1190,19 @@ function nothingTonight(): HTMLElement {
   const p = el("p", `${t(lang, "saysNothing")} `, "verdict frost");
   const office = el("a", t(lang, "frostOfficial"));
   office.href = FROST_URL;
-  p.append(office, ".");
+  p.append(office, ". ", t(lang, "frostDate"));
   return p;
 }
 
 function official(): HTMLElement {
   const p = el("p", "", "soft");
+  // A person in danger is never sent to the weather office.
+  const [before, after] = t(lang, "emergency").split("131") as [string, string];
+  const call = el("a", "131");
+  call.href = "tel:131";
   const a = el("a", t(lang, "official"));
   a.href = OFFICIAL_URL;
-  p.append(a);
+  p.append(before, call, after, " ", a);
   return p;
 }
 

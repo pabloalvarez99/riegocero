@@ -5,7 +5,7 @@
 Cuánto regar hoy un huerto con goteo, sin comprar sensores.
 
 > **Nadie ha probado todavía esta tarjeta en un huerto real.** Pruébala primero en una hilera corta ([guía de prueba](docs/prueba-en-campo.md)).
-> **Los avisos de helada están apagados.** Para heladas y emergencias, la fuente oficial: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).
+> **Los avisos de helada están apagados.** Para heladas, la fuente oficial: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). Si alguien está en peligro, llama al 131 (ambulancia, SAMU).
 
 ## Qué problema resuelve y para quién
 

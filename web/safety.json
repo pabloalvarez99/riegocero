@@ -25,16 +25,41 @@
     "before": ".today .minutes"
   },
   {
-    "id": "official-source-in-an-emergency",
-    "why": "the official source rules in an emergency",
+    "id": "person-in-danger",
+    "why": "a person in danger is sent to the ambulance, never to the weather office",
     "scenes": [
       "example",
       "quick",
       "too-small",
       "blocked"
     ],
-    "es": "En una emergencia manda la fuente oficial",
-    "en": "In an emergency the official source rules",
+    "es": "Si alguien está en peligro o no responde, llama al 131",
+    "en": "If someone is in danger or does not respond, call 131",
+    "href": "tel:131"
+  },
+  {
+    "id": "frost-map-date",
+    "why": "the weather office's map for tonight carries tomorrow's date",
+    "scenes": [
+      "example",
+      "quick",
+      "blocked"
+    ],
+    "es": "para la noche y la madrugada que vienen elige la fecha de mañana",
+    "en": "for the coming night and dawn pick tomorrow's date",
+    "before": ".today .minutes"
+  },
+  {
+    "id": "official-source-on-weather",
+    "why": "the official source rules on weather and frost",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "Sobre el tiempo y las heladas manda la fuente oficial",
+    "en": "On weather and frost the official source rules",
     "href": "https://www.meteochile.gob.cl/"
   },
   {
@@ -474,7 +499,7 @@
     "scenes": [
       "clock-year-ahead"
     ],
-    "es": "Toca la tierra donde están las raíces: si está húmeda, no riegues; si está seca, riega como acostumbras.",
-    "en": "Feel the soil where the roots are: if it is moist, do not water; if it is dry, water as you usually do."
+    "es": "si toca regar, riega como acostumbras; si tiene agua, no riegues.",
+    "en": "if it is time to water, water as you usually do; if it has water, do not."
   }
 ]

@@ -5,7 +5,7 @@
 How long to run the drip irrigation today, without buying sensors.
 
 > **Nobody has tested this card in a real orchard yet.** Try it on one short row first ([field trial](docs/field-trial.md)).
-> **Frost warnings are turned off.** For frost and emergencies, use the official source: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/).
+> **Frost warnings are turned off.** For frost, use the official source: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). If someone is in danger, call 131 (ambulance, SAMU).
 
 ## The problem, and who it is for
 
