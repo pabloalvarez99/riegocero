@@ -615,7 +615,29 @@ try {
     checked++;
     if ([...gone, card].some((text) => text.includes("no lo pierdas por una lluvia pronosticada") !== told)) failures.push(`a turn and a forecast rain, turns=${said}: ${gone[0]}`);
   }
+  // Today's figure stands beside that word, and travels with it.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await scenes.wait();
+  const both = await run("new Promise((done) => { navigator.clipboard.writeText = async (text) => done([document.querySelector('.today .card').textContent, text]); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
+  checked++;
+  if (!both.every((text) => /Si riegas hoy: \d+ riegos? de /.test(text))) failures.push(`no figure for whoever waters today: ${both[1]}`);
+  // The next day it is asked whether they watered all the same, with the card already in sight.
   raining = false;
+  for (const [i, said] of [[0, "yes"], [1, "no"], [2, "unknown"]]) {
+    await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+    raining = true;
+    await open();
+    await scenes.wait();
+    raining = false;
+    await run(shiftRecord(-1));
+    await open();
+    const asked = "[...document.querySelectorAll('.today .did')].find((e) => e.textContent.includes('¿Regaste igual?'))";
+    await until(`!!(${asked}) && !!document.querySelector('.today .card .minutes')`, "the card and the question about the day it said to wait");
+    await run(`(${asked}).querySelectorAll('button')[${i}].click()`);
+    await until(`JSON.parse(localStorage.getItem('ledger:quick')).log[0].anyway === '${said}' && !!document.querySelector('.today .card .minutes')`, `the answer «${said}» kept`);
+    checked++;
+  }
   // Outside the reviewed area, what is copied says so too.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();

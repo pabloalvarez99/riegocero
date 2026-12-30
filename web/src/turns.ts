@@ -60,6 +60,15 @@ export function waitTurn(lang: Lang, w: Irrigation, turns: string | null): strin
     : `If today is your water turn and you do not know when the next one comes, do not give it up for a forecast rain: ${p}% chance, it may not come.`;
 }
 
+/** The same day's water without the forecast rain, for whoever cannot let the turn go. */
+export function ifToday(lang: Lang, w: Irrigation): string | null {
+  const now = instruction(lang, w);
+  if (!now) return null;
+  return lang === "es"
+    ? `Si riegas hoy: ${now.runs} ${now.runs > 1 ? "riegos" : "riego"} de ${now.figure} ${now.unit}.`
+    : `If you water today: ${now.runs} ${now.runs > 1 ? "runs" : "run"} of ${now.figure} ${now.unit}.`;
+}
+
 /** What the page says instead of a figure when `days` cards to water went unanswered. */
 export function unconfirmed(lang: Lang, days: number): string | null {
   if (days < 1) return null;

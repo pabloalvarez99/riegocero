@@ -1,6 +1,6 @@
 import "./style.css";
 import { dayBefore, missingPast, missingRain, readLedger, rebase, noFigure, startOwed, status, corrected, foundWet } from "./history.ts";
-import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
+import { answer, answerAnyway, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { mayBeSame, type Place } from "./lost.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
@@ -21,7 +21,7 @@ import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
 import { chileDay, minutesInDay, wallMinute, watchDay, zoneAt } from "./freshness.ts";
-import { instruction, tooSmall, turnsText, unconfirmed, waitTurn } from "./turns.ts";
+import { ifToday, instruction, tooSmall, turnsText, unconfirmed, waitTurn } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
@@ -68,7 +68,7 @@ interface Data {
   quick?: Quick;
   comunas?: Comuna[];
   /** Irrigation for today, from a forecast asked at `asked`. Replaces the card of the replayed night. */
-  today?: { water: Irrigation; asked: Date; record?: Kept };
+  today?: { water: Irrigation; now?: Irrigation | undefined; asked: Date; record?: Kept };
   /** A figure was on screen and its day ended. */
   expired?: boolean;
   /** The request for today's forecast is on its way. */
@@ -280,6 +280,10 @@ function ground(d: Data): { lat: number; lon: number; elevation_m: number } {
   return { lat: latitude(grid, at.row + 0.5), lon: longitude(grid, at.col + 0.5), elevation_m: at.elevation_m };
 }
 
+function withoutRain<R extends { day: object }>(req: R): R {
+  return { ...req, day: { ...req.day, rain_chance_pct: 0 } };
+}
+
 async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const ticket = ++asked;
   const wanted = who(d);
@@ -289,8 +293,10 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const day = { ...f.day, ...here };
   const mine = d.plot ?? d.quick;
   if (!mine) {
-    const water = withinDay(await computeWater(f.date, { day, irrigation: d.example!.irrigation }), zoneOf(d));
-    if (!stale()) d.today = { water, asked: new Date(f.asked) };
+    const req = { day, irrigation: d.example!.irrigation };
+    const water = withinDay(await computeWater(f.date, req), zoneOf(d));
+    const now = water.wait ? withinDay(await computeWater(f.date, withoutRain(req)), zoneOf(d)) : undefined;
+    if (!stale()) d.today = { water, now, asked: new Date(f.asked) };
     return;
   }
   if (noFigure(ledgerOf(d), f.date)) return;
@@ -312,13 +318,16 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const irrigation = { ...base, owed_mm: owed(ledger, past, f.date), recent_etc_mm: recentUse(past, f.date) };
   // No waiting for rain on top of a watering nobody confirmed.
   const rain_chance_pct = mayWait(ledger, f.date) ? (day.rain_chance_pct ?? null) : 0;
-  const water = withinDay(await computeWater(f.date, { day: { ...day, rain_chance_pct }, irrigation }), zoneOf(d));
+  const req = { day: { ...day, rain_chance_pct }, irrigation };
+  const water = withinDay(await computeWater(f.date, req), zoneOf(d));
+  // What today asks if the rain is not counted on: for whoever's turn it is.
+  const now = water.wait ? withinDay(await computeWater(f.date, withoutRain(req)), zoneOf(d)) : undefined;
   if (stale()) return;
   const history = ledger.log.some((e) => e.date < f.date);
   const noRain = missingRain(ledger, past, f.date);
   const rainWhen = !history && answered.days_since_irrigation > 2 && answered.rain_mm > 5;
-  write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm)));
-  d.today = { water, asked: new Date(f.asked), record: { days: answered.days_since_irrigation, history, noPast, noRain, rainWhen, owedKept: ledger.kept === f.date } };
+  write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm, now && (now.fits ? now.net_mm : 0))));
+  d.today = { water, now, asked: new Date(f.asked), record: { days: answered.days_since_irrigation, history, noPast, noRain, rainWhen, owedKept: ledger.kept === f.date } };
 }
 
 function ledgerKey(d: Data): string {
@@ -724,7 +733,7 @@ function todaySection(d: Data): HTMLElement {
     office.href = FROST_URL;
     verdict.append(" ", office, ". ", tr("frostDate"));
     if (d.today) {
-      const box = card(verdict, d.today.water, d.today.water.day, mine ? "today" : "exampleToday", d.today.record);
+      const box = card(verdict, d.today.water, d.today.water.day, mine ? "today" : "exampleToday", d.today.record, d.today.now);
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
       section.append(box);
@@ -764,6 +773,11 @@ function todaySection(d: Data): HTMLElement {
         const check = d.today ? null : section.querySelector(".card .soil-check");
         if (check) check.before(question);
         else section.append(question);
+      }
+      if (ledger && before && before.wait_net_mm !== undefined && state !== "gap" && state !== "future") {
+        const question = didYouWaterAnyway(d, ledger, before);
+        // Above the card, which it does not hold back.
+        section.querySelector(".card")!.before(question);
       }
       if ((state === "new" || state === "gap") && !owedLost(d)) section.append(todayForm(d));
       else if (state === "ready") {
@@ -979,6 +993,28 @@ function isItWet(d: Data): HTMLElement {
   return box;
 }
 
+/** The day after a card that said to wait: whoever's turn it was may have watered. */
+function didYouWaterAnyway(d: Data, ledger: Ledger, before: Ledger["log"][number]): HTMLElement {
+  const tr = (k: Key) => t(lang, k);
+  const box = el("div", "", "did");
+  box.append(el("p", tr("waitedAsk"), "ask"));
+  const answers = el("div", "", "ask-days");
+  answers.setAttribute("role", "group");
+  answers.setAttribute("aria-label", tr("waitedAsk"));
+  for (const [anyway, label] of [["yes", "wateredYes"], ["no", "waitedNo"], ["unknown", "waitedUnknown"]] as const) {
+    const b = el("button", tr(label));
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(before.anyway === anyway));
+    b.addEventListener("click", () => {
+      write(ledgerKey(d), JSON.stringify(answerAnyway(ledgerOf(d) ?? ledger, before.date, anyway)));
+      refresh(d, b);
+    });
+    answers.append(b);
+  }
+  box.append(answers);
+  return box;
+}
+
 /** «Did you water yesterday what it said?» One tap answers and asks for today's figure. */
 function didYouWater(d: Data, ledger: Ledger, before: Ledger["log"][number]): HTMLElement {
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
@@ -1099,7 +1135,7 @@ function turnsWarning(w: Irrigation): string {
   return days > 0 ? `${unhandled} ${t(lang, days === 1 ? "turnsThirstOne" : "turnsThirst", { x: days, n: every })}` : unhandled;
 }
 
-function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: Kind, kept?: Kept): HTMLElement {
+function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: Kind, kept?: Kept, now?: Irrigation): HTMLElement {
   let startLine: string | null = null;
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
@@ -1120,7 +1156,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
       // Waiting: today nothing is done, and the figure below is tomorrow's.
       if (w.wait) {
         const turn = kind === "example" ? null : waitTurn(lang, w, read("turns"));
-        box.append(el("p", tr("waitHead"), "verdict"), ...(turn ? [el("p", turn, "verdict frost")] : []), el("p", tr("waitThen")));
+        const figure = turn && now ? ifToday(lang, now) : null;
+        box.append(el("p", tr("waitHead"), "verdict"), ...(turn ? [el("p", turn, "verdict frost")] : []), ...(figure ? [el("p", figure, "verdict")] : []), el("p", tr("waitThen")));
       }
       if (w.falls_short) box.append(el("p", tr("fallsShort"), "verdict frost"));
       const p = el("p", "", "minutes");
@@ -1212,6 +1249,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
   const extra = [
     kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
     kind !== "example" && w ? waitTurn(lang, w, read("turns")) : null,
+    kind !== "example" && w && now && waitTurn(lang, w, read("turns")) ? ifToday(lang, now) : null,
     kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
     w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
     w?.fits ? (furrowNote(lang, w.system)?.shared ?? null) : null,

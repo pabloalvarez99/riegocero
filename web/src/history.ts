@@ -1,6 +1,6 @@
 // When may the page trust its own record, and when must it ask first? The record itself and its
 // sums are in ledger.ts.
-import { effectiveRain, owed, SHARE, type Ledger, type PastDay } from "./ledger.ts";
+import { applied, effectiveRain, owed, SHARE, type Ledger, type PastDay } from "./ledger.ts";
 
 export function readLedger(text: string | null): Ledger | null {
   try {
@@ -8,7 +8,8 @@ export function readLedger(text: string | null): Ledger | null {
     const ok =
       Number.isFinite(v.owed0_mm) &&
       Array.isArray(v.log) &&
-      v.log.every((e) => /^\d{4}-\d\d-\d\d$/.test(e.date) && Number.isFinite(e.said_net_mm) && [null, "yes", "less", "no"].includes(e.did));
+      v.log.every((e) => /^\d{4}-\d\d-\d\d$/.test(e.date) && Number.isFinite(e.said_net_mm) && [null, "yes", "less", "no"].includes(e.did) &&
+        [undefined, "yes", "no", "unknown"].includes(e.anyway) && (e.wait_net_mm === undefined || Number.isFinite(e.wait_net_mm)));
     return ok ? (v as Ledger) : null;
   } catch {
     return null;
@@ -98,7 +99,7 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
     for (let d = dayBefore(last.date); d >= ledger.log[0]!.date; d = dayBefore(d)) {
       if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: past[0]?.etc_mm ?? 0, rain_mm: 0 });
     }
-    left = owed(ledger, seen, last.date) - last.said_net_mm * SHARE[last.did ?? "yes"] - effectiveRain(rain_mm);
+    left = owed(ledger, seen, last.date) - applied(last) - effectiveRain(rain_mm);
   } else if (last?.date === today && last.did) {
     left -= last.said_net_mm * SHARE[last.did];
   }

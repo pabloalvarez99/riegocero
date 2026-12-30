@@ -25,6 +25,7 @@ was too optimistic (9 % instead of 15 % for a card that learns the bias).
   parcel; `b293b64` in none.
 - "Less" is simulated as half. Weather of past days is taken as exact; a real one has its own error.
 - An unanswered day counts as watered as told. The test always answers.
+- A day the card said to wait counts no water unless the farmer says they watered anyway, or that they do not remember.
 
 ## Water lost when it rains, or is said to
 

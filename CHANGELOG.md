@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Whoever waters on a turn and is told to wait for rain (30 December 2026)
+
+The card that says to wait now says, on it and in the message copied or sent, not to give up a water turn for a forecast
+rain, with the chance the forecast gave, and what to water «if you water today». The next day it asks «did you water
+anyway?». «Yes» counts that water; «I do not remember» counts it too, as an unanswered card to water does, and that day
+does not wait for rain again. Unanswered counts as not watered. The question never holds the card back.
+
+The apple cut no longer gives «45% of demand», which read as a share of the card's minutes: the source's trial measures
+water left in the soil. The publication is named as INIA, Serie La Platina 70.
+
 ### Nothing about frost can be passed on (29 December 2026)
 
 The replayed example card could be copied with a frost line taken from an invented night. It has no copy button now, no
