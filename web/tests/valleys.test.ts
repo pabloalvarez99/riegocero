@@ -19,7 +19,7 @@ test("every crop gives a figure in every comuna of the drip valleys, summer and 
     assert.notEqual(cropName("es", crop), `crop_${crop}`);
     assert.ok(cropSource("es", crop));
     for (const comuna of valleys) {
-      const q = quickPlot(comuna, { crop, stage: "mid", drippers: 4, litres: 4, plant_m: 2, row_m: 4 });
+      const q = quickPlot(comuna, { crop, stage: "mid", drippers: 4, litres: 4, plant_m: 2, row_m: 4, since: 1 });
       for (const day_of_year of [15, 288]) {
         const req = {
           day: { latitude_deg: comuna[2], elevation_m: comuna[4], day_of_year, tmin_c: 12, tmax_c: 30, dew_c: 8, wind_ms: 2, wind_height_m: 10 },

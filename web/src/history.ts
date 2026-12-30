@@ -111,6 +111,13 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
   return left > claimed + 0.5 ? { ...start, kept: today } : start;
 }
 
+/** The record once it is typed that the last irrigation was `days` ago: a card after that day that was never answered was not watered. */
+export function unwatered(ledger: Ledger, today: string, days: number): Ledger {
+  let watered = today;
+  for (let i = 0; i < days; i++) watered = dayBefore(watered);
+  return { ...ledger, log: ledger.log.map((e) => (e.did === null && !e.anyway && e.date > watered && e.date < today ? { ...e, did: "no" } : e)) };
+}
+
 /** The farmer felt the soil and it is wet down to the roots: nothing is owed, whatever was. */
 export function foundWet(): Ledger {
   return { owed0_mm: 0, log: [] };

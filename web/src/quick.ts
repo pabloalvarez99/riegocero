@@ -17,6 +17,8 @@ export interface Quick {
   plant_m: number;
   row_m: number;
   irrigation: WaterRequest["irrigation"];
+  /** When it was last watered is not known as a number of days, and what is assumed has to be said. */
+  unsure?: "more" | "unknown";
 }
 
 export const CROPS = [
@@ -32,12 +34,17 @@ export interface Answers {
   litres: number;
   plant_m: number;
   row_m: number;
+  /** Days since the last irrigation; over seven or not remembered when the farmer says so. */
+  since: number | NonNullable<Quick["unsure"]>;
 }
+
+/** What each answer without a number counts: the least it can mean, and yesterday when nothing is known. */
+const ASSUMED = { more: 8, unknown: 1 };
 
 /**
  * The engine takes drippers along a line: several on a plant are the same water as one every
- * `plant_m / drippers` metres. It is assumed watered yesterday and without rain, and the soil
- * unknown, which the card says.
+ * `plant_m / drippers` metres. It is assumed there was no rain since the last irrigation, and the
+ * soil unknown, which the card says.
  */
 export function quickPlot(comuna: Comuna, a: Answers): Quick {
   return {
@@ -46,6 +53,7 @@ export function quickPlot(comuna: Comuna, a: Answers): Quick {
     litres: a.litres,
     plant_m: a.plant_m,
     row_m: a.row_m,
+    ...(typeof a.since === "string" ? { unsure: a.since } : {}),
     irrigation: {
       crop: a.crop,
       stage: a.stage,
@@ -55,7 +63,7 @@ export function quickPlot(comuna: Comuna, a: Answers): Quick {
       line_spacing_m: a.row_m,
       mm_per_hour: null,
       soil: null,
-      days_since_irrigation: 1,
+      days_since_irrigation: typeof a.since === "number" ? a.since : ASSUMED[a.since],
       rain_mm: 0,
     },
   };
@@ -93,6 +101,12 @@ const TEXT = {
     litres: "Litros por hora de cada gotero",
     plant: "Metros entre plantas",
     row: "Metros entre hileras",
+    since: "¿Cuándo regaste por última vez?",
+    today: "Hoy",
+    yesterday: "Ayer",
+    ago: "Hace {d} días",
+    more: "Hace más de 7 días",
+    unknown: "No me acuerdo",
     submit: "Calcular cuánto regar",
     next: "Siguiente",
     back: "Atrás",
@@ -112,6 +126,12 @@ const TEXT = {
     litres: "Litres per hour of each dripper",
     plant: "Metres between plants",
     row: "Metres between rows",
+    since: "When did you last water?",
+    today: "Today",
+    yesterday: "Yesterday",
+    ago: "{d} days ago",
+    more: "More than 7 days ago",
+    unknown: "I don't remember",
     submit: "Work out how much to water",
     next: "Next",
     back: "Back",
@@ -181,6 +201,14 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
   const litres = number("litres", words.litres, 0.5, 100, "any");
   const plant = number("plant", words.plant, 0.1, 15, "any");
   const row = number("row", words.row, 0.3, 15, "any");
+  // Never filled from what was saved: days have gone by since it was answered.
+  const since = select("since", words.since, [
+    ["0", words.today],
+    ["1", words.yesterday],
+    ...[2, 3, 4, 5, 6, 7].map((d): [string, string] => [String(d), words.ago.replace("{d}", String(d))]),
+    ["more", words.more],
+    ["unknown", words.unknown],
+  ]);
 
   if (saved) {
     comuna.value = String(comunas.findIndex((c) => c[0] === saved.comuna[0] && c[1] === saved.comuna[1]));
@@ -339,6 +367,7 @@ export function quickForm(lang: Lang, comunas: Comuna[], saved: Quick | null, do
       litres: litres.valueAsNumber,
       plant_m: plant.valueAsNumber,
       row_m: row.valueAsNumber,
+      since: since.value === "more" || since.value === "unknown" ? since.value : Number(since.value),
     });
     // Refused before anything is saved over the parcel that worked.
     if (!usable(q)) {

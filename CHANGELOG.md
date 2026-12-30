@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### The short form asks when you last watered (30 December 2026)
+
+It took yesterday for granted, so whoever had watered three days ago was told about a third of the water. It now asks,
+and says above the figure what it assumes when the answer is «more than 7 days» or «I don't remember». A card after the
+date given that was never answered counts as not watered. Whoever answers «yesterday» gets the same figure as before.
+
 ### Typing a date no longer takes an unanswered card as watered (30 December 2026)
 
 After days away, typing when you last watered skips «did you water?», and the last card was counted as done all the same.

@@ -1,5 +1,5 @@
 import "./style.css";
-import { dayBefore, missingPast, missingRain, readLedger, rebase, noFigure, startOwed, status, corrected, foundWet } from "./history.ts";
+import { dayBefore, missingPast, missingRain, readLedger, rebase, noFigure, startOwed, status, corrected, foundWet, unwatered } from "./history.ts";
 import { answer, answerAnyway, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { mayBeSame, type Place } from "./lost.ts";
 import { thirstyDays } from "./thirst.ts";
@@ -311,7 +311,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   if (!ledger || ledger.corrected) {
     const first = await computeWater(f.date, { day, irrigation: base });
     const claimed = startOwed(answered.days_since_irrigation, answered.rain_mm, first.etc_mm);
-    ledger = ledger ? corrected(ledger, past, f.date, claimed, answered.rain_mm) : { owed0_mm: claimed, log: [] };
+    ledger = ledger ? corrected(unwatered(ledger, f.date, answered.days_since_irrigation), past, f.date, claimed, answered.rain_mm) : { owed0_mm: claimed, log: [] };
   }
   const noPast = missingPast(ledger, past, f.date);
   ledger = rebase(ledger, past, f.date);
@@ -708,6 +708,11 @@ function todaySection(d: Data): HTMLElement {
     quickForm(lang, d.comunas!, saved, async (q) => {
       askWhichAgain();
       if (!saved || saved.irrigation.crop !== q.irrigation.crop || saved.comuna[0] !== q.comuna[0]) forgetLedger(d);
+      else if (q.irrigation.days_since_irrigation !== 1) {
+        // Watered on another day than yesterday: the record is corrected as from the form under the card.
+        const ledger = ledgerOf(d);
+        if (ledger) write(ledgerKey(d), JSON.stringify({ ...ledger, corrected: true }));
+      }
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
       blankFigure();
@@ -948,6 +953,7 @@ function todayForm(d: Data): HTMLElement {
     const plot = (d.plot ?? d.quick)!;
     const value = (id: string) => f.querySelector<HTMLInputElement>(`#${id}`)!.valueAsNumber;
     plot.irrigation = { ...plot.irrigation, days_since_irrigation: value("today-days"), rain_mm: value("today-rain") };
+    delete (plot as Quick).unsure;
     // The typed date replaces the record's, but forgives nothing that was short.
     const ledger = ledgerOf(d);
     asked++;
@@ -1147,6 +1153,8 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
     // Said before the figure: where the card has not been looked at.
     const elsewhere = kind === "example" ? null : notReviewed(lang, ground(data!).lat, w.system);
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
+    const unsure = kind === "today" && !kept?.history ? data?.quick?.unsure : undefined;
+    if (unsure) box.append(el("p", tr(`unsure_${unsure}`), "verdict frost"));
     if (kind === "today") box.append(...waterTurns(w));
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
@@ -1218,7 +1226,10 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
     }
     const days = kept?.days ?? s.days_since_irrigation;
     if (kept?.history) box.append(el("p", tr("fromRecord")));
-    else box.append(el("p", days === 1 ? tr("setup_yesterday") : tr("setup_since", { d: days })));
+    else if (!unsure) {
+      box.append(el("p", days === 1 ? tr("setup_yesterday") : days === 0 ? tr("setup_today") : tr("setup_since", { d: days })));
+      if (q && days > 1) box.append(el("p", tr("setup_dry")));
+    }
     if (kept?.noPast) box.append(el("p", tr("noPast"), "verdict"));
     if (kept?.noRain) box.append(el("p", tr("noRain"), "verdict"));
     if (kept?.rainWhen) box.append(el("p", tr("rainWhen"), "verdict"));

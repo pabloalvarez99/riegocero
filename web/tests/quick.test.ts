@@ -16,7 +16,7 @@ test("every comuna is there once, inside Chile", () => {
 
 test("drippers per plant and spacing give the hours, without drawing", async () => {
   const ovalle = comunas.find((c) => c[0] === "Ovalle")!;
-  const q = quickPlot(ovalle, { crop: "citrus", stage: "mid", drippers: 4, litres: 4, plant_m: 2, row_m: 5 });
+  const q = quickPlot(ovalle, { crop: "citrus", stage: "mid", drippers: 4, litres: 4, plant_m: 2, row_m: 5, since: 1 });
   const day = { latitude_deg: ovalle[2], elevation_m: ovalle[4], day_of_year: 363, tmin_c: 14, tmax_c: 29, dew_c: 14, wind_ms: 2, wind_height_m: 10, solar_mj_m2: 32 };
   const bytes = readFileSync(new URL("../src/generated/engine.wasm", import.meta.url));
   const w = irrigation((await load(bytes)).water(waterInput({ day, irrigation: q.irrigation }), "citrus"), "2026-12-28", { day, irrigation: q.irrigation });
@@ -24,4 +24,16 @@ test("drippers per plant and spacing give the hours, without drawing", async () 
   assert.ok(Math.abs((w.gross_mm!.mid / 1.6) * 60 - w.minutes!.mid) < 1e-6);
   assert.deepEqual(readQuick(JSON.stringify(q)), q);
   assert.equal(readQuick('{"comuna":["x"]}'), null);
+});
+
+// It was assumed to be yesterday without asking: whoever watered three days ago was told a third.
+test("the form asks when it was last watered, and says so when that is not known", () => {
+  const ovalle = comunas.find((c) => c[0] === "Ovalle")!;
+  const a = { crop: "citrus", stage: "mid", drippers: 4, litres: 4, plant_m: 2, row_m: 5 };
+  assert.equal(quickPlot(ovalle, { ...a, since: 3 }).irrigation.days_since_irrigation, 3);
+  assert.equal(quickPlot(ovalle, { ...a, since: 3 }).unsure, undefined);
+  const unknown = quickPlot(ovalle, { ...a, since: "unknown" });
+  assert.equal(unknown.irrigation.days_since_irrigation, 1);
+  assert.equal(unknown.unsure, "unknown");
+  assert.equal(quickPlot(ovalle, { ...a, since: "more" }).irrigation.days_since_irrigation, 8);
 });

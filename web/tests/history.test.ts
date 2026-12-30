@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { corrected, foundWet, dayBefore, missingPast, readLedger, rebase, startOwed, status } from "../src/history.ts";
+import { corrected, foundWet, dayBefore, missingPast, readLedger, rebase, startOwed, status, unwatered } from "../src/history.ts";
 import { answer, owed, record, type Ledger } from "../src/ledger.ts";
 
 const ledger = (date: string, said = 4, did: "yes" | null = null): Ledger => ({ owed0_mm: 0, log: [{ date, said_net_mm: said, did }] });
@@ -87,8 +87,8 @@ test("a day short is not forgotten after more days away than the weather served"
   // Away three weeks: the 14 days served start long after the record. 5 used, 5 said and put back.
   const past = Array.from({ length: 14 }, (_, k) => ({ date: `2026-01-${String(9 + k).padStart(2, "0")}`, etc_mm: 5, rain_mm: 0 }));
   assert.equal(corrected(ledger, past, "2026-01-23", 0, 0).owed0_mm, 0);
-  const unwatered: Ledger = { ...ledger, log: [ledger.log[0]!, { date: "2026-01-02", said_net_mm: 5, did: "no" }] };
-  assert.equal(corrected(unwatered, past, "2026-01-23", 0, 0).owed0_mm, 5);
+  const dry: Ledger = { ...ledger, log: [ledger.log[0]!, { date: "2026-01-02", said_net_mm: 5, did: "no" }] };
+  assert.equal(corrected(dry, past, "2026-01-23", 0, 0).owed0_mm, 5);
 });
 
 // Typing a date skips «did you water?»: the card never answered may not have been watered, so its water stays short.
@@ -98,4 +98,10 @@ test("typing a date does not take an unanswered card as watered", () => {
   assert.equal(corrected(ledger, past, "2026-01-09", 0, 0).owed0_mm, 27.3);
   const answered: Ledger = { ...ledger, log: [{ date: "2026-01-01", said_net_mm: 3.9, did: "yes" }] };
   assert.equal(corrected(answered, past, "2026-01-09", 0, 0).owed0_mm, 27.3 - 3.9);
+});
+
+test("changing the answers with an older date: a card after it that was never answered was not watered", () => {
+  const entry = (date: string, did: "yes" | null) => ({ date, said_net_mm: 5, did });
+  const ledger: Ledger = { owed0_mm: 10, log: [entry("2026-01-01", null), entry("2026-01-02", "yes"), entry("2026-01-04", null), entry("2026-01-05", null)] };
+  assert.deepEqual(unwatered(ledger, "2026-01-05", 2).log.map((e) => e.did), [null, "yes", "no", null]);
 });

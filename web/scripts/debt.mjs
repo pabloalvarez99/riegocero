@@ -221,6 +221,8 @@ try {
       { act: "answer", did: "no" },
       { act: "correct", days: 1 },
       { act: "not wet" },
+      // Today's card is made: watered three days ago after all.
+      { act: "change answers", drippers: 8, litres: 4, since: "3" },
       // Yesterday's card unanswered, and the answers changed: last watered three days ago. A form
       // that does not ask that leaves the question standing, and then it is answered.
       { days: 1 },
@@ -314,30 +316,24 @@ try {
         const litres = forced ? forced.litres : pick([2, 4, 8]);
         const asks = await offers("#quick-since");
         const since = !asks ? "1" : forced ? forced.since : pick(["0", "1", "2", "3", "4", "5", "6", "7", "more", "unknown"]);
-        const kept = await stored();
         await run(answers(drippers, litres, since));
         await settle();
         trail.push(`change to ${drippers} x ${litres} L, last watered ${since}`);
-        if (["0", "more", "unknown"].includes(since)) {
-          // No hours and nothing to correct: the record stays as it was.
-          if ((await stored()) !== kept) failures.push(`walk ${walk}: «${since}» changed the record after: ${trail.join("; ")}`);
-        } else {
-          const n = Number(since);
-          if (asks && n >= 2) {
-            what = state === "ask" ? "change answers over an unanswered card" : "change answers, watered days ago";
-            if (state === "gap") {
-              before = shown;
-              const gone = (Date.parse(today()) - Date.parse(last.date)) / DAY_MS;
-              allowed = rainOf(n) + last.said_net_mm * SHARE[last.did ?? (gone >= n ? "yes" : "no")];
-            } else {
-              before = owed(unwatered(l, n), past(), today());
-            }
-          } else if (state === "gap") {
+        const n = since === "more" ? 8 : since === "unknown" ? 1 : Number(since);
+        if (asks && n >= 2) {
+          what = state === "ask" ? "change answers over an unanswered card" : "change answers, watered days ago";
+          if (state === "gap") {
             before = shown;
-            allowed = rainOf(n) + last.said_net_mm * SHARE[last.did ?? "yes"];
+            const gone = (Date.parse(today()) - Date.parse(last.date)) / DAY_MS;
+            allowed = rainOf(n) + last.said_net_mm * SHARE[last.did ?? (gone >= n ? "yes" : "no")];
+          } else {
+            before = owed(unwatered(l, n), past(), today());
           }
-          await card();
+        } else if (state === "gap") {
+          before = shown;
+          allowed = rainOf(n) + last.said_net_mm * SHARE[last.did ?? "yes"];
         }
+        await card();
       } else {
         // The clock goes back and returns: meanwhile opening the page must not touch the record.
         const kept = await stored();

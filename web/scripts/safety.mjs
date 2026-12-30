@@ -152,7 +152,7 @@ try {
   await send("Network.setBypassServiceWorker", { bypass: true });
 
   const answers = (drippers, litres, comuna = 'Ovalle', crop = 'citrus') =>
-    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');document.querySelector('.quick button[type=submit]').click()})()`;
+    `(()=>{const set=(i,v)=>{document.querySelector('#quick-'+i).value=v};const c=document.querySelector('#quick-comuna');set('comuna',[...c.options].find(o=>o.text==='${comuna}').value);set('crop','${crop}');set('stage','mid');set('drippers','${drippers}');set('litres','${litres}');set('plant','4');set('row','6');set('since','1');document.querySelector('.quick button[type=submit]').click()})()`;
   /** The reader's card to water, left unanswered and made `ago` days old. */
   const dated = async (ago) => {
     await scenes.quick();
