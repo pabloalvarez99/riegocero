@@ -349,6 +349,7 @@ try {
   checked++;
   const wide = await run("document.documentElement.scrollWidth - innerWidth");
   if (wide > 0) failures.push(`the field protocol is ${wide} px wider than a 320 px phone`);
+  await send("Emulation.clearDeviceMetricsOverride");
   // A drawn plot: the map proposes a soil and chooses nothing.
   await open();
   await run("localStorage.clear()");
