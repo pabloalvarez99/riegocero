@@ -168,7 +168,7 @@ try {
           await expect(lang, since === "0" ? "above" : "absent", name(since));
           await paper(name(since), lang, since === "0");
         }
-        for (const days of [3, 8, 0]) {
+        for (const days of [1, 3, 8, 0]) {
           await typed(days);
           await expect(lang, days === 0 ? "above" : "absent", name(`typed ${days}`));
           await paper(name(`typed ${days}`), lang, days === 0);
