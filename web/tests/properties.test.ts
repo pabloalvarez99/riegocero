@@ -1,10 +1,10 @@
 // Properties of the record, the pulses and the alarm. Numbers in the names are those of
 // docs/invariants.md. A few cases with a fixed seed in the gate; scripts/properties-long.sh runs
-// many, with a new seed. A skipped test fails today: PROPERTIES_BROKEN=1 runs it too.
+// many, with a new seed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as fc from "fast-check";
-import { corrected, dayBefore, foundWet, readLedger, rebase, startOwed, status } from "../src/history.ts";
+import { corrected, dayBefore, foundWet, noFigure, readLedger, rebase, startOwed, status } from "../src/history.ts";
 import { answer, effectiveRain, mayWait, owed, record, SHARE, type Did, type Entry, type Ledger, type PastDay } from "../src/ledger.ts";
 import { frostFrom, type NightResult } from "../src/scene.ts";
 import { startTimes } from "../src/start.ts";
@@ -12,8 +12,6 @@ import { readForecast, type Forecast } from "../src/today.ts";
 
 const times = Number(process.env.PROPERTIES_TIMES ?? 1);
 const many = { numRuns: 300 * times, ...(times === 1 ? { seed: 20261229 } : {}) };
-
-const broken = (reason: string) => ({ skip: process.env.PROPERTIES_BROKEN ? false : reason });
 
 const TODAY = "2026-12-29";
 const ago = (n: number) => new Date(Date.parse(`${TODAY}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -206,6 +204,7 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
   let typed = first;
   // What the last card had short, as it computed it then.
   let shown = 0;
+  let rewound = false;
   const past = (): PastDay[] => weather.slice(0, today).map((w, i) => ({ date: day(i), etc_mm: w.etc, rain_mm: w.rain })).slice(-SERVED);
   const state = () => status(ledger, day(today));
   const short = () => {
@@ -216,7 +215,7 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
   // Saved and read back, as on every write of the page.
   const save = (l: Ledger) => (ledger = readLedger(JSON.stringify(l))!);
   const open = (figure: number | null) => {
-    if (!ledger?.corrected && ["ask", "gap", "future"].includes(state())) return;
+    if (noFigure(ledger, day(today))) return;
     let l = ledger;
     if (!l || l.corrected) {
       const claimed = startOwed(typed.days, typed.rain, weather[today]!.etc);
@@ -248,10 +247,20 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       hold("answer", before, counted, step);
     } else if (a.act === "correct") {
       if (state() === "ask") return;
+      if (state() === "future") {
+        // The page offers no form then; typed all the same, nothing may be written.
+        const kept = JSON.stringify(ledger);
+        ledger = { ...ledger!, corrected: true };
+        open(a.said);
+        assert.equal(JSON.stringify({ ...ledger, corrected: undefined }), kept, `step ${step}: written over with the clock back`);
+        ledger = readLedger(kept);
+        rewound = true;
+        return;
+      }
       // Over days without a card, the rain typed and the last card's water count.
       const counted = state() === "gap" ? effectiveRain(a.rain) + last!.said_net_mm * SHARE[last!.did ?? "yes"] : 0;
-      const what = state() === "gap" ? "correct after days away" : state() === "future" ? "correct with the clock back" : "correct";
-      const had = (!capped && state() === "gap") || state() === "future" ? shown : before;
+      const what = state() === "gap" ? "correct after days away" : "correct";
+      const had = !capped && state() === "gap" ? shown : before;
       typed = { days: a.days, rain: a.rain };
       if (ledger) save({ ...ledger, corrected: true });
       open(a.said);
@@ -277,7 +286,12 @@ function walk(weather: { etc: number; rain: number }[], list: Act[], first: { da
       const was = today;
       today += days;
       const then = ledger ? owed(ledger, old, state() === "gap" ? ledger.log.at(-1)!.date : day(was)) : 0;
-      if (capped) hold("days passing", then, allowed, step);
+      if (rewound && state() !== "future") {
+        // What the last card had short is still there, over the days since.
+        assert.ok(short() >= shown - allowed - 1e-9, `step ${step}, clock right again: ${shown} -> ${short()}`);
+        if (shown - allowed > 0.5) checked.add("clock right again");
+        rewound = false;
+      } else if (capped) hold("days passing", then, allowed, step);
     }
   });
 }
@@ -331,15 +345,17 @@ test("inv11 also after more days away than the forecast serves", async () => {
   r.enough();
 });
 
-/** 5 mm short on day 1; the phone's clock goes back a day and the date is typed again. */
-test("known: water short is kept when the phone's clock goes back", broken("fails today: what was short drops to nothing"), () => {
+/** 5 mm short on day 1; the phone's clock goes back a day, the days are typed again, and the date is put right. */
+test("water short is kept when the phone's clock goes back", () => {
   const checked = new Set<string>();
   const list: Act[] = [
     { act: "sleep", days: 1 },
     { act: "open", said: 0 },
     { act: "rewind", days: 1 },
     { act: "correct", days: 1, rain: 0, said: 0 },
+    { act: "sleep", days: 1 },
+    { act: "open", said: 0 },
   ];
   walk(away.weather, list, { days: 1, rain: 0 }, true, checked);
-  assert.ok(checked.has("correct with the clock back"), "the case no longer reaches its check");
+  assert.ok(checked.has("clock right again"), "the case no longer reaches its check");
 });

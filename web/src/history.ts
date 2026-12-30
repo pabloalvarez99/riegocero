@@ -40,6 +40,16 @@ export function status(ledger: Ledger | null, today: string): Status {
   return last.said_net_mm > 0 && last.did === null ? "ask" : "ready";
 }
 
+/**
+ * No figure over an unanswered card, or over days nobody has told us about, until the days are typed.
+ * With the phone's date behind the record's there is none either, whatever was typed: a figure
+ * would be written over days that are not counted yet, and what was short would be lost.
+ */
+export function noFigure(ledger: Ledger | null, today: string): boolean {
+  const now = status(ledger, today);
+  return now === "future" || (!ledger?.corrected && (now === "ask" || now === "gap"));
+}
+
 /** Short before the first card: the days without water less one, at today's use, less the rain. */
 export function startOwed(days: number, rain_mm: number, etc_mm: number): number {
   return Math.min(2000, Math.max(0, (days - 1) * etc_mm - rain_mm));

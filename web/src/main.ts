@@ -1,5 +1,5 @@
 import "./style.css";
-import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected, foundWet } from "./history.ts";
+import { dayBefore, missingPast, missingRain, readLedger, rebase, noFigure, startOwed, status, corrected, foundWet } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
@@ -268,10 +268,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
     if (!stale()) d.today = { water, asked: new Date(f.asked) };
     return;
   }
-  // No figure over an unanswered card, or over days nobody has told us about. With the phone's
-  // date behind the record's there is none either, whatever was typed: nothing is written.
-  const saved = status(ledgerOf(d), f.date);
-  if (saved === "future" || (!ledgerOf(d)?.corrected && (saved === "ask" || saved === "gap"))) return;
+  if (noFigure(ledgerOf(d), f.date)) return;
   if (read("owed-lost") === f.date) return;
   const answered = mine.irrigation;
   // With a record the engine is told what is owed, not how many days went by.

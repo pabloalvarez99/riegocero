@@ -7,6 +7,11 @@
 The replayed example card could be copied with a frost line taken from an invented night. It has no copy button now, no
 message carries a frost line, and the page without JavaScript says first that it does not warn of frost.
 
+### The phone's clock going back no longer erases what was short (30 December 2026)
+
+With the phone's date behind the last card's there is no figure and nothing is written. The page says to check the day, not
+to set a right phone forward, and what deleting the record loses before it is deleted.
+
 ### Today's water no longer drops when the need grows (29 December 2026)
 
 Without a record of past days the engine could ask for only one day's use when more fitted. The page's card did not pass
