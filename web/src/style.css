@@ -145,17 +145,20 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
 /* Read in the orchard, maybe without glasses: nothing on paper is under 12 points (16px). To make
    room go drawings and repeats, never a warning. */
 @media print {
-  @page { margin: 10mm; }
+  @page { margin: 8mm; }
   /* Letters of a known width: with the wider ones of some systems the card took two sheets. */
   :root { --serif: "Times New Roman", "Liberation Serif", Georgia, serif; }
   html { font-size: 16px; }
-  body { line-height: 1.2; font-family: Arial, "Liberation Sans", Helvetica, Roboto, sans-serif; }
+  body { line-height: 1.15; font-family: Arial, "Liberation Sans", Helvetica, Roboto, sans-serif; }
   body.print-one > header, body.print-one .today > h2, .soil-check svg, .soil-check > p:last-child:has(a) { display: none; }
   .card { border: 0; padding: 0; margin: 0; }
-  .card p, .card h2, .card h3, .soil-check figure { margin: 0.15rem 0; }
+  .card p, .card h2, .card h3, .soil-check figure, .emergency p, .lost p { margin: 0.1rem 0; }
+  /* On the screen the warnings are large; on paper bold is enough to set them apart. */
+  .verdict, .minutes .lead, .minutes span + span, .card h2, .card h3 { font-size: 1.05rem; line-height: 1.15; }
+  .card h2 { padding-top: 0.1rem; }
   .soil-check { margin: 0; padding: 0 0.5rem; border-width: 1px; }
   main, .card + p, .soft { margin-block: 0.15rem; padding-block: 0; }
-  .minutes .big { font-size: 2.75rem; line-height: 1; }
+  .minutes .big { font-size: 2.5rem; line-height: 1; }
 }
 #quick-search { width: 100%; box-sizing: border-box; min-height: 3.25rem; font-size: 1.1rem; }
 /* The list scrolls inside, so that the button under it stays on the screen. */

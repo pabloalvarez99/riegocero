@@ -9,6 +9,8 @@ export type Point = [number, number];
 export interface Plot {
   corners: Point[];
   irrigation: WaterRequest["irrigation"];
+  /** The day the farmer answered that it was watered that day; on any other day it says nothing. */
+  watered_on?: string | undefined;
 }
 
 export function areaHa(corners: Point[], cellM: number): number {

@@ -713,6 +713,7 @@ function todaySection(d: Data): HTMLElement {
         const ledger = ledgerOf(d);
         if (ledger) write(ledgerKey(d), JSON.stringify({ ...ledger, corrected: true }));
       }
+      q.watered_on = wateredOn(q.irrigation, q.comuna[2], q.comuna[3]);
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
       blankFigure();
@@ -733,10 +734,8 @@ function todaySection(d: Data): HTMLElement {
   // The short way comes first: it is what someone standing in the orchard needs.
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
-    const verdict = el("p", tr("noFrostToday"), "soft");
-    const office = el("a", tr("frostOfficial"));
-    office.href = FROST_URL;
-    verdict.append(" ", office, ". ", tr("frostDate"));
+    const verdict = el("p", "", "soft");
+    verdict.append(...frostNotice());
     if (d.today) {
       const box = card(verdict, d.today.water, d.today.water.day, mine ? "today" : "exampleToday", d.today.record, d.today.now);
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -827,6 +826,8 @@ function todaySection(d: Data): HTMLElement {
   draft ??= newDraft(scene);
   const steps = wizard(lang, scene, dem, draft, (plot) => {
     forgetLedger(d);
+    const [x, y] = plot.corners[0]!;
+    plot.watered_on = wateredOn(plot.irrigation, latitude(scene.grid, y), longitude(scene.grid, x));
     write(`plot:${scene.id}`, JSON.stringify(plot));
     write("quick", null);
     usePlot(d, plot)
@@ -954,6 +955,7 @@ function todayForm(d: Data): HTMLElement {
     const value = (id: string) => f.querySelector<HTMLInputElement>(`#${id}`)!.valueAsNumber;
     plot.irrigation = { ...plot.irrigation, days_since_irrigation: value("today-days"), rain_mm: value("today-rain") };
     delete (plot as Quick).unsure;
+    plot.watered_on = wateredOn(plot.irrigation, ground(d).lat, ground(d).lon);
     // The typed date replaces the record's, but forgives nothing that was short.
     const ledger = ledgerOf(d);
     asked++;
@@ -1155,6 +1157,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
     const unsure = kind === "today" && !kept?.history ? data?.quick?.unsure : undefined;
     if (unsure) box.append(el("p", tr(`unsure_${unsure}`), "verdict frost"));
+    if (kind === "today" && (data!.quick ?? data!.plot)?.watered_on === todayOf(data!)) box.append(el("p", tr("wateredToday"), "verdict frost"));
     if (kind === "today") box.append(...waterTurns(w));
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
@@ -1305,25 +1308,39 @@ function day(iso: string): string {
 
 function nothingTonight(): HTMLElement {
   const p = el("p", `${t(lang, "saysNothing")} `, "verdict frost");
-  const office = el("a", t(lang, "frostOfficial"));
-  office.href = FROST_URL;
-  p.append(office, ". ", t(lang, "frostDate"));
+  p.append(...frostNotice());
   return p;
 }
 
+function frostNotice(): (Node | string)[] {
+  const office = el("a", t(lang, "frostOfficial"));
+  office.href = FROST_URL;
+  return [el("strong", t(lang, "frostNone")), ` ${t(lang, "frostLook")} `, office, "."];
+}
+
 function official(): HTMLElement {
-  const p = el("p", "", "soft");
+  const box = el("div", "", "soft emergency");
   // A person in danger is never sent to the weather office.
-  const said = t(lang, "emergency").split(/(13\d)/).map((part) => {
-    if (!/^13\d$/.test(part)) return part;
-    const call = el("a", part);
-    call.href = `tel:${part}`;
-    return call;
-  });
+  for (const [title, text] of [["fireTitle", "fire"], ["medicalTitle", "medical"]] as const) {
+    // The first time a number is named it is a link to call it.
+    const [before, number, ...after] = t(lang, text).split(/(13\d)/);
+    const call = el("a", number!);
+    call.href = `tel:${number}`;
+    const p = el("p");
+    p.append(el("strong", t(lang, title)), ` ${before}`, call, after.join(""));
+    box.append(p);
+  }
+  const office = el("p");
   const a = el("a", t(lang, "official"));
   a.href = OFFICIAL_URL;
-  p.append(...said, " ", a);
-  return p;
+  office.append(a);
+  box.append(office);
+  return box;
+}
+
+/** The day this was answered, when the answer is that it was watered that day. */
+function wateredOn(irrigation: Plot["irrigation"], lat: number, lon: number): string | undefined {
+  return irrigation.days_since_irrigation === 0 ? chileDay(new Date(), zoneAt(lat, lon)) : undefined;
 }
 
 langButton.addEventListener("click", () => {

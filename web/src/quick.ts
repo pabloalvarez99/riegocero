@@ -19,6 +19,8 @@ export interface Quick {
   irrigation: WaterRequest["irrigation"];
   /** When it was last watered is not known as a number of days, and what is assumed has to be said. */
   unsure?: "more" | "unknown";
+  /** As in a drawn plot. */
+  watered_on?: string | undefined;
 }
 
 export const CROPS = [

@@ -489,7 +489,7 @@ try {
   await wait(1500);
   const bare = await run("document.body.innerText");
   checked++;
-  if (!/toca regar/.test(bare) || !/Monitor de heladas/.test(bare) || /^English$/m.test(bare)) failures.push(`without the script: ${bare.slice(0, 200)}`);
+  if (!/toca regar/.test(bare) || !/Monitor de Heladas/.test(bare) || /^English$/m.test(bare)) failures.push(`without the script: ${bare.slice(0, 200)}`);
   await send("Emulation.setScriptExecutionDisabled", { value: false });
   await open();
   // The message to WhatsApp carries the figure and no place.
@@ -584,7 +584,7 @@ try {
   const noApp = await run("[!document.querySelector('.today'), ...['a[href=\"tel:131\"]','a[href=\"tel:132\"]'].map((q)=>!!document.querySelector(q)?.checkVisibility())]");
   checked++;
   if (noApp.some((ok) => !ok)) failures.push(`without its script the page [no app, 131, 132]: ${noApp}`);
-  const unsaid = await run(`${JSON.stringify(["riegocero NO avisa heladas", "riegocero does NOT warn of frost", "dos fechas, la de hoy y la de mañana", "two dates, today's and tomorrow's"])}.filter((s)=>!document.body.innerText.includes(s))`);
+  const unsaid = await run(`${JSON.stringify(["riegocero no avisa de heladas", "riegocero does not issue frost warnings", "revisa hoy y mañana", "check both dates"])}.filter((s)=>!document.body.innerText.includes(s))`);
   checked++;
   if (unsaid.length) failures.push(`without its script the page does not say: ${unsaid}`);
   await send("Network.setBlockedURLs", { urls: [] });

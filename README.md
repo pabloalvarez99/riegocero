@@ -5,7 +5,12 @@
 Cuánto regar hoy un huerto con goteo, sin comprar sensores.
 
 > **Nadie ha probado todavía esta tarjeta en un huerto real.** Pruébala primero en una hilera corta ([guía de prueba](docs/prueba-en-campo.md)).
-> **Los avisos de helada están apagados.** Para heladas, la fuente oficial: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). Si hay fuego y puedes salir, sal primero y llama desde afuera; si no puedes salir, llama ya desde donde estés. Por fuego o para un rescate, llama al 132 (Bomberos); si alguien no responde o está grave, al 131 (ambulancia).
+>
+> **riegocero no avisa de heladas.** Para esta noche y la madrugada, revisa hoy y mañana en el [Monitor de Heladas de la Dirección Meteorológica de Chile](https://climatologia.meteochile.gob.cl/application/diarioe/vistaMonitordeHeladas).
+>
+> **Incendio o rescate.** Llama a Bomberos al [132](tel:132). Si hay un incendio, sal si puedes hacerlo con seguridad y llama desde afuera. Si no puedes salir, llama al 132 de inmediato y di dónde estás.
+>
+> **Urgencia médica.** Si alguien no responde, le cuesta respirar o está gravemente enfermo o herido, llama de inmediato al [131](tel:131) (SAMU). Si hacen falta ambos servicios, dilo en la primera llamada y, si hay alguien más, pídele que llame al otro número.
 
 ## Qué problema resuelve y para quién
 

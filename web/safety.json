@@ -7,8 +7,8 @@
       "quick",
       "blocked"
     ],
-    "es": "no pronostica heladas para hoy",
-    "en": "does not forecast frost for today",
+    "es": "riegocero no avisa de heladas",
+    "en": "riegocero does not issue frost warnings",
     "before": ".today .minutes"
   },
   {
@@ -20,7 +20,7 @@
       "blocked"
     ],
     "es": "Dirección Meteorológica de Chile",
-    "en": "Dirección Meteorológica de Chile",
+    "en": "Chilean Meteorological Directorate’s Frost Monitor",
     "href": "https://climatologia.meteochile.gob.cl/application/diarioe/vistaMonitordeHeladas",
     "before": ".today .minutes"
   },
@@ -33,8 +33,8 @@
       "too-small",
       "blocked"
     ],
-    "es": "si alguien no responde o está grave, al 131 (ambulancia)",
-    "en": "if someone does not respond or is badly ill or hurt, call 131 (ambulance)",
+    "es": "Si alguien no responde, le cuesta respirar o está gravemente enfermo o herido, llama de inmediato al 131 (SAMU)",
+    "en": "If someone is unresponsive, has trouble breathing, or is seriously ill or injured, call 131 (ambulance) immediately",
     "href": "tel:131"
   },
   {
@@ -46,8 +46,8 @@
       "too-small",
       "blocked"
     ],
-    "es": "Por fuego o para un rescate, llama al 132 (Bomberos)",
-    "en": "For a fire or a rescue, call 132 (fire brigade)",
+    "es": "Llama a Bomberos al 132",
+    "en": "Call the fire brigade at 132",
     "href": "tel:132"
   },
   {
@@ -59,8 +59,8 @@
       "too-small",
       "blocked"
     ],
-    "es": "Si hay fuego y puedes salir, sal primero y llama desde afuera",
-    "en": "If there is a fire and you can get out, get out first and call from outside",
+    "es": "Si hay un incendio, sal si puedes hacerlo con seguridad y llama desde afuera",
+    "en": "If there’s a fire, get out if you can do so safely and call from outside",
     "href": "tel:132"
   },
   {
@@ -72,9 +72,21 @@
       "too-small",
       "blocked"
     ],
-    "es": "si no puedes salir, llama ya desde donde estés",
-    "en": "if you cannot get out, call now from where you are",
+    "es": "Si no puedes salir, llama al 132 de inmediato y di dónde estás",
+    "en": "If you can’t get out, call 132 immediately and say where you are",
     "href": "tel:132"
+  },
+  {
+    "id": "both-services",
+    "why": "a rescue with an injured person needs the fire brigade and the ambulance at once",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "Si hacen falta ambos servicios, dilo en la primera llamada y, si hay alguien más, pídele que llame al otro número",
+    "en": "If you need both services, say so on the first call and, if someone else is there, ask them to call the other number"
   },
   {
     "id": "frost-map-date",
@@ -84,8 +96,8 @@
       "quick",
       "blocked"
     ],
-    "es": "para la noche y la madrugada que vienen mira dos fechas, la de hoy y la de mañana",
-    "en": "for the coming night and dawn look at two dates, today's and tomorrow's",
+    "es": "Para esta noche y la madrugada, revisa hoy y mañana",
+    "en": "For tonight and early tomorrow morning, check both dates",
     "before": ".today .minutes"
   },
   {

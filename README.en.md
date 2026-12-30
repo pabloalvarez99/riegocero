@@ -5,7 +5,12 @@
 How long to run the drip irrigation today, without buying sensors.
 
 > **Nobody has tested this card in a real orchard yet.** Try it on one short row first ([field trial](docs/field-trial.md)).
-> **Frost warnings are turned off.** For frost, use the official source: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). If there is a fire and you can get out, get out first and call from outside; if you cannot get out, call now from where you are. For a fire or a rescue, call 132 (fire brigade); if someone does not respond or is badly ill or hurt, call 131 (ambulance).
+>
+> **riegocero does not issue frost warnings.** For tonight and early tomorrow morning, check both dates on the [Chilean Meteorological Directorate’s Frost Monitor (in Spanish)](https://climatologia.meteochile.gob.cl/application/diarioe/vistaMonitordeHeladas).
+>
+> **Fire or rescue.** Call the fire brigade at [132](tel:132). If there’s a fire, get out if you can do so safely and call from outside. If you can’t get out, call 132 immediately and say where you are.
+>
+> **Medical emergency.** If someone is unresponsive, has trouble breathing, or is seriously ill or injured, call [131](tel:131) (ambulance) immediately. If you need both services, say so on the first call and, if someone else is there, ask them to call the other number.
 
 ## The problem, and who it is for
 

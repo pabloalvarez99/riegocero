@@ -132,7 +132,7 @@ try {
     if (got !== wanted) failures.push(`${lang}, ${when}: «watered today» is ${got}, expected ${wanted}`);
   };
   const paper = async (name, lang, today) => {
-    await send("Emulation.setDeviceMetricsOverride", { width: 718, height: 1009, deviceScaleFactor: 1, mobile: false });
+    await send("Emulation.setDeviceMetricsOverride", { width: 733, height: 1024, deviceScaleFactor: 1, mobile: false });
     await send("Emulation.setEmulatedMedia", { media: "print" });
     await run("document.body.classList.add('print-one');document.querySelector('.today .card').classList.add('printing')");
     if (today) await expect(lang, "above", `${name} on paper`);
@@ -141,6 +141,8 @@ try {
     const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.3 });
     const sheets = (Buffer.from(data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
     console.log(`${name}: ${sheets} sheet(s), ${height}px, smallest ${small}px`);
+    // Where the room goes on the longest card.
+    if (name === "es avocado typed 0 turns") console.log(await run(`[...document.querySelectorAll('#app *, body > *:not(main)')].filter((e)=>e.checkVisibility()&&e.matches('p,h1,h2,h3,figure,footer,header,div.buttons,ul,ol,dl')).map((e)=>Math.round(e.getBoundingClientRect().height)+'px '+parseFloat(getComputedStyle(e).fontSize)+' '+e.textContent.trim().slice(0,70)).join('\\n')`));
     checked += 2;
     if (sheets !== 1) failures.push(`${name} prints on ${sheets} sheets`);
     // 11 points.
