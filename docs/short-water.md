@@ -25,9 +25,9 @@ Burgos, 1998), table 1 and the chapter of each species. Avocado:
 | Avocado | — | No safe moment known | Three Limarí trials: less water lowered yield in two, not in one; very uneven |
 | Blueberry, alfalfa, tomato, potato | — | No source found | — |
 
-Apple: page 40 says the middle stage may get less, not below 45% «of the water needed», but table 7,
-the trial it summarises, gives its levels as water available in the soil. 45% of one is not 45% of
-the other, so no figure is passed on.
+Apple: page 40 says the middle stage may get less and puts the floor as a share «of the water needed», but
+table 7, the trial it summarises, gives its levels as water available in the soil. The two are not the same
+measure, so no figure is passed on.
 
 The publication is from 1998 and much of it reports foreign trials. For FAO's account by
 crop see [Irrigation and Drainage Paper 66](https://www.fao.org/4/i2800e/i2800e.pdf); it has not

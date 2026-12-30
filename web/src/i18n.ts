@@ -235,7 +235,7 @@ const es = {
   miss_humidity: "humedad del aire",
   print: "Imprimir la tarjeta",
   sources: "De dónde salen los datos",
-  emergency: "Si hay fuego, sal primero y llama al 132 desde afuera; si no puedes salir, llama y pide que te rescaten. Si alguien no responde o está grave, llama al 131 (ambulancia); si hay fuego, apenas estés afuera, sin esperar a que lo apaguen. Si hay que rescatarlo, llama a Bomberos, 132.",
+  emergency: "Si hay fuego y puedes salir, sal primero y llama desde afuera; si no puedes salir, llama ya desde donde estés. Por fuego o para un rescate, llama al 132 (Bomberos); si alguien no responde o está grave, al 131 (ambulancia).",
   official: "Sobre el tiempo y las heladas manda la fuente oficial: Dirección Meteorológica de Chile",
   how: "Cómo se calcula",
   howText:
@@ -481,7 +481,7 @@ const en: Record<Key, string> = {
   miss_humidity: "air humidity",
   print: "Print the card",
   sources: "Where the data comes from",
-  emergency: "If there is a fire, get out first and call 132 from outside; if you cannot get out, call and ask to be rescued. If someone does not respond or is badly ill or hurt, call 131 (ambulance); in a fire, as soon as you are outside, without waiting for it to be put out. For a rescue, call the fire brigade, 132.",
+  emergency: "If there is a fire and you can get out, get out first and call from outside; if you cannot get out, call now from where you are. For a fire or a rescue, call 132 (fire brigade); if someone does not respond or is badly ill or hurt, call 131 (ambulance).",
   official: "On weather and frost the official source rules: Chile's weather service",
   how: "How it is computed",
   howText:

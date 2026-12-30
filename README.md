@@ -5,7 +5,7 @@
 Cuánto regar hoy un huerto con goteo, sin comprar sensores.
 
 > **Nadie ha probado todavía esta tarjeta en un huerto real.** Pruébala primero en una hilera corta ([guía de prueba](docs/prueba-en-campo.md)).
-> **Los avisos de helada están apagados.** Para heladas, la fuente oficial: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). Si hay fuego, sal primero y llama al 132 desde afuera; si no puedes salir, llama y pide que te rescaten. Si alguien no responde o está grave, llama al 131 (ambulancia); si hay fuego, apenas estés afuera, sin esperar a que lo apaguen. Si hay que rescatarlo, llama a Bomberos, 132.
+> **Los avisos de helada están apagados.** Para heladas, la fuente oficial: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). Si hay fuego y puedes salir, sal primero y llama desde afuera; si no puedes salir, llama ya desde donde estés. Por fuego o para un rescate, llama al 132 (Bomberos); si alguien no responde o está grave, al 131 (ambulancia).
 
 ## Qué problema resuelve y para quién
 

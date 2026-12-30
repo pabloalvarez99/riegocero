@@ -23,13 +23,10 @@ test("without JavaScript the hand test is told in the same words as on the card"
 
 test("without JavaScript a person in danger is sent to the ambulance, and tonight's frost to the right map", () => {
   // SENAPRED sends a rescue to the fire brigade; 131 is the ambulance.
-  for (const [number, times] of [["131", 2], ["132", 4]] as const) assert.equal(shown.match(new RegExp(`href="tel:${number}"`, "g"))?.length, times, number);
-  // SENAPRED, on fires in buildings: get out, then call from outside; whoever cannot get out calls to be rescued.
-  assert.match(t("es", "emergency"), /Si hay fuego, sal primero y llama al 132 desde afuera; si no puedes salir, llama y pide que te rescaten/);
-  assert.match(t("en", "emergency"), /If there is a fire, get out first and call 132 from outside; if you cannot get out, call and ask to be rescued/);
-  // Leaving a fire is read before any number to call for someone else.
-  assert.match(t("es", "emergency"), /^Si hay fuego, sal primero.*Si alguien no responde o está grave, llama al 131.*si hay fuego, apenas estés afuera, sin esperar/);
-  assert.match(t("en", "emergency"), /^If there is a fire, get out first.*If someone does not respond.*call 131.*in a fire, as soon as you are outside, without waiting/);
+  for (const number of ["131", "132"]) assert.equal(shown.match(new RegExp(`href="tel:${number}"`, "g"))?.length, 2, number);
+  // Whoever can leave a fire leaves and then calls; whoever cannot calls at once. No call waits for anything else.
+  assert.equal(t("es", "emergency"), "Si hay fuego y puedes salir, sal primero y llama desde afuera; si no puedes salir, llama ya desde donde estés. Por fuego o para un rescate, llama al 132 (Bomberos); si alguien no responde o está grave, al 131 (ambulancia).");
+  assert.equal(t("en", "emergency"), "If there is a fire and you can get out, get out first and call from outside; if you cannot get out, call now from where you are. For a fire or a rescue, call 132 (fire brigade); if someone does not respond or is badly ill or hurt, call 131 (ambulance).");
   for (const readme of ["README.md", "README.en.md"]) {
     const page = readFileSync(new URL(`../../${readme}`, import.meta.url), "utf8");
     assert.ok(page.includes(t(readme === "README.md" ? "es" : "en", "emergency")), readme);
@@ -60,8 +57,15 @@ test("before any script runs, the page says it gives no frost warnings and promi
   assert.doesNotMatch(html, /avisa si|warns of/);
 });
 
-test("if the script never arrives, the ambulance and the fire brigade are still on the page", () => {
+test("if the script never arrives, the ambulance, the fire brigade and the frost notice are still on the page in both languages", () => {
   const always = shown.replace(/<noscript>[\s\S]*?<\/noscript>/g, "");
   for (const number of ["131", "132"]) assert.ok(always.includes(`href="tel:${number}"`), number);
-  for (const lang of ["es", "en"] as const) assert.ok(always.replace(/<[^>]+>/g, "").includes(t(lang, "emergency")), lang);
+  const text = always.replace(/<[^>]+>/g, "");
+  for (const lang of ["es", "en"] as const) {
+    assert.ok(text.includes(t(lang, "emergency")), lang);
+    assert.ok(text.includes(t(lang, "frostDate")), lang);
+  }
+  assert.match(text, /riegocero NO avisa heladas\./);
+  assert.match(text, /riegocero does NOT warn of frost\./);
+  assert.equal(always.match(/href="[^"]*vistaMonitordeHeladas"/g)?.length, 2);
 });

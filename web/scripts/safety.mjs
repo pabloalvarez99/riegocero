@@ -584,6 +584,9 @@ try {
   const noApp = await run("[!document.querySelector('.today'), ...['a[href=\"tel:131\"]','a[href=\"tel:132\"]'].map((q)=>!!document.querySelector(q)?.checkVisibility())]");
   checked++;
   if (noApp.some((ok) => !ok)) failures.push(`without its script the page [no app, 131, 132]: ${noApp}`);
+  const unsaid = await run(`${JSON.stringify(["riegocero NO avisa heladas", "riegocero does NOT warn of frost", "dos fechas, la de hoy y la de mañana", "two dates, today's and tomorrow's"])}.filter((s)=>!document.body.innerText.includes(s))`);
+  checked++;
+  if (unsaid.length) failures.push(`without its script the page does not say: ${unsaid}`);
   await send("Network.setBlockedURLs", { urls: [] });
   await send("Network.setCacheDisabled", { cacheDisabled: false });
   // The page's data may not arrive: what protects people stays.

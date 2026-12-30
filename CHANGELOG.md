@@ -30,7 +30,7 @@ rain, with the chance the forecast gave, and what to water «if you water today�
 anyway?». «Yes» counts that water; «I do not remember» counts it too, as an unanswered card to water does, and that day
 does not wait for rain again. Unanswered counts as not watered. The question never holds the card back.
 
-The apple cut no longer gives «45% of demand», which read as a share of the card's minutes: the source's trial measures
+The apple cut no longer gives a share of demand, which read as a share of the card's minutes: the source's trial measures
 water left in the soil. The publication is named as INIA, Serie La Platina 70.
 
 ### Nothing about frost can be passed on (29 December 2026)
@@ -46,9 +46,10 @@ the comuna whose record was lost, and the hand test on the same card decides.
 
 ### A person in danger is sent to the ambulance (30 December 2026)
 
-The foot of the page said that in an emergency the weather office rules. It now gives 131 first and keeps the weather
-office for weather and frost. In a fire it says to get out first and call from
-outside. The page also says to look at two dates on the office's frost map, today's and tomorrow's.
+The foot of the page said that in an emergency the weather office rules. It now gives 132 and 131 and keeps the weather
+office for weather and frost. Whoever can get out of a fire gets out and calls from outside; whoever cannot calls at
+once from where they are. No call waits for being outside. If the script never arrives, the page still says in both
+languages that it gives no frost warnings and which two dates to look at. The page also says to look at two dates on the office's frost map, today's and tomorrow's.
 
 ### Today's water no longer drops when the need grows (29 December 2026)
 

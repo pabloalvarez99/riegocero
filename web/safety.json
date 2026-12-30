@@ -33,8 +33,8 @@
       "too-small",
       "blocked"
     ],
-    "es": "Si alguien no responde o está grave, llama al 131 (ambulancia); si hay fuego, apenas estés afuera",
-    "en": "If someone does not respond or is badly ill or hurt, call 131 (ambulance); in a fire, as soon as you are outside",
+    "es": "si alguien no responde o está grave, al 131 (ambulancia)",
+    "en": "if someone does not respond or is badly ill or hurt, call 131 (ambulance)",
     "href": "tel:131"
   },
   {
@@ -46,21 +46,34 @@
       "too-small",
       "blocked"
     ],
-    "es": "llama a Bomberos, 132",
-    "en": "call the fire brigade, 132",
+    "es": "Por fuego o para un rescate, llama al 132 (Bomberos)",
+    "en": "For a fire or a rescue, call 132 (fire brigade)",
     "href": "tel:132"
   },
   {
     "id": "fire-out-first",
-    "why": "in a fire SENAPRED says to get out first and call from outside",
+    "why": "whoever can leave a fire leaves first and calls from outside",
     "scenes": [
       "example",
       "quick",
       "too-small",
       "blocked"
     ],
-    "es": "Si hay fuego, sal primero y llama al 132 desde afuera",
-    "en": "If there is a fire, get out first and call 132 from outside",
+    "es": "Si hay fuego y puedes salir, sal primero y llama desde afuera",
+    "en": "If there is a fire and you can get out, get out first and call from outside",
+    "href": "tel:132"
+  },
+  {
+    "id": "fire-trapped-calls-now",
+    "why": "whoever cannot get out of a fire calls at once, without waiting to be outside",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "si no puedes salir, llama ya desde donde estés",
+    "en": "if you cannot get out, call now from where you are",
     "href": "tel:132"
   },
   {

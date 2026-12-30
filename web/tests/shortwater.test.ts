@@ -31,6 +31,7 @@ test("for avocado nothing but «no safe moment is known» is said, in either lan
 test("for apple no share of the card's water is given", () => {
   assert.equal(shortWater("es", "apple")[1], "Donde menos duele: En la etapa media, desde unas 7 semanas después de floración hasta que el brote deja de crecer, un ensayo extranjero en Granny Smith pudo regar menos. La fuente no alcanza para decir cuántos minutos menos.");
   assert.equal(shortWater("en", "apple")[1], "Where it hurts least: In the middle stage, from about 7 weeks after bloom until shoot growth ends, a trial abroad on Granny Smith could water less. The source is not enough to say how many minutes less.");
+  assert.doesNotMatch(readFileSync(new URL("../../docs/short-water.md", import.meta.url), "utf8"), /45 ?%/);
 });
 
 test("the source of the cuts is named as the one the card links to", () => {
