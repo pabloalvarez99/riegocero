@@ -28,8 +28,8 @@ test("without JavaScript a person in danger is sent to the ambulance, and tonigh
   assert.match(t("es", "emergency"), /Si hay fuego, sal primero y llama al 132 desde afuera; si no puedes salir, llama y pide que te rescaten/);
   assert.match(t("en", "emergency"), /If there is a fire, get out first and call 132 from outside; if you cannot get out, call and ask to be rescued/);
   // Leaving a fire is read before any number to call for someone else.
-  assert.match(t("es", "emergency"), /^Si hay fuego, sal primero.*Si no hay fuego y alguien no responde/);
-  assert.match(t("en", "emergency"), /^If there is a fire, get out first.*If there is no fire and someone does not respond/);
+  assert.match(t("es", "emergency"), /^Si hay fuego, sal primero.*Si alguien no responde o está grave, llama al 131.*si hay fuego, apenas estén afuera, sin esperar/);
+  assert.match(t("en", "emergency"), /^If there is a fire, get out first.*If someone does not respond.*call 131.*in a fire, as soon as you are outside, without waiting/);
   for (const readme of ["README.md", "README.en.md"]) {
     const page = readFileSync(new URL(`../../${readme}`, import.meta.url), "utf8");
     assert.ok(page.includes(t(readme === "README.md" ? "es" : "en", "emergency")), readme);

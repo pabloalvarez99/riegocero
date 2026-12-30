@@ -513,7 +513,8 @@ try {
   const small = await run(`(()=>{const out=[];const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=walk.nextNode());){const e=n.parentElement;if(!n.textContent.trim()||!e.checkVisibility()||e.closest('script'))continue;const px=parseFloat(getComputedStyle(e).fontSize);if(px<16)out.push(px+'px '+n.textContent.trim().slice(0,40))}return out.slice(0,5).join(' | ')})()`);
   checked++;
   if (small) failures.push(`printed under 12 points: ${small}`);
-  const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.69 });
+  // A4 is 11.69 inches high. The letters of another computer take a little more: a card that just fits here is two sheets there.
+  const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.3 });
   const sheets = (Buffer.from(data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   checked++;
   if (sheets !== 1) failures.push(`the printed card takes ${sheets} sheets`);
@@ -541,6 +542,10 @@ try {
   await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the orchard with its hours held back");
   await run("[...document.querySelectorAll('.today button')].find((b)=>b.textContent==='Este es otro huerto').click()");
   await until("!!document.querySelector('.today .minutes') && !document.querySelector('.today').textContent.includes('hoy no te damos horas')", "the other orchard's hours");
+  checked++;
+  // Neighbours share a comuna and even a map cell: filled in again, it may be the first one, so it is asked again.
+  await run(answers(8, 4));
+  await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the hours held back again for an orchard filled in anew");
   checked++;
   // The page's data may not arrive: what protects people stays.
   noData = true;

@@ -320,7 +320,7 @@ function owedLost(d: Data): boolean {
   try {
     const [date, where, ...others] = JSON.parse(read("owed-lost") ?? "[]") as [string?, ...(Place | null)[]];
     if (date !== todayOf(d)) return false;
-    // The person said this one is another orchard: that holds for this very place, for the day.
+    // The person said this one is another orchard: that holds until they draw or fill in one again.
     const here = JSON.stringify(place(d));
     return !others.some((o) => JSON.stringify(o) === here) && mayBeSame(where, place(d));
   } catch {
@@ -342,8 +342,15 @@ function otherOrchard(d: Data): HTMLElement {
   return box;
 }
 
+/** Neighbours share a map cell: whoever draws or fills in an orchard again is asked again which one it is. */
+function askWhichAgain(): void {
+  const lost = JSON.parse(read("owed-lost") ?? "[]") as unknown[];
+  if (lost.length > 2) write("owed-lost", JSON.stringify(lost.slice(0, 2)));
+}
+
 /** A new parcel or crop, or the farmer deleting their data, starts the record again. */
 function forgetLedger(d: Data): void {
+  askWhichAgain();
   // Deleted with days ahead of the phone: what was short is no longer known, so today has no hours.
   if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", JSON.stringify([todayOf(d), place(d)]));
   asked++;
@@ -667,6 +674,7 @@ function todaySection(d: Data): HTMLElement {
   if (blocked()) section.append(el("p", tr("notKept"), "verdict"));
   const ask = (saved: Quick | null) =>
     quickForm(lang, d.comunas!, saved, async (q) => {
+      askWhichAgain();
       if (!saved || saved.irrigation.crop !== q.irrigation.crop || saved.comuna[0] !== q.comuna[0]) forgetLedger(d);
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
