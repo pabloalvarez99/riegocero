@@ -323,6 +323,8 @@ try {
     });
     checked += result.checked;
     failures.push(...result.failures);
+    // Their forecast is dated to a fixed day: left in place, what follows fails on any other date.
+    attackForecast = undefined;
   } else for (const lang of ["es", "en"]) {
     current = lang;
     for (const [screen, width, height] of [["phone", 360, 740], ["desktop", 1280, 900]]) {
