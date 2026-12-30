@@ -326,7 +326,7 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
   const history = ledger.log.some((e) => e.date < f.date);
   const noRain = missingRain(ledger, past, f.date);
   const rainWhen = !history && answered.days_since_irrigation > 2 && answered.rain_mm > 5;
-  write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm, now && (now.fits ? now.net_mm : 0))));
+  write(ledgerKey(d), JSON.stringify(record(ledger, f.date, water.wait || !water.fits ? 0 : water.net_mm, now && (now.fits ? now.net_mm : 0), water.etc_mm)));
   d.today = { water, now, asked: new Date(f.asked), record: { days: answered.days_since_irrigation, history, noPast, noRain, rainWhen, owedKept: ledger.kept === f.date } };
 }
 

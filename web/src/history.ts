@@ -9,7 +9,7 @@ export function readLedger(text: string | null): Ledger | null {
       Number.isFinite(v.owed0_mm) &&
       Array.isArray(v.log) &&
       v.log.every((e) => /^\d{4}-\d\d-\d\d$/.test(e.date) && Number.isFinite(e.said_net_mm) && [null, "yes", "less", "no"].includes(e.did) &&
-        [undefined, "yes", "no", "unknown"].includes(e.anyway) && (e.wait_net_mm === undefined || Number.isFinite(e.wait_net_mm)));
+        [undefined, "yes", "no", "unknown"].includes(e.anyway) && (e.wait_net_mm === undefined || Number.isFinite(e.wait_net_mm)) && (e.used_mm === undefined || Number.isFinite(e.used_mm)));
     return ok ? (v as Ledger) : null;
   } catch {
     return null;
@@ -94,10 +94,11 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
   let left = owed(ledger, past, today);
   if (last && last.date < dayBefore(today)) {
     // After a long absence the weather served no longer reaches the record's first day: a day it
-    // counts and we cannot see is taken at the use of the oldest day we have, and without rain.
+    // counts and we cannot see is taken at the use its card computed, and without rain. A record
+    // saved before cards kept it has only the oldest day we have.
     const seen = [...past];
     for (let d = dayBefore(last.date); d >= ledger.log[0]!.date; d = dayBefore(d)) {
-      if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: past[0]?.etc_mm ?? 0, rain_mm: 0 });
+      if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: ledger.log.find((e) => e.date === d)?.used_mm ?? past[0]?.etc_mm ?? 0, rain_mm: 0 });
     }
     // A card never answered is not taken as watered here: typing a date skips the question, and the
     // card says that what was short is still counted.

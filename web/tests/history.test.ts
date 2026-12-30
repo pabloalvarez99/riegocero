@@ -105,3 +105,11 @@ test("changing the answers with an older date: a card after it that was never an
   const ledger: Ledger = { owed0_mm: 10, log: [entry("2026-01-01", null), entry("2026-01-02", "yes"), entry("2026-01-04", null), entry("2026-01-05", null)] };
   assert.deepEqual(unwatered(ledger, "2026-01-05", 2).log.map((e) => e.did), [null, "yes", "no", null]);
 });
+
+// Autumn, 90 days away: the day before the last card is no longer served, and today's use is far less than it was.
+test("a day no longer served is taken at the use its own card computed", () => {
+  const ledger = record(record({ owed0_mm: 10, log: [] }, "2026-01-01", 2, undefined, 8), "2026-01-02", 2, undefined, 7);
+  const answered = answer(answer(ledger, "2026-01-01", "no"), "2026-01-02", "no");
+  const past = Array.from({ length: 14 }, (_, k) => ({ date: `2026-03-${String(18 + k).padStart(2, "0")}`, etc_mm: 2, rain_mm: 0 }));
+  assert.equal(corrected(readLedger(JSON.stringify(answered))!, past, "2026-04-01", 0, 0).owed0_mm, 18);
+});

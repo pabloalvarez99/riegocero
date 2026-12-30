@@ -15,6 +15,8 @@ export interface Entry {
   wait_net_mm?: number;
   /** The answer to «did you water all the same?»; absent while unanswered, which counts as not. */
   anyway?: Anyway;
+  /** The use the card computed for its day, mm: all that is known of it once its weather is no longer served. */
+  used_mm?: number;
 }
 
 export interface Ledger {
@@ -70,11 +72,12 @@ export function recentUse(past: PastDay[], today: string): number | null {
 }
 
 /** Writes down today's card, keeping an answer already given. Old entries are dropped. */
-export function record(ledger: Ledger, date: string, said_net_mm: number, wait_net_mm?: number): Ledger {
+export function record(ledger: Ledger, date: string, said_net_mm: number, wait_net_mm?: number, used_mm?: number): Ledger {
   const before = ledger.log.find((e) => e.date === date);
   const entry: Entry = { date, said_net_mm, did: before?.did ?? null };
   if (wait_net_mm !== undefined) entry.wait_net_mm = wait_net_mm;
   if (before?.anyway) entry.anyway = before.anyway;
+  if (used_mm !== undefined) entry.used_mm = used_mm;
   const log = [...ledger.log.filter((e) => e.date !== date), entry];
   return { ...ledger, log: log.sort((a, b) => a.date.localeCompare(b.date)).slice(-60) };
 }

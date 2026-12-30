@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### After weeks away, what is short no longer takes today's weather for old days (30 December 2026)
+
+A day whose real weather is no longer served was taken at the use of a day weeks later, so after a hot season that came
+to less water than was missing. Each card now keeps the use it computed, and that is what counts.
+
 ### The short form asks when you last watered (30 December 2026)
 
 It took yesterday for granted, so whoever had watered three days ago was told about a third of the water. It now asks,
