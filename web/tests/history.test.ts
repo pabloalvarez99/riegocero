@@ -90,3 +90,12 @@ test("a day short is not forgotten after more days away than the weather served"
   const unwatered: Ledger = { ...ledger, log: [ledger.log[0]!, { date: "2026-01-02", said_net_mm: 5, did: "no" }] };
   assert.equal(corrected(unwatered, past, "2026-01-23", 0, 0).owed0_mm, 5);
 });
+
+// Typing a date skips «did you water?»: the card never answered may not have been watered, so its water stays short.
+test("typing a date does not take an unanswered card as watered", () => {
+  const ledger: Ledger = { owed0_mm: 27.3, log: [{ date: "2026-01-01", said_net_mm: 3.9, did: null }] };
+  const past = [{ date: "2026-01-01", etc_mm: 4, rain_mm: 0 }];
+  assert.equal(corrected(ledger, past, "2026-01-09", 0, 0).owed0_mm, 27.3);
+  const answered: Ledger = { ...ledger, log: [{ date: "2026-01-01", said_net_mm: 3.9, did: "yes" }] };
+  assert.equal(corrected(answered, past, "2026-01-09", 0, 0).owed0_mm, 27.3 - 3.9);
+});

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Typing a date no longer takes an unanswered card as watered (30 December 2026)
+
+After days away, typing when you last watered skips «did you water?», and the last card was counted as done all the same.
+Its water now stays short, and the card says it is still counting it.
+
 ### Wet sand is not told to be watered (30 December 2026)
 
 Where the soil is sand, or not known, the hand test said to water when the sample fell apart, even if it left its wet

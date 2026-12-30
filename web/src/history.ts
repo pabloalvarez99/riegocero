@@ -99,7 +99,10 @@ export function corrected(ledger: Ledger, past: PastDay[], today: string, claime
     for (let d = dayBefore(last.date); d >= ledger.log[0]!.date; d = dayBefore(d)) {
       if (!seen.some((p) => p.date === d)) seen.unshift({ date: d, etc_mm: past[0]?.etc_mm ?? 0, rain_mm: 0 });
     }
-    left = owed(ledger, seen, last.date) - applied(last) - effectiveRain(rain_mm);
+    // A card never answered is not taken as watered here: typing a date skips the question, and the
+    // card says that what was short is still counted.
+    const went = last.did === null && !last.anyway ? 0 : applied(last);
+    left = owed(ledger, seen, last.date) - went - effectiveRain(rain_mm);
   } else if (last?.date === today && last.did) {
     left -= last.said_net_mm * SHARE[last.did];
   }
