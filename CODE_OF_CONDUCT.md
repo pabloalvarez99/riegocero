@@ -56,20 +56,17 @@ an individual is representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported privately to the project maintainers without using email through:
+reported to the community leaders responsible for enforcement.
 
-1. **GitHub Private Vulnerability Reporting** on this repository: open the
-   **Security** tab and click **Report a vulnerability**
-   (`https://github.com/pabloalvarez99/riegocero/security/advisories/new`).
-   This private form is explicitly accepted for Code of Conduct reports as well
-   as security reports, and is visible only to the repository maintainers.
-2. **GitHub Abuse Reporting**: for platform-level harassment, threats, or
-   doxxing, also report the content or account directly to GitHub Support via
-   [GitHub's abuse reporting flow](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
+There is no dedicated contact for conduct yet. For now you can use this
+repository's private GitHub form, **Security → Report a vulnerability**
+(<https://github.com/pabloalvarez99/riegocero/security/advisories/new>): it reaches the maintainers privately, and anyone they add to the
+report. You can also report directly to GitHub:
+[Reporting abuse or spam](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
 
 All complaints will be reviewed and investigated promptly and fairly. All
-maintainers are obligated to respect the privacy and security of the reporter of
-any incident.
+community leaders are obligated to respect the privacy and security of the
+reporter of any incident.
 
 ## Enforcement Guidelines
 
@@ -129,3 +126,7 @@ Community Impact Guidelines were inspired by
 [homepage]: https://www.contributor-covenant.org
 [v2.1]: https://www.contributor-covenant.org/version/2/1/code_of_conduct.html
 [mozilla]: https://github.com/mozilla/diversity
+
+The Contributor Covenant text is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); it is used here
+with changes. This repository's MIT license covers the code, not this document.

@@ -2,6 +2,8 @@
 
 # riegocero
 
+**Ante una emergencia, llama: 131 ambulancia, 132 Bomberos, 133 Carabineros.** Los issues de GitHub son para problemas de la página; nadie los lee al momento.
+
 Cuánto regar hoy un huerto con goteo, sin comprar sensores.
 
 > **Nadie ha probado todavía esta tarjeta en un huerto real.** Pruébala primero en una hilera corta ([guía de prueba](docs/prueba-en-campo.md)).
@@ -68,4 +70,4 @@ Todas las pruebas: `./ci.sh` (pide además Python 3 y Chromium).
 
 ## Licencia
 
-[MIT](LICENSE). Copyright (c) 2026 Pablo Figueroa Álvarez. Datos y atribuciones: [DATA.md](DATA.md) y [THIRD_PARTY.md](THIRD_PARTY.md).
+Código: [MIT](LICENSE). Copyright (c) 2026 Pablo Figueroa Álvarez. Datos y atribuciones: [DATA.md](DATA.md) y [THIRD_PARTY.md](THIRD_PARTY.md). El [código de conducta](CODE_OF_CONDUCT.md) se adapta de Contributor Covenant 2.1, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

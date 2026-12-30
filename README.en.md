@@ -2,6 +2,8 @@
 
 # riegocero
 
+**In an emergency, call: 131 ambulance, 132 fire brigade (Bomberos), 133 police (Carabineros).** GitHub issues are for problems with the page; nobody reads them right away.
+
 How long to run the drip irrigation today, without buying sensors.
 
 > **Nobody has tested this card in a real orchard yet.** Try it on one short row first ([field trial](docs/field-trial.md)).
@@ -68,4 +70,4 @@ All checks: `./ci.sh` (also needs Python 3 and Chromium).
 
 ## License
 
-[MIT](LICENSE). Copyright (c) 2026 Pablo Figueroa Álvarez. Data and attributions: [DATA.md](DATA.md) and [THIRD_PARTY.md](THIRD_PARTY.md).
+Code: [MIT](LICENSE). Copyright (c) 2026 Pablo Figueroa Álvarez. Data and attributions: [DATA.md](DATA.md) and [THIRD_PARTY.md](THIRD_PARTY.md). The [code of conduct](CODE_OF_CONDUCT.md) is adapted from Contributor Covenant 2.1, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

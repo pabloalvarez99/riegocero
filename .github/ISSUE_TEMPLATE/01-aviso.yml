@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Ante una emergencia no escribas un issue: llama al 131 (ambulancia), 132 (bomberos) o 133 (Carabineros).**
+        **Ante una emergencia no escribas un issue: llama al 131 (ambulancia), 132 (bomberos) o 133 (Carabineros).** Nadie lee esto al momento.
 
         Esto es público. **No** escribas nombres, teléfonos, correos ni la ubicación exacta del huerto; con la comuna basta.
   - type: textarea
