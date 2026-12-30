@@ -74,52 +74,67 @@ try {
   }
   if (!port) throw new Error("Chromium did not start within 60 s");
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
-  let id = 0;
-  const pending = new Map();
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      pending.set(++id, resolve);
-      ws.send(JSON.stringify({ id, method, params }));
-      setTimeout(() => reject(new Error(`${method} did not answer: ${String(params.expression ?? params.url ?? "").slice(0, 120)}`)), 60_000).unref();
-    });
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id) pending.get(m.id)?.(m.result);
-    else if (m.method === "Fetch.requestPaused" && m.params.request.url.includes("eox.at")) {
-      // Counted and refused: the test never reaches the provider.
-      asked++;
-      send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "Failed" });
-    } else if (m.method === "Fetch.requestPaused") {
-      send("Fetch.fulfillRequest", {
-        requestId: m.params.requestId,
-        responseCode: down ? 503 : 200,
-        responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
-        body: attackForecast
-          ? Buffer.from(JSON.stringify(attackForecast(new URL(m.params.request.url)))).toString("base64")
-          : forecast(raining),
+  /** One connection to one tab. */
+  const connect = async (address) => {
+    const ws = new WebSocket(address);
+    await new Promise((r) => (ws.onopen = r));
+    let id = 0;
+    const pending = new Map();
+    const send = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        pending.set(++id, resolve);
+        ws.send(JSON.stringify({ id, method, params }));
+        setTimeout(() => reject(new Error(`${method} did not answer: ${String(params.expression ?? params.url ?? "").slice(0, 120)}`)), 60_000).unref();
       });
-    }
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.id) pending.get(m.id)?.(m.result);
+      else if (m.method === "Fetch.requestPaused" && m.params.request.url.includes("eox.at")) {
+        // Counted and refused: the test never reaches the provider.
+        asked++;
+        send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "Failed" });
+      } else if (m.method === "Fetch.requestPaused") {
+        send("Fetch.fulfillRequest", {
+          requestId: m.params.requestId,
+          responseCode: down ? 503 : 200,
+          responseHeaders: [{ name: "access-control-allow-origin", value: "*" }, { name: "content-type", value: "application/json" }],
+          body: attackForecast
+            ? Buffer.from(JSON.stringify(attackForecast(new URL(m.params.request.url)))).toString("base64")
+            : forecast(raining),
+        });
+      }
+    };
+    // A script that fails inside the page fails the check: `undefined` would read as "nothing wrong".
+    const run = async (expression) => {
+      const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      if (exceptionDetails) throw Object.assign(new Error(`a script failed in the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`), { inPage: true });
+      return result.value;
+    };
+    const until = async (expression, what) => {
+      let last = "";
+      for (let i = 0; i < 300; i++) {
+        // While the page loads the question itself may fail: that is "not yet".
+        const yes = await run(expression).catch((e) => {
+          if (!e.inPage) throw e;
+          last = `; last error: ${e.message}`;
+        });
+        if (yes) return;
+        await wait(100);
+      }
+      throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}${last}`);
+    };
+    return { ws, send, run, until };
   };
-  // A script that fails inside the page fails the check: `undefined` would read as "nothing wrong".
-  const run = async (expression) => {
-    const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (exceptionDetails) throw Object.assign(new Error(`a script failed in the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`), { inPage: true });
-    return result.value;
-  };
-  const until = async (expression, what) => {
-    let last = "";
-    for (let i = 0; i < 300; i++) {
-      // While the page loads the question itself may fail: that is "not yet".
-      const yes = await run(expression).catch((e) => {
-        if (!e.inPage) throw e;
-        last = `; last error: ${e.message}`;
-      });
-      if (yes) return;
-      await wait(100);
-    }
-    throw new Error(`the page never showed ${what}; it says: ${await run("document.querySelector('.today')?.innerText.slice(0, 600)")}${last}`);
+  const { ws, send, run, until } = await connect(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
+  /** A tab of its own beside the first: same storage, another session. */
+  const tab = async () => {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true });
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    const other = await connect(list.find((p) => p.id === targetId).webSocketDebuggerUrl);
+    await other.send("Fetch.enable", { patterns: [{ urlPattern: "*api.open-meteo.com*" }, { urlPattern: "*eox.at*" }] });
+    await other.send("Network.enable");
+    await other.send("Network.setBypassServiceWorker", { bypass: true });
+    return { ...other, close: () => send("Target.closeTarget", { targetId }) };
   };
   // Page.navigate answers before the new page is there; a marker tells the old one apart.
   const open = async () => {
@@ -540,13 +555,37 @@ try {
   await run(`localStorage.setItem('owed-lost', JSON.stringify(['${chile}', null]))`);
   await open();
   await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the orchard with its hours held back");
-  await run("[...document.querySelectorAll('.today button')].find((b)=>b.textContent==='Este es otro huerto').click()");
-  await until("!!document.querySelector('.today .minutes') && !document.querySelector('.today').textContent.includes('hoy no te damos horas')", "the other orchard's hours");
+  // The word is given in a second tab: the first one may still show the orchard whose count was deleted.
+  const second = await tab();
+  const heldBack = "document.querySelector('.today')?.textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')";
+  const given = "!!document.querySelector('.today .minutes') && !document.querySelector('.today').textContent.includes('hoy no te damos horas')";
+  await second.send("Page.navigate", { url });
+  await second.until(heldBack, "the second tab with its hours held back");
+  await second.run("[...document.querySelectorAll('.today button')].find((b)=>b.textContent==='Este es otro huerto').click()");
+  await second.until(given, "the other orchard's hours");
   checked++;
+  await run("document.querySelector('header button').click(); document.querySelector('header button').click()");
+  checked++;
+  if (!(await run(heldBack))) failures.push("another tab's «this is another orchard» gave this one its hours");
   // Neighbours share a comuna and even a map cell: filled in again, it may be the first one, so it is asked again.
   await run(answers(8, 4));
   await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the hours held back again for an orchard filled in anew");
   checked++;
+  // What was filled in there may be the first orchard: the second tab, loaded again, asks again.
+  await second.run("window.__old = true");
+  await second.send("Page.reload");
+  await second.until(`!window.__old && ${heldBack}`, "the second tab asking again after the orchard was filled in anew");
+  checked++;
+  await second.close();
+  // The script may never arrive: the numbers are there without it.
+  await send("Network.setCacheDisabled", { cacheDisabled: true });
+  await send("Network.setBlockedURLs", { urls: ["*/assets/*.js"] });
+  await open();
+  const noApp = await run("[!document.querySelector('.today'), ...['a[href=\"tel:131\"]','a[href=\"tel:132\"]'].map((q)=>!!document.querySelector(q)?.checkVisibility())]");
+  checked++;
+  if (noApp.some((ok) => !ok)) failures.push(`without its script the page [no app, 131, 132]: ${noApp}`);
+  await send("Network.setBlockedURLs", { urls: [] });
+  await send("Network.setCacheDisabled", { cacheDisabled: false });
   // The page's data may not arrive: what protects people stays.
   noData = true;
   await send("Network.setCacheDisabled", { cacheDisabled: true });

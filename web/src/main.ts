@@ -173,6 +173,28 @@ function write(key: string, value: string | null): void {
   }
 }
 
+/**
+ * The orchards this tab was told are another one, each beside the deleted count it was said of.
+ * Kept per tab: another tab may still show the orchard whose count was deleted.
+ */
+function toldOther(): string[] {
+  try {
+    return JSON.parse(sessionStorage.getItem("other-orchard") ?? "[]") as string[];
+  } catch {
+    return JSON.parse(visit.get("other-orchard") ?? "[]") as string[];
+  }
+}
+
+function tellOther(said: string): void {
+  const all = JSON.stringify([...toldOther(), said]);
+  visit.set("other-orchard", all);
+  try {
+    sessionStorage.setItem("other-orchard", all);
+  } catch {
+    // Same as above.
+  }
+}
+
 /** Puts the farmer's parcel on the map. It gets no figure until today's forecast is in. */
 /**
  * Counts the figures asked. Only the newest may be shown or written: an earlier answer, or one for
@@ -318,11 +340,11 @@ function place(d: Data): Place | null {
 /** A count was deleted today over a bad date, and nothing says it was another orchard's. */
 function owedLost(d: Data): boolean {
   try {
-    const [date, where, ...others] = JSON.parse(read("owed-lost") ?? "[]") as [string?, ...(Place | null)[]];
+    const lost = read("owed-lost") ?? "[]";
+    const [date, where] = JSON.parse(lost) as [string?, (Place | null)?];
     if (date !== todayOf(d)) return false;
-    // The person said this one is another orchard: that holds until they draw or fill in one again.
-    const here = JSON.stringify(place(d));
-    return !others.some((o) => JSON.stringify(o) === here) && mayBeSame(where, place(d));
+    // The person said this one is another orchard: that holds until anyone draws or fills in one again.
+    return !toldOther().includes(JSON.stringify([lost, place(d)])) && mayBeSame(where, place(d));
   } catch {
     return false;
   }
@@ -334,7 +356,7 @@ function otherOrchard(d: Data): HTMLElement {
   const button = el("button", t(lang, "otherOrchard"));
   button.type = "button";
   button.addEventListener("click", () => {
-    write("owed-lost", JSON.stringify([...(JSON.parse(read("owed-lost") ?? "[]") as unknown[]), place(d)]));
+    tellOther(JSON.stringify([read("owed-lost"), place(d)]));
     render();
     askExample(d);
   });
@@ -344,15 +366,16 @@ function otherOrchard(d: Data): HTMLElement {
 
 /** Neighbours share a map cell: whoever draws or fills in an orchard again is asked again which one it is. */
 function askWhichAgain(): void {
-  const lost = JSON.parse(read("owed-lost") ?? "[]") as unknown[];
-  if (lost.length > 2) write("owed-lost", JSON.stringify(lost.slice(0, 2)));
+  const [date, where] = JSON.parse(read("owed-lost") ?? "[]") as unknown[];
+  // A new stamp voids what every tab was told.
+  if (date) write("owed-lost", JSON.stringify([date, where, Date.now()]));
 }
 
 /** A new parcel or crop, or the farmer deleting their data, starts the record again. */
 function forgetLedger(d: Data): void {
   askWhichAgain();
   // Deleted with days ahead of the phone: what was short is no longer known, so today has no hours.
-  if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", JSON.stringify([todayOf(d), place(d)]));
+  if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", JSON.stringify([todayOf(d), place(d), Date.now()]));
   asked++;
   write("ledger:quick", null);
   write(`ledger:${d.scene.id}`, null);
