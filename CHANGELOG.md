@@ -6,7 +6,7 @@
 
 The notice on frost, fire or rescue and medical emergencies was checked again and replaced: it now says where to call
 from if you cannot leave a fire, and that a rescue with an injured person needs both numbers. When the answer is that
-it was watered today, the card says above the figure that the figure is for the next watering. On paper the card fits
+it was watered today, the card, and the message that is copied or sent, say the figure is for the next watering. On paper the card fits
 one sheet in the cases the gate prints; the longest one, which also asks whether the soil is wet, uses letters of 11
 points instead of 12.
 

@@ -132,6 +132,12 @@ try {
     checked++;
     if (got !== wanted) failures.push(`${lang}, ${when}: «watered today» is ${got}, expected ${wanted}`);
   };
+  /** The sentence also travels in what is copied and in what is sent. */
+  const sent = async (lang, wanted, when) => {
+    const texts = await run("new Promise((done) => { const link = decodeURIComponent(document.querySelector('.today .card .buttons a').href); navigator.clipboard.writeText = async (text) => done([text, link]); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
+    checked++;
+    if (texts.some((text) => text.includes(SAID[lang]) !== wanted)) failures.push(`${lang}, ${when}: the copied and sent messages ${wanted ? "lack" : "carry"} «watered today»`);
+  };
   const paper = async (name, lang, today) => {
     await send("Emulation.setDeviceMetricsOverride", { width: 733, height: 1024, deviceScaleFactor: 1, mobile: false });
     await send("Emulation.setEmulatedMedia", { media: "print" });
@@ -170,11 +176,15 @@ try {
       }
     }
     // What was answered holds on the day it was answered and no longer.
+    await start(lang, false, "citrus", "1");
+    await sent(lang, false, "watered yesterday");
     await start(lang, false, "citrus", "0");
+    await sent(lang, true, "watered today");
     await run(`(()=>{const q=JSON.parse(localStorage.getItem('quick'));if(q.watered_on)q.watered_on='${dayBefore(new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" }))}';localStorage.setItem('quick',JSON.stringify(q))})()`);
     await open();
     await until("!!document.querySelector('.today .card .minutes')", "the card opened another day");
     await expect(lang, "absent", "answered on an earlier day");
+    await sent(lang, false, "answered on an earlier day");
   }
   ws.close();
 } finally {

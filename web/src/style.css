@@ -151,6 +151,7 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
   :root { --serif: "Times New Roman", "Liberation Serif", Georgia, serif; }
   html { font-size: 16px; }
   html:has(body.print-one .card.printing .wet) { font-size: 14.7px; }
+  body.print-one:has(.card.printing .wet) { line-height: 1.1; }
   body { line-height: 1.15; font-family: Arial, "Liberation Sans", Helvetica, Roboto, sans-serif; }
   body.print-one > header, body.print-one .today > h2, .soil-check svg, .soil-check > p:last-child:has(a) { display: none; }
   .card { border: 0; padding: 0; margin: 0; }

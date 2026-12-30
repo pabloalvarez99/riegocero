@@ -1148,6 +1148,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
+  const watered = kind === "today" && (data?.quick ?? data?.plot)?.watered_on === todayOf(data!) ? tr("wateredToday") : null;
   // Beside a calm verdict above all: the replayed night is not tonight.
   if (kind === "example") box.append(nothingTonight());
   if (w) {
@@ -1157,7 +1158,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
     if (elsewhere) box.append(el("p", elsewhere, "verdict frost"));
     const unsure = kind === "today" && !kept?.history ? data?.quick?.unsure : undefined;
     if (unsure) box.append(el("p", tr(`unsure_${unsure}`), "verdict frost"));
-    if (kind === "today" && (data!.quick ?? data!.plot)?.watered_on === todayOf(data!)) box.append(el("p", tr("wateredToday"), "verdict frost"));
+    if (watered) box.append(el("p", watered, "verdict frost"));
     if (kind === "today") box.append(...waterTurns(w));
     const short = tooSmall(lang, w);
     const order = instruction(lang, w);
@@ -1261,6 +1262,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
   });
   // The warnings that travel with the card, the same whether it is copied or sent.
   const extra = [
+    w ? watered : null,
     kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
     kind !== "example" && w ? waitTurn(lang, w, read("turns")) : null,
     kind !== "example" && w && now && waitTurn(lang, w, read("turns")) ? ifToday(lang, now) : null,
