@@ -63,6 +63,8 @@ safety() {
   if [ $# -eq 0 ]; then
     (cd web && node --experimental-strip-types scripts/debt.mjs)
     printf 'ran:web/scripts/debt.mjs\t1\n' >> "$GATE_REPORT"
+    (cd web && node --experimental-strip-types scripts/sheets.mjs)
+    printf 'ran:web/scripts/sheets.mjs\t1\n' >> "$GATE_REPORT"
   fi
 }
 
