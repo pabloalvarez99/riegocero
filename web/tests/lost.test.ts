@@ -19,12 +19,9 @@ test("between two comunas the name decides, and what is not known counts as the 
   assert.equal(mayBeSame(null, ovalle), true);
 });
 
-test("two plots drawn on the map are the same orchard only if their ground may touch", () => {
-  // About 1 ha each. 0.0045 degrees of latitude are 500 m.
-  const one = { ...drawn, radius_km: 0.08 };
-  assert.equal(mayBeSame(one, { ...one, lat: one.lat + 0.0045 }), false);
-  // Drawn again over the same ground, a little off.
-  assert.equal(mayBeSame(one, { ...one, lat: one.lat + 0.001 }), true);
-  // Kept by an older version, without its size.
-  assert.equal(mayBeSame(drawn, one), true);
+test("a plot drawn again in its right place is still the orchard whose count was lost", () => {
+  // Three cells of Talhuén, about 180 m: a correction, or a neighbour. Only the person knows.
+  assert.equal(mayBeSame(drawn, { ...drawn, lat: drawn.lat + 0.0016 }), true);
+  // Kept by an older version, with its size.
+  assert.equal(mayBeSame({ ...drawn, radius_km: 0.08 } as typeof drawn, { ...drawn, lat: drawn.lat + 0.0016 }), true);
 });

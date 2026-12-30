@@ -27,7 +27,7 @@ import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
 import { keepFresh } from "./update.ts";
 import { forecastUrl, readForecast, pastWeather, todayDay, type Forecast } from "./today.ts";
-import { footprint, latitude, longitude, radiusKm, readPlot, type Plot } from "./plot.ts";
+import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
 import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
 import { coldView } from "./coldview.ts";
 import type { Job } from "./worker.ts";
@@ -101,6 +101,8 @@ function saved(): Lang {
 
 let lang = saved();
 let data: Data | null = null;
+/** The page's data did not arrive: that is what it says, in whichever language. */
+let notLoaded = false;
 
 async function load(): Promise<Data | null> {
   // Invented data exists only in the development server, never in a build.
@@ -310,17 +312,34 @@ function place(d: Data): Place | null {
   if (!d.plot && !d.quick) return null;
   const { lat, lon } = ground(d);
   if (d.quick) return { comuna: d.quick.comuna.slice(0, 2).join(":"), lat, lon };
-  return { comuna: null, lat, lon, radius_km: radiusKm(d.plot!.corners, d.scene.grid.cell_m) };
+  return { comuna: null, lat, lon };
 }
 
 /** A count was deleted today over a bad date, and nothing says it was another orchard's. */
 function owedLost(d: Data): boolean {
   try {
-    const [date, where] = JSON.parse(read("owed-lost") ?? "[]") as [string?, (Place | null)?];
-    return date === todayOf(d) && mayBeSame(where, place(d));
+    const [date, where, ...others] = JSON.parse(read("owed-lost") ?? "[]") as [string?, ...(Place | null)[]];
+    if (date !== todayOf(d)) return false;
+    // The person said this one is another orchard: that holds for this very place, for the day.
+    const here = JSON.stringify(place(d));
+    return !others.some((o) => JSON.stringify(o) === here) && mayBeSame(where, place(d));
   } catch {
     return false;
   }
+}
+
+/** Only the person knows whether two plots are one orchard: the hours come back when they say it is another. */
+function otherOrchard(d: Data): HTMLElement {
+  const box = el("div", "", "buttons");
+  const button = el("button", t(lang, "otherOrchard"));
+  button.type = "button";
+  button.addEventListener("click", () => {
+    write("owed-lost", JSON.stringify([...(JSON.parse(read("owed-lost") ?? "[]") as unknown[]), place(d)]));
+    render();
+    askExample(d);
+  });
+  box.append(button);
+  return box;
 }
 
 /** A new parcel or crop, or the farmer deleting their data, starts the record again. */
@@ -417,6 +436,10 @@ function render(): void {
   langButton.textContent = lang === "es" ? "English" : "Español";
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   app.replaceChildren(el("h1", tr("tagline")));
+  if (notLoaded) {
+    app.replaceChildren(el("p", tr("loadError")), nothingTonight(), official());
+    return;
+  }
   if (!data) {
     app.append(el("p", tr("noData")), official());
     return;
@@ -686,7 +709,7 @@ function todaySection(d: Data): HTMLElement {
       if (silent) box.append(el("p", silent, "verdict frost"));
       const since = d.asking ? null : noForecastSince(readOutage(read("outage")), todayOf(d));
       if (since) box.append(el("p", tr("noForecastSince", { d: day(since) }), "verdict frost"));
-      if (mine && owedLost(d)) box.append(el("p", tr("owedLost"), "verdict frost"));
+      if (mine && owedLost(d)) box.append(el("p", tr("owedLost"), "verdict frost"), el("p", tr("otherOrchardAsk"), "soft"), otherOrchard(d));
       else if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
       else if (state === "future") box.append(el("p", tr("clockBack", { b: tr(d.quick ? "forgetAnswers" : "forget") }), "verdict frost"));
       else if (state !== "ask" && !since) box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
@@ -1244,7 +1267,10 @@ load().then(
       askExample(data);
     }, undefined, () => (data ? zoneOf(data) : zoneAt(-33, -71)));
   },
-  () => app.replaceChildren(el("p", t(lang, "loadError")), nothingTonight(), official()),
+  () => {
+    notLoaded = true;
+    render();
+  },
 );
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

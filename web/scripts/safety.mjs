@@ -532,6 +532,16 @@ try {
   checked++;
   if (lost.length) failures.push(`printed after deleting the count, the page lacks: ${lost.join(' | ')}`);
   await send("Emulation.setEmulatedMedia", { media: "" });
+  // Another orchard near the one whose count was deleted: no hours until the person says it is another.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await scenes.quick();
+  await run(`localStorage.setItem('owed-lost', JSON.stringify(['${chile}', null]))`);
+  await open();
+  await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the orchard with its hours held back");
+  await run("[...document.querySelectorAll('.today button')].find((b)=>b.textContent==='Este es otro huerto').click()");
+  await until("!!document.querySelector('.today .minutes') && !document.querySelector('.today').textContent.includes('hoy no te damos horas')", "the other orchard's hours");
+  checked++;
   // The page's data may not arrive: what protects people stays.
   noData = true;
   await send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -543,6 +553,10 @@ try {
     const left = await run("['a[href*=vistaMonitordeHeladas]','a[href=\"tel:131\"]','a[href=\"tel:132\"]'].filter((q)=>!document.querySelector(q)?.checkVisibility())");
     checked++;
     if (left.length) failures.push(`when the data does not load the page loses [${code}]: ${left}`);
+    // Asking for the other language keeps saying it, with the same links.
+    const turned = await run(`(()=>{[...document.querySelectorAll('button')].find((b)=>/^(English|Español)$/.test(b.textContent)).click();return ['a[href*=vistaMonitordeHeladas]','a[href="tel:131"]','a[href="tel:132"]'].filter((q)=>!document.querySelector(q)?.checkVisibility()).concat(document.body.innerText.includes(${JSON.stringify(code === "es" ? "Could not load" : "No se pudo cargar")})?[]:['that it could not load'])})()`);
+    checked++;
+    if (turned.length) failures.push(`after changing language with no data the page loses [from ${code}]: ${turned}`);
   }
   noData = false;
   await send("Network.setCacheDisabled", { cacheDisabled: false });
