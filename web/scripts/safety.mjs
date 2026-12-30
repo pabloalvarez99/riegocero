@@ -23,11 +23,14 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const BASE = "/riegocero/";
 /** Stands for a new publication: it is written into the page and the offline worker. */
 let release = 1;
+/** The terrain file is not found. */
+let noData = false;
 const server = createServer((request, response) => {
   const asked = new URL(request.url, "http://x").pathname;
   if (!asked.startsWith(BASE)) return response.writeHead(404).end();
   const path = normalize(asked.slice(BASE.length - 1));
   const file = join(root, "dist", path === "/" ? "index.html" : path);
+  if (noData && file.endsWith("dem.bin")) return response.writeHead(404).end();
   if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
   let body = readFileSync(file);
   if (file.endsWith("index.html")) body = String(body).replace("<head>", `<head><meta name="release" content="${release}">`);
@@ -141,6 +144,9 @@ try {
     await run(`(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));for(const e of l.log)e.date=new Date(Date.parse(e.date)-${ago}*86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify(l));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`);
     await open();
   };
+  /** Moves the saved days `days` later, as a phone whose clock went back sees them. */
+  const shiftRecord = (days) =>
+    `(()=>{const l=JSON.parse(localStorage.getItem('ledger:quick'));for(const e of l.log)e.date=new Date(Date.parse(e.date)+(${days})*86400000).toISOString().slice(0,10);localStorage.setItem('ledger:quick',JSON.stringify(l));for(const k of Object.keys(localStorage))if(k.startsWith('forecast:'))localStorage.removeItem(k)})()`;
   const scenes = {
     example: async () => {
       await until("!!document.querySelector('.today .minutes') && !!document.querySelector('.night-side')", "the example figure and night");
@@ -254,6 +260,68 @@ try {
       await run("(()=>{document.querySelector('#today-days').value='3';document.querySelector('#today-rain').value='0';document.querySelector('#today-days').form.requestSubmit()})()");
       await until("!!document.querySelector('.today .card .minutes') && document.querySelector('.today .card').textContent.includes('45')", "the furrow card");
     },
+    "clock-back": async () => {
+      await scenes.quick();
+      // A flat battery: the saved days are now a month ahead of the phone.
+      await run(shiftRecord(30));
+      await open();
+      await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
+      // No figure, and nothing to answer that would write over the saved days.
+      if (await run("!!document.querySelector('.today .minutes, #today-days, .today .quick, .today .did')")) throw new Error("a figure or a form with the clock back");
+    },
+    "clock-year-ahead": async () => {
+      await scenes.quick();
+      // The card was saved with the date a year ahead; the phone is right now.
+      await run(shiftRecord(365));
+      await open();
+      await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date");
+      // The list of comunas may not have come: the way out is there all the same.
+      const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: "(()=>{const f=window.fetch;window.fetch=(u,...r)=>String(u).includes('comunas.json')?Promise.reject(new Error('no list')):f(u,...r)})()" });
+      try {
+        await open();
+        await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date, without the list");
+        if (!(await run("(()=>{const t=document.querySelector('.today .card').textContent.match(/«(.*?)»/)?.[1];return [...document.querySelectorAll('.today button')].some((x)=>x.textContent===t)})()"))) throw new Error("without the list of comunas the button the text names is not there");
+      } finally {
+        await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      }
+      await open();
+      await until("/(todavía no llega|has not come yet)/i.test(document.querySelector('.today')?.textContent ?? '')", "the word about the date again");
+      // The way out is the button the text names, by its own words.
+      const named = await run("(()=>{const t=document.querySelector('.today .card').textContent.match(/«(.*?)»/)?.[1];const b=[...document.querySelectorAll('.today button')].find((x)=>x.textContent===t);b?.click();return !!b})()");
+      if (!named) throw new Error("the button the text names is not there");
+      await until("!!document.querySelector('#quick-comuna') && !localStorage.getItem('ledger:quick')", "the short form again");
+      const lost = "/(cuánta agua faltaba|how much water was missing)/.test(document.querySelector('.today')?.textContent ?? '')";
+      // Said at once, with the hand test, before any answer or forecast.
+      await until(`${lost} && !!document.querySelector('.today .soil-check')`, "what was lost, as soon as it is deleted");
+      // Another comuna is another orchard: its count was not the one deleted.
+      await run(answers(8, 4, "Temuco"));
+      await until("/· Temuco/.test(document.querySelector('.today .card')?.textContent ?? '') && !!localStorage.getItem('ledger:quick')", "the card of the other orchard");
+      if (await run(lost)) throw new Error("the other orchard was told its count was deleted");
+      // Back to the first one with no signal: the word comes all the same.
+      await until("!!document.querySelector('#quick-comuna')", "the form to change the answers");
+      down = true;
+      try {
+        await run(answers(8, 4));
+        await until(`${lost} && !document.querySelector('.today .minutes')`, "what was lost, without signal");
+      } finally {
+        down = false;
+      }
+      await open();
+      await until("/(cuánta agua faltaba|how much water was missing)/.test(document.querySelector('.today .card')?.textContent ?? '')", "what is not known any more");
+      if (await run("!!document.querySelector('.today .minutes, #today-days')")) throw new Error("hours, or a way to them, with what was short unknown");
+    },
+    "clock-right-again": async () => {
+      await scenes.quick();
+      const before = await run("localStorage.getItem('ledger:quick')");
+      await run(shiftRecord(1));
+      await open();
+      await until("!!document.querySelector('.today')", "the page a day back");
+      await run(shiftRecord(-1));
+      await open();
+      await until("!!document.querySelector('.today .card .minutes')", "the figure once the date is right");
+      const after = await run("localStorage.getItem('ledger:quick')");
+      if (after !== before) throw new Error(`the record changed over a clock set back: ${before} -> ${after}`);
+    },
     outside: async () => {
       await until("!!document.querySelector('#quick-comuna')", "the short form");
       await run(answers(8, 4, "Temuco"));
@@ -285,6 +353,8 @@ try {
     });
     checked += result.checked;
     failures.push(...result.failures);
+    // Their forecast is dated to a fixed day: left in place, what follows fails on any other date.
+    attackForecast = undefined;
   } else for (const lang of ["es", "en"]) {
     current = lang;
     for (const [screen, width, height] of [["phone", 360, 740], ["desktop", 1280, 900]]) {
@@ -443,12 +513,58 @@ try {
   const small = await run(`(()=>{const out=[];const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=walk.nextNode());){const e=n.parentElement;if(!n.textContent.trim()||!e.checkVisibility()||e.closest('script'))continue;const px=parseFloat(getComputedStyle(e).fontSize);if(px<16)out.push(px+'px '+n.textContent.trim().slice(0,40))}return out.slice(0,5).join(' | ')})()`);
   checked++;
   if (small) failures.push(`printed under 12 points: ${small}`);
-  const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.69 });
+  // A4 is 11.69 inches high. The letters of another computer take a little more: a card that just fits here is two sheets there.
+  const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.3 });
   const sheets = (Buffer.from(data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   checked++;
   if (sheets !== 1) failures.push(`the printed card takes ${sheets} sheets`);
   await run("document.body.classList.remove('print-one');document.querySelector('.today .card').classList.remove('printing')");
   await send("Emulation.setEmulatedMedia", { media: "" });
+  // With the count deleted, the paper says there are no hours and how to check the soil: the whole page, or one card.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('.today .minutes')", "the example's minutes");
+  const chile = await run("[new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date())][0]");
+  await run(`localStorage.setItem('owed-lost', JSON.stringify(['${chile}', null]))`);
+  await open();
+  await until("!!document.querySelector('.today .minutes') && document.querySelector('.today').textContent.includes('hoy no te damos horas')", "the notice of a deleted count");
+  await send("Emulation.setEmulatedMedia", { media: "print" });
+  const lost = await run(`(()=>{const missing=()=>{const words=[...document.querySelectorAll('.today p, .today figcaption')].filter((e)=>!e.closest('.card')&&e.checkVisibility()).map((e)=>e.textContent).join(' ');return ['hoy no te damos horas','toca regar','Tiene agua solo si'].filter((w)=>!words.includes(w))};const all=missing();let one;window.print=()=>{one=missing()};document.querySelector('.today .card .buttons button').click();return [...all,...(one??['no print button'])]})()`);
+  checked++;
+  if (lost.length) failures.push(`printed after deleting the count, the page lacks: ${lost.join(' | ')}`);
+  await send("Emulation.setEmulatedMedia", { media: "" });
+  // Another orchard near the one whose count was deleted: no hours until the person says it is another.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await scenes.quick();
+  await run(`localStorage.setItem('owed-lost', JSON.stringify(['${chile}', null]))`);
+  await open();
+  await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the orchard with its hours held back");
+  await run("[...document.querySelectorAll('.today button')].find((b)=>b.textContent==='Este es otro huerto').click()");
+  await until("!!document.querySelector('.today .minutes') && !document.querySelector('.today').textContent.includes('hoy no te damos horas')", "the other orchard's hours");
+  checked++;
+  // Neighbours share a comuna and even a map cell: filled in again, it may be the first one, so it is asked again.
+  await run(answers(8, 4));
+  await until("document.querySelector('.today').textContent.includes('hoy no te damos horas') && !document.querySelector('.today .minutes')", "the hours held back again for an orchard filled in anew");
+  checked++;
+  // The page's data may not arrive: what protects people stays.
+  noData = true;
+  await send("Network.setCacheDisabled", { cacheDisabled: true });
+  await run("localStorage.clear()");
+  for (const [code, sorry] of [["es", "No se pudo cargar"], ["en", "Could not load"]]) {
+    await run(`localStorage.setItem('lang', '${code}')`);
+    await open();
+    await until(`document.body.innerText.includes('${sorry}')`, "that it could not load");
+    const left = await run("['a[href*=vistaMonitordeHeladas]','a[href=\"tel:131\"]','a[href=\"tel:132\"]'].filter((q)=>!document.querySelector(q)?.checkVisibility())");
+    checked++;
+    if (left.length) failures.push(`when the data does not load the page loses [${code}]: ${left}`);
+    // Asking for the other language keeps saying it, with the same links.
+    const turned = await run(`(()=>{[...document.querySelectorAll('button')].find((b)=>/^(English|Español)$/.test(b.textContent)).click();return ['a[href*=vistaMonitordeHeladas]','a[href="tel:131"]','a[href="tel:132"]'].filter((q)=>!document.querySelector(q)?.checkVisibility()).concat(document.body.innerText.includes(${JSON.stringify(code === "es" ? "Could not load" : "No se pudo cargar")})?[]:['that it could not load'])})()`);
+    checked++;
+    if (turned.length) failures.push(`after changing language with no data the page loses [from ${code}]: ${turned}`);
+  }
+  noData = false;
+  await send("Network.setCacheDisabled", { cacheDisabled: false });
   // Outside the reviewed area, what is copied says so too.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();

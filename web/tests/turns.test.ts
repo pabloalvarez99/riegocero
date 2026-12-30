@@ -27,7 +27,7 @@ test("on sand or unknown soil today covers the day's use, in pulses", async () =
       const es = turnsText("es", w).join(" ");
       assert.match(es, /Repartidos en el día/);
       assert.doesNotMatch(es, /recuperar/);
-      const sms = cardText("es", w.day, undefined, w, "today");
+      const sms = cardText("es", w.day, w, "today");
       assert.match(sms, /(en |, )2 pulsos/);
       assert.ok(sms.length <= 160, `${sms.length}: ${sms}`);
     }
@@ -45,7 +45,7 @@ test("a system that cannot keep up is told so instead of given a short figure", 
   const w = await card({ litres_per_hour: 1, emitter_spacing_m: 2, line_spacing_m: 5 });
   assert.equal(w.fits, false);
   assert.match(tooSmall("es", w)!, /no alcanza.*faltan/);
-  const sms = cardText("es", w.day, undefined, w, "today");
+  const sms = cardText("es", w.day, w, "today");
   assert.match(sms, /: No caben en un dia: equipo insuficiente/);
   assert.doesNotMatch(sms, /\d (h|min)\b/);
 });
@@ -92,7 +92,7 @@ test("the card gives one instruction, with no range to choose from", async () =>
   const order = instruction("es", w)!;
   assert.equal(order.runs, w.pulses);
   assert.doesNotMatch(order.figure, /–/);
-  assert.doesNotMatch(cardText("es", w.day, undefined, w, "today"), /\d-\d/);
+  assert.doesNotMatch(cardText("es", w.day, w, "today"), /\d-\d/);
 });
 
 test("the page never says it froze: that comes from readings we may not publish", () => {
@@ -107,7 +107,7 @@ test("the message carries the margin of its figure and stays one message", async
     const w = await card(change);
     for (const lang of ["es", "en"] as const) {
       for (const kind of ["today", "exampleToday"] as const) {
-        const sms = cardText(lang, w.day, undefined, w, kind);
+        const sms = cardText(lang, w.day, w, kind);
         assert.ok(sms.includes(`+-${w.error_pct}%`), sms);
         assert.ok(sms.length <= 160, `${sms.length}: ${sms}`);
       }
@@ -120,7 +120,7 @@ test("a figure for tomorrow says so in the message, which stays one message", as
     const w = { ...(await card(change)), wait: true };
     for (const lang of ["es", "en"] as const) {
       for (const kind of ["today", "exampleToday"] as const) {
-        const sms = cardText(lang, w.day, undefined, w, kind);
+        const sms = cardText(lang, w.day, w, kind);
         if (!w.fits) continue;
         assert.match(sms, /Espera|Wait/);
         assert.ok(sms.includes("+-30%") && sms.length <= 160, `${sms.length}: ${sms}`);
@@ -131,9 +131,9 @@ test("a figure for tomorrow says so in the message, which stays one message", as
 
 test("with water still missing, the message says to look again tomorrow and never to repeat", async () => {
   const w = await card({ days_since_irrigation: 30 });
-  assert.match(cardText("es", w.day, undefined, w, "today"), /Falta agua: mira mañana/);
+  assert.match(cardText("es", w.day, w, "today"), /Falta agua: mira mañana/);
   for (const lang of ["es", "en"] as const) {
-    const said = [...turnsText(lang, w), cardText(lang, w.day, undefined, w, "today")].join(" ");
+    const said = [...turnsText(lang, w), cardText(lang, w.day, w, "today")].join(" ");
     assert.doesNotMatch(said, /Repetir a diario|repítelo|Repeat daily|repeat it every day/i);
   }
 });

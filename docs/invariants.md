@@ -36,10 +36,9 @@ table grape against 1.4.
 With a record and a system just short of the use, 0.1 C moved the engine's figure from 4.3 to 48 mm. The page reaches the
 engine this way; at 48 mm it printed no irrigation time, only that the system cannot keep up, with too many hours.
 
-## What still fails
-
-**11, when the phone's clock goes back** (flat battery, wrong date): the days of the record are then in
-the future, they are not counted, and what was short can drop to nothing.
+**11, when the phone's clock went back** (flat battery, wrong date): the days of the record were then in the future, they were
+not counted, and what was short could drop to nothing. With the phone's date behind the record's there is no figure now and
+nothing is written over it; once the date is right the record goes on.
 
 ## What the tests allow
 
@@ -49,8 +48,6 @@ date covers the days since. The property drives `history.ts` and `ledger.ts` as 
 own glue in `main.ts` is under `web/scripts/debt.mjs`, which walks the page itself in a browser with
 its clock moved.
 
-With the phone's clock gone back, a typed date drops what was short: the record holds days that are
-now ahead, and they are not counted. The small case is skipped and named in `gate-exceptions.json`.
 After more days away than the forecast serves, the day no longer served is taken at the use of the
 oldest day still served: with a use that changes from day to day the figure may be that much lower.
 

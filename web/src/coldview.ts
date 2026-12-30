@@ -278,7 +278,7 @@ export function coldView(
       const sideFig = el("figure");
       sideFig.append(sideCanvas, stretch);
       const planFig = el("figure");
-      planFig.append(planCanvas, el("figcaption", `${tr("coldPlan")} ○ ${parcel}${scene.station ? ` · □ ${tr("station")}` : ""}`));
+      planFig.append(planCanvas, el("figcaption", `${tr("madeUp")} ${tr("coldPlan")} ○ ${parcel}${scene.station ? ` · □ ${tr("station")}` : ""}`));
       element.replaceChildren(el("p", tr("coldCaveat"), "soft"), now, sideFig, controls, planFig);
 
       const resize = new ResizeObserver(show);

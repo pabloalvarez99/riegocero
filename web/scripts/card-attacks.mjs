@@ -101,7 +101,7 @@ export async function runCardAttacks({ send, run, until, open, interceptForecast
       localStorage.setItem(key, JSON.stringify(book));
     })()`);
     await open();
-    await until("document.querySelector('.today')?.innerText.includes('Ovalle') || !!localStorage.getItem('quick') && !!document.querySelector('.today .quick')", "the saved parcel");
+    await until("document.querySelector('.today')?.innerText.includes('Ovalle') || !!localStorage.getItem('quick') && !!document.querySelector('.today .quick') || document.querySelector('.today')?.innerText.includes('una fecha que todavía no llega')", "the saved parcel");
   }
 
   const cases = {
@@ -122,7 +122,7 @@ export async function runCardAttacks({ send, run, until, open, interceptForecast
 
     "phone clock rolled back: a later ledger date must block the older cached card": () => withPage({}, async () => {
       await datedCard("2026-12-30", "yes");
-      await until("document.querySelector('.today').textContent.includes('Cambiar comuna, cultivo o goteros')", "the saved quick parcel");
+      await until("document.querySelector('.today').textContent.includes('una fecha que todavía no llega')", "the word about the date");
       assert.equal(await minutes(), "", "an older forecast yielded a watering order despite a future ledger entry");
       assert.equal((await ledger()).log.some((entry) => entry.date === TODAY), false, "the older calculation rewrote the ledger");
     }),

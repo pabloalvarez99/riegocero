@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Nothing about frost can be passed on (29 December 2026)
+
+The replayed example card could be copied with a frost line taken from an invented night. It has no copy button now, no
+message carries a frost line, and the page without JavaScript says first that it does not warn of frost.
+
+### The phone's clock going back no longer erases what was short (30 December 2026)
+
+With the phone's date behind the last card's there is no figure and nothing is written. The page says to check the day, not
+to set a right phone forward, and what deleting the record loses before it is deleted. Once deleted, that is said at once, with or without signal, only for
+the comuna whose record was lost, and the hand test on the same card decides.
+
+### A person in danger is sent to the ambulance (30 December 2026)
+
+The foot of the page said that in an emergency the weather office rules. It now gives 131 first and keeps the weather
+office for weather and frost. In a fire it says to get out first and call from
+outside. The page also says to look at two dates on the office's frost map, today's and tomorrow's.
+
 ### Today's water no longer drops when the need grows (29 December 2026)
 
 Without a record of past days the engine could ask for only one day's use when more fitted. The page's card did not pass

@@ -25,16 +25,67 @@
     "before": ".today .minutes"
   },
   {
-    "id": "official-source-in-an-emergency",
-    "why": "the official source rules in an emergency",
+    "id": "person-in-danger",
+    "why": "a person who does not respond is sent to the ambulance, never to the weather office",
     "scenes": [
       "example",
       "quick",
       "too-small",
       "blocked"
     ],
-    "es": "En una emergencia manda la fuente oficial",
-    "en": "In an emergency the official source rules",
+    "es": "Si alguien no responde o está grave, llama al 131 (ambulancia); si hay fuego, apenas estén afuera",
+    "en": "If someone does not respond or is badly ill or hurt, call 131 (ambulance); in a fire, as soon as you are outside",
+    "href": "tel:131"
+  },
+  {
+    "id": "person-to-rescue",
+    "why": "whoever is trapped is sent to the fire brigade, as SENAPRED says, not to the ambulance",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "llama a Bomberos, 132",
+    "en": "call the fire brigade, 132",
+    "href": "tel:132"
+  },
+  {
+    "id": "fire-out-first",
+    "why": "in a fire SENAPRED says to get out first and call from outside",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "Si hay fuego, sal primero y llama al 132 desde afuera",
+    "en": "If there is a fire, get out first and call 132 from outside",
+    "href": "tel:132"
+  },
+  {
+    "id": "frost-map-date",
+    "why": "the weather office's map for tonight is split between today's date and tomorrow's",
+    "scenes": [
+      "example",
+      "quick",
+      "blocked"
+    ],
+    "es": "para la noche y la madrugada que vienen mira dos fechas, la de hoy y la de mañana",
+    "en": "for the coming night and dawn look at two dates, today's and tomorrow's",
+    "before": ".today .minutes"
+  },
+  {
+    "id": "official-source-on-weather",
+    "why": "the official source rules on weather and frost",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "Sobre el tiempo y las heladas manda la fuente oficial",
+    "en": "On weather and frost the official source rules",
     "href": "https://www.meteochile.gob.cl/"
   },
   {
@@ -413,5 +464,68 @@
     ],
     "es": "no subas de golpe: agrega de a poco y mira cada vez hasta dónde moja",
     "en": "do not jump: add a little at a time and see each time how deep it wets"
+  },
+  {
+    "id": "clock-back-check-the-day",
+    "why": "a saved card dated ahead is not a reason to move the phone's date",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "Mira qué día es hoy.",
+    "en": "Check what day it is today."
+  },
+  {
+    "id": "clock-back-fix-the-date",
+    "why": "a wrong phone date has a way out that keeps the record",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "Si el teléfono está mal, corrígelo y la cuenta sigue.",
+    "en": "If the phone is wrong, set it right and the count goes on."
+  },
+  {
+    "id": "clock-back-or-delete",
+    "why": "a right phone date is never moved; deleting is the way out",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "Si el teléfono está bien, no lo adelantes: toca «Borrar mis datos y la cuenta del agua» y responde de nuevo.",
+    "en": "If the phone is right, do not set it forward: tap «Delete my answers and the water count» and answer again."
+  },
+  {
+    "id": "clock-back-delete-costs",
+    "why": "what deleting loses is said before the tap",
+    "scenes": [
+      "clock-back"
+    ],
+    "es": "Se pierde la cuenta del agua que faltaba, así que hoy no habrá horas de riego.",
+    "en": "The count of the water that was missing is lost, so there will be no watering hours today."
+  },
+  {
+    "id": "clock-right-again",
+    "why": "once the date is right the record goes on as it was",
+    "scenes": [
+      "clock-right-again"
+    ],
+    "es": "Revisa la humedad de la tierra",
+    "en": "Check how moist the soil is"
+  },
+  {
+    "id": "wiped-after-bad-date",
+    "why": "after deleting over a bad date what was short is unknown, never nothing",
+    "scenes": [
+      "clock-year-ahead"
+    ],
+    "es": "no sabemos cuánta agua faltaba",
+    "en": "we do not know how much water was missing"
+  },
+  {
+    "id": "wiped-decide-at-the-roots",
+    "why": "with the count lost the soil at the roots decides",
+    "scenes": [
+      "clock-year-ahead"
+    ],
+    "es": "si toca regar, riega como acostumbras; si tiene agua, no riegues.",
+    "en": "if it is time to water, water as you usually do; if it has water, do not."
   }
 ]

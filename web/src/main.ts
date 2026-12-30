@@ -1,6 +1,7 @@
 import "./style.css";
-import { dayBefore, missingPast, missingRain, readLedger, rebase, startOwed, status, corrected, foundWet } from "./history.ts";
+import { dayBefore, missingPast, missingRain, readLedger, rebase, noFigure, startOwed, status, corrected, foundWet } from "./history.ts";
 import { answer, mayWait, owed, recentUse, record, type Ledger, type PastDay } from "./ledger.ts";
+import { mayBeSame, type Place } from "./lost.ts";
 import { thirstyDays } from "./thirst.ts";
 import { easeUp, INIA_AVOCADO } from "./ease.ts";
 import { furrowNote } from "./furrow.ts";
@@ -100,6 +101,8 @@ function saved(): Lang {
 
 let lang = saved();
 let data: Data | null = null;
+/** The page's data did not arrive: that is what it says, in whichever language. */
+let notLoaded = false;
 
 async function load(): Promise<Data | null> {
   // Invented data exists only in the development server, never in a build.
@@ -268,9 +271,8 @@ async function applyForecast(d: Data, f: Forecast): Promise<void> {
     if (!stale()) d.today = { water, asked: new Date(f.asked) };
     return;
   }
-  // No figure over an unanswered card, or over days nobody has told us about.
-  const state = ledgerOf(d)?.corrected ? "ready" : status(ledgerOf(d), f.date);
-  if (state === "ask" || state === "gap" || state === "future") return;
+  if (noFigure(ledgerOf(d), f.date)) return;
+  if (owedLost(d)) return;
   const answered = mine.irrigation;
   // With a record the engine is told what is owed, not how many days went by.
   const base = { ...answered, days_since_irrigation: 1, rain_mm: 0 };
@@ -305,8 +307,52 @@ function ledgerOf(d: Data): Ledger | null {
   return readLedger(read(ledgerKey(d)));
 }
 
+/** Where the orchard on screen is, or null for the example. */
+function place(d: Data): Place | null {
+  if (!d.plot && !d.quick) return null;
+  const { lat, lon } = ground(d);
+  if (d.quick) return { comuna: d.quick.comuna.slice(0, 2).join(":"), lat, lon };
+  return { comuna: null, lat, lon };
+}
+
+/** A count was deleted today over a bad date, and nothing says it was another orchard's. */
+function owedLost(d: Data): boolean {
+  try {
+    const [date, where, ...others] = JSON.parse(read("owed-lost") ?? "[]") as [string?, ...(Place | null)[]];
+    if (date !== todayOf(d)) return false;
+    // The person said this one is another orchard: that holds until they draw or fill in one again.
+    const here = JSON.stringify(place(d));
+    return !others.some((o) => JSON.stringify(o) === here) && mayBeSame(where, place(d));
+  } catch {
+    return false;
+  }
+}
+
+/** Only the person knows whether two plots are one orchard: the hours come back when they say it is another. */
+function otherOrchard(d: Data): HTMLElement {
+  const box = el("div", "", "buttons");
+  const button = el("button", t(lang, "otherOrchard"));
+  button.type = "button";
+  button.addEventListener("click", () => {
+    write("owed-lost", JSON.stringify([...(JSON.parse(read("owed-lost") ?? "[]") as unknown[]), place(d)]));
+    render();
+    askExample(d);
+  });
+  box.append(button);
+  return box;
+}
+
+/** Neighbours share a map cell: whoever draws or fills in an orchard again is asked again which one it is. */
+function askWhichAgain(): void {
+  const lost = JSON.parse(read("owed-lost") ?? "[]") as unknown[];
+  if (lost.length > 2) write("owed-lost", JSON.stringify(lost.slice(0, 2)));
+}
+
 /** A new parcel or crop, or the farmer deleting their data, starts the record again. */
 function forgetLedger(d: Data): void {
+  askWhichAgain();
+  // Deleted with days ahead of the phone: what was short is no longer known, so today has no hours.
+  if (status(ledgerOf(d), todayOf(d)) === "future") write("owed-lost", JSON.stringify([todayOf(d), place(d)]));
   asked++;
   write("ledger:quick", null);
   write(`ledger:${d.scene.id}`, null);
@@ -397,6 +443,10 @@ function render(): void {
   langButton.textContent = lang === "es" ? "English" : "Español";
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   app.replaceChildren(el("h1", tr("tagline")));
+  if (notLoaded) {
+    app.replaceChildren(el("p", tr("loadError")), nothingTonight(), official());
+    return;
+  }
   if (!data) {
     app.append(el("p", tr("noData")), official());
     return;
@@ -416,7 +466,7 @@ function render(): void {
   let view: ReturnType<typeof coldView> | null = null;
   if (!result && data.cold) {
     view = coldView(lang, scene, dem, data.cold.night, data.cold.startMin, tr(parcelWord()), tr(data.own ? "onOwn" : "onExample"));
-    past.append(el("h3", tr("theNight")), view.element);
+    past.append(el("h3", tr("theNight")), nothingTonight(), view.element);
     stop = view.stop;
   }
   // With a computed night (only invented data so far) the card says when it froze.
@@ -424,7 +474,8 @@ function render(): void {
     const from = frostFrom(result, ALERT);
     const frost = typeof from === "number" ? clock(from) : null;
     const verdict = el("p", frost ? tr("risk", { t: frost }) : tr("noRisk"), frost ? "verdict frost" : "verdict");
-    past.append(card(verdict, water, scene.night, frost, "example"));
+    verdict.prepend(`${tr("madeUp")} `);
+    past.append(card(verdict, water, scene.night, "example"));
     if (scene.forecast) past.append(el("p", tr("usual", { t: num(lang, scene.forecast.tmin_c) })));
   } else if (scene.forecast) {
     // Said on the page itself, since there is no card here.
@@ -505,7 +556,7 @@ function render(): void {
     big.textContent = `${num(lang, temp, 0)}°`;
     where.textContent = `${tr("atParcel")}, ${clock(minute)}`;
     margin.textContent = tr("margin", { a: num(lang, lerp(result.p10, pos)), b: num(lang, lerp(result.p90, pos)) });
-    chance.textContent = tr("chance", { p: Math.round(lerp(result.pFrost, pos) * 100) });
+    chance.textContent = `${tr("madeUp")} ` + tr("chance", { p: Math.round(lerp(result.pFrost, pos) * 100) });
     const obs = nearestObs(scene, minute);
     measured.textContent = obs === null ? tr(scene.obs.length ? "unmeasured" : "unpublished") : tr("measured", { v: num(lang, obs) });
     const x = drawSide(side, scene, cut, result, pos, { parcel: tr(parcelWord()) });
@@ -623,24 +674,34 @@ function todaySection(d: Data): HTMLElement {
   if (blocked()) section.append(el("p", tr("notKept"), "verdict"));
   const ask = (saved: Quick | null) =>
     quickForm(lang, d.comunas!, saved, async (q) => {
+      askWhichAgain();
       if (!saved || saved.irrigation.crop !== q.irrigation.crop || saved.comuna[0] !== q.comuna[0]) forgetLedger(d);
       write("quick", JSON.stringify(q));
       write(`plot:${scene.id}`, null);
       blankFigure();
       await useQuick(d, q).catch(() => {});
-      await askToday(d);
+      // With the count lost there are no hours to wait for: the card says so, signal or not.
+      await askToday(d).catch((error) => {
+        if (!owedLost(d)) throw error;
+      });
       render();
       app.querySelector<HTMLElement>(".card")?.scrollIntoView();
     }, glance);
+  // Said from the moment it is deleted, before any answer or forecast.
+  if (!mine && owedLost(d)) {
+    const lost = el("div", "", "lost");
+    lost.append(el("p", tr("owedLost"), "verdict frost"), soilCheck(lang, null));
+    section.append(lost);
+  }
   // The short way comes first: it is what someone standing in the orchard needs.
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
     const verdict = el("p", tr("noFrostToday"), "soft");
     const office = el("a", tr("frostOfficial"));
     office.href = FROST_URL;
-    verdict.append(" ", office, ".");
+    verdict.append(" ", office, ". ", tr("frostDate"));
     if (d.today) {
-      const box = card(verdict, d.today.water, d.today.water.day, undefined, mine ? "today" : "exampleToday", d.today.record);
+      const box = card(verdict, d.today.water, d.today.water.day, mine ? "today" : "exampleToday", d.today.record);
       const at = d.today.asked.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       box.querySelector(".buttons")!.before(el("p", tr("askedAt", { t: at }), "soft"));
       section.append(box);
@@ -656,8 +717,9 @@ function todaySection(d: Data): HTMLElement {
       if (silent) box.append(el("p", silent, "verdict frost"));
       const since = d.asking ? null : noForecastSince(readOutage(read("outage")), todayOf(d));
       if (since) box.append(el("p", tr("noForecastSince", { d: day(since) }), "verdict frost"));
-      if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
-      else if (state === "future") box.append(el("p", tr("clockBack"), "verdict frost"));
+      if (mine && owedLost(d)) box.append(el("p", tr("owedLost"), "verdict frost"), el("p", tr("otherOrchardAsk"), "soft"), otherOrchard(d));
+      else if (state === "gap") box.append(el("p", tr("gap"), "verdict"));
+      else if (state === "future") box.append(el("p", tr("clockBack", { b: tr(d.quick ? "forgetAnswers" : "forget") }), "verdict frost"));
       else if (state !== "ask" && !since) box.append(el("p", tr(d.asking ? "askingForecast" : "needForecast"), "verdict"));
       box.append(soilCheck(lang, (d.plot ?? d.quick ?? d.example)!.irrigation.soil));
       if (!mine && !d.asking) {
@@ -680,7 +742,7 @@ function todaySection(d: Data): HTMLElement {
         if (check) check.before(question);
         else section.append(question);
       }
-      if (state === "new" || state === "gap" || state === "future") section.append(todayForm(d));
+      if ((state === "new" || state === "gap") && !owedLost(d)) section.append(todayForm(d));
       else if (state === "ready") {
         const other = el("details");
         other.append(el("summary", tr("correctDays")), todayForm(d));
@@ -694,9 +756,7 @@ function todaySection(d: Data): HTMLElement {
       }
     }
   }
-  if (d.quick && d.comunas) {
-    const change = el("details");
-    change.append(el("summary", tr("changeAnswers")), ask(d.quick));
+  if (d.quick) {
     const forget = el("button", tr("forgetAnswers"));
     forget.type = "button";
     forget.addEventListener("click", () => {
@@ -713,7 +773,14 @@ function todaySection(d: Data): HTMLElement {
           askExample(d);
         });
     });
-    section.append(change, forget);
+    // New answers would be dated by the wrong clock.
+    if (d.comunas && status(ledgerOf(d), todayOf(d)) !== "future") {
+      const change = el("details");
+      change.append(el("summary", tr("changeAnswers")), ask(d.quick));
+      section.append(change);
+    }
+    // Without the list of comunas too: a wrong date sends the reader to this button.
+    section.append(forget);
   }
   draft ??= newDraft(scene);
   const steps = wizard(lang, scene, dem, draft, (plot) => {
@@ -945,7 +1012,7 @@ function figures(scene: Scene, dem: Int16Array) {
   plan.style.aspectRatio = `${scene.grid.nx} / ${scene.grid.ny}`;
   const station = scene.station ? ` · □ ${tr("station")}: ${scene.station.name}` : "";
   const key = `○ ${tr(parcelWord())}${station} · - - ${tr("cut", { a: compass(lang, cut.bearing + 180), b: compass(lang, cut.bearing) })}`;
-  const caption = `${tr(data?.result ? "plan" : "terrainPlan")} ${key}`;
+  const caption = `${data?.result ? `${tr("madeUp")} ${tr("plan")}` : tr("terrainPlan")} ${key}`;
   plan.setAttribute("aria-label", caption);
   const planFig = el("figure");
   planFig.append(plan, el("figcaption", caption));
@@ -1009,11 +1076,13 @@ function turnsWarning(w: Irrigation): string {
   return days > 0 ? `${unhandled} ${t(lang, days === 1 ? "turnsThirstOne" : "turnsThirst", { x: days, n: every })}` : unhandled;
 }
 
-function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: string | null | undefined, kind: Kind, kept?: Kept): HTMLElement {
+function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: Kind, kept?: Kept): HTMLElement {
   let startLine: string | null = null;
   const tr = (k: Key, v: Record<string, string | number> = {}) => t(lang, k, v);
   const box = el("section", "", "card");
   box.append(verdict);
+  // Beside a calm verdict above all: the replayed night is not tonight.
+  if (kind === "example") box.append(nothingTonight());
   if (w) {
     box.append(el("h2", tr("water", { d: day(w.day) })), el("p", `${cropName(lang, w.crop)} · ${kind === "today" ? (data?.quick ? comunaName(data.quick.comuna[0]) : tr("yourExample")) : tr("example")}`, "soft"));
     // Said before the figure: where the card has not been looked at.
@@ -1127,7 +1196,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
   copy.type = "button";
   copy.addEventListener("click", () => {
     // The version travels with the text, for whoever pastes it into a report; the soil check stays last.
-    const text = shareText(lang, `${leaving(cardText(lang, night, frost, w, kind))}\nv ${__BUILD__}`, travels());
+    const text = shareText(lang, `${leaving(cardText(lang, night, w, kind))}\nv ${__BUILD__}`, travels());
     // Where the clipboard is refused, the text is shown to be copied by hand.
     navigator.clipboard.writeText(text).then(
       () => (copy.textContent = tr("copied")),
@@ -1135,10 +1204,12 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, frost: 
     );
   });
   const buttons = el("div", "", "buttons");
-  buttons.append(print, copy);
+  buttons.append(print);
+  // The replayed example is for looking at: nothing of it can be passed on.
   if (kind !== "example") {
+    buttons.append(copy);
     const send = el("a", tr("whatsapp"), "as-button");
-    send.href = whatsappLink(shareText(lang, `${leaving(cardText(lang, night, frost, w, kind, false))}\nv ${__BUILD__}`, travels()));
+    send.href = whatsappLink(shareText(lang, `${leaving(cardText(lang, night, w, kind, false))}\nv ${__BUILD__}`, travels()));
     send.target = "_blank";
     send.rel = "noopener noreferrer";
     buttons.append(send);
@@ -1156,11 +1227,26 @@ function day(iso: string): string {
   });
 }
 
+function nothingTonight(): HTMLElement {
+  const p = el("p", `${t(lang, "saysNothing")} `, "verdict frost");
+  const office = el("a", t(lang, "frostOfficial"));
+  office.href = FROST_URL;
+  p.append(office, ". ", t(lang, "frostDate"));
+  return p;
+}
+
 function official(): HTMLElement {
   const p = el("p", "", "soft");
+  // A person in danger is never sent to the weather office.
+  const said = t(lang, "emergency").split(/(13\d)/).map((part) => {
+    if (!/^13\d$/.test(part)) return part;
+    const call = el("a", part);
+    call.href = `tel:${part}`;
+    return call;
+  });
   const a = el("a", t(lang, "official"));
   a.href = OFFICIAL_URL;
-  p.append(a);
+  p.append(...said, " ", a);
   return p;
 }
 
@@ -1189,7 +1275,10 @@ load().then(
       askExample(data);
     }, undefined, () => (data ? zoneOf(data) : zoneAt(-33, -71)));
   },
-  () => app.replaceChildren(el("p", t(lang, "loadError"))),
+  () => {
+    notLoaded = true;
+    render();
+  },
 );
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
