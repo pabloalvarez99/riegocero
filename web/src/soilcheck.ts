@@ -37,8 +37,8 @@ const TEXT = {
     bounce: "Haz saltar la bola en la palma: si se rompe en 1 a 3 saltos, es débil.",
     bounceUnknown: "Al abrir la mano, mira si la bola dejó su contorno mojado. Después hazla saltar: si se rompe en 1 a 3 saltos, es débil.",
     water: "Se desarma o la bola queda débil: toca regar, diga lo que diga la cifra.",
-    waterUnknown: "No se forma bola, o es débil y no dejó su contorno mojado en la palma: toca regar, diga lo que diga la cifra.",
-    waterSand: "Se desarma, o la bola no deja su contorno mojado en la palma: toca regar, diga lo que diga la cifra.",
+    waterUnknown: "No quedó su contorno mojado en la palma, y no se forma bola o es débil: toca regar, diga lo que diga la cifra.",
+    waterSand: "La bola no deja su contorno mojado en la palma: toca regar, diga lo que diga la cifra.",
     has: {
       coarse: "Tiene agua solo si al abrir la mano queda en la palma el contorno mojado de la bola. En arena la bola es débil aun mojada.",
       sandyLoam: "Tiene agua solo si la bola queda firme y deja en la mano su contorno mojado.",
@@ -55,8 +55,8 @@ const TEXT = {
     bounce: "Bounce the ball on your palm: if it breaks in 1 to 3 bounces, it is weak.",
     bounceUnknown: "When you open your hand, look for a wet outline of the ball. Then bounce it: if it breaks in 1 to 3 bounces, it is weak.",
     water: "It falls apart or the ball is weak: time to water, whatever the figure says.",
-    waterUnknown: "No ball forms, or it is weak and left no wet outline on your palm: time to water, whatever the figure says.",
-    waterSand: "It falls apart, or the ball leaves no wet outline on your palm: time to water, whatever the figure says.",
+    waterUnknown: "No wet outline is left on your palm, and no ball forms or it is weak: time to water, whatever the figure says.",
+    waterSand: "The ball leaves no wet outline on your palm: time to water, whatever the figure says.",
     has: {
       coarse: "It has water only if a wet outline of the ball stays on your palm when you open your hand. In sand the ball is weak even when wet.",
       sandyLoam: "It has water only if the ball is firm and leaves its wet outline on your hand.",

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Wet sand is not told to be watered (30 December 2026)
+
+Where the soil is sand, or not known, the hand test said to water when the sample fell apart, even if it left its wet
+outline on the palm, which the next line reads as having water. Now only a palm with no outline says to water.
+
 ### Whoever waters on a turn and is told to wait for rain (30 December 2026)
 
 The card that says to wait now says, on it and in the message copied or sent, not to give up a water turn for a forecast
