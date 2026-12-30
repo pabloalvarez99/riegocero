@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### The emergency notice says both services, and whoever watered today is told so (30 December 2026)
+
+The notice on frost, fire or rescue and medical emergencies was checked again and replaced: it now says where to call
+from if you cannot leave a fire, and that a rescue with an injured person needs both numbers. When the answer is that
+it was watered today, the card says above the figure that the figure is for the next watering. On paper the card fits
+one sheet in the cases the gate prints; the longest one, which also asks whether the soil is wet, uses letters of 11
+points instead of 12.
+
 ### After weeks away, what is short no longer takes today's weather for old days (30 December 2026)
 
 A day whose real weather is no longer served was taken at the use of a day weeks later, so after a hot season that came

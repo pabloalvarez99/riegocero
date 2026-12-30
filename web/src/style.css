@@ -142,13 +142,15 @@ summary { padding: 0.6rem 0; min-height: 1.5rem; }
 @media print { .ask:has(+ .turns-ask) { display: none; } }
 /* The card on one sheet: the licences of the maps, which it does not show, stay off it. */
 @media print { body.print-one footer { display: none; } }
-/* Read in the orchard, maybe without glasses: nothing on paper is under 12 points (16px). To make
-   room go drawings and repeats, never a warning. */
+/* Read in the orchard, maybe without glasses: nothing on paper is under 12 points (16px), except on
+   the longest card, the one that also asks whether the soil is wet: 11 points. To make room go
+   drawings, repeats and space, never a warning. */
 @media print {
   @page { margin: 8mm; }
   /* Letters of a known width: with the wider ones of some systems the card took two sheets. */
   :root { --serif: "Times New Roman", "Liberation Serif", Georgia, serif; }
   html { font-size: 16px; }
+  html:has(body.print-one .card.printing .wet) { font-size: 14.7px; }
   body { line-height: 1.15; font-family: Arial, "Liberation Sans", Helvetica, Roboto, sans-serif; }
   body.print-one > header, body.print-one .today > h2, .soil-check svg, .soil-check > p:last-child:has(a) { display: none; }
   .card { border: 0; padding: 0; margin: 0; }

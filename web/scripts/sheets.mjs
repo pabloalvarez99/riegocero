@@ -1,5 +1,6 @@
 // The card of today on screen and on paper, over the answers that make it longest: whoever watered
-// today is told not to water again, and every case prints on one A4 in letters of 11 points or more.
+// today is told not to water again, and every case prints on one A4: in letters of 12 points, or 11
+// on the card that also asks whether the soil is wet.
 // Run `npm run build` first; run with --experimental-strip-types.
 import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -136,17 +137,15 @@ try {
     await send("Emulation.setEmulatedMedia", { media: "print" });
     await run("document.body.classList.add('print-one');document.querySelector('.today .card').classList.add('printing')");
     if (today) await expect(lang, "above", `${name} on paper`);
-    const [height, small] = await run(`(()=>{let small=99;const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=walk.nextNode());){const e=n.parentElement;if(n.textContent.trim()&&e.checkVisibility()&&!e.closest('script'))small=Math.min(small,parseFloat(getComputedStyle(e).fontSize))}return [Math.ceil(document.body.getBoundingClientRect().height),small]})()`);
+    const [height, small, longest] = await run(`(()=>{let small=99;const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=walk.nextNode());){const e=n.parentElement;if(n.textContent.trim()&&e.checkVisibility()&&!e.closest('script'))small=Math.min(small,parseFloat(getComputedStyle(e).fontSize))}return [Math.ceil(document.body.getBoundingClientRect().height),small,!!document.querySelector('.card.printing .wet')]})()`);
     // A4 is 11.69 inches high. The letters of another computer take a little more, as in safety.mjs.
     const { data } = await send("Page.printToPDF", { paperWidth: 8.27, paperHeight: 11.3 });
     const sheets = (Buffer.from(data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
     console.log(`${name}: ${sheets} sheet(s), ${height}px, smallest ${small}px`);
-    // Where the room goes on the longest card.
-    if (name === "es avocado typed 0 turns") console.log(await run(`[...document.querySelectorAll('#app *, body > *:not(main)')].filter((e)=>e.checkVisibility()&&e.matches('p,h1,h2,h3,figure,footer,header,div.buttons,ul,ol,dl')).map((e)=>Math.round(e.getBoundingClientRect().height)+'px '+parseFloat(getComputedStyle(e).fontSize)+' '+e.textContent.trim().slice(0,70)).join('\\n')`));
     checked += 2;
     if (sheets !== 1) failures.push(`${name} prints on ${sheets} sheets`);
-    // 11 points.
-    if (small < 14.66) failures.push(`${name} prints letters of ${small}px`);
+    // 11 points are 14.67px, 12 are 16px.
+    if (small < (longest ? 14.66 : 16)) failures.push(`${name} prints letters of ${small}px`);
     await run("document.body.classList.remove('print-one');document.querySelector('.today .card').classList.remove('printing')");
     await send("Emulation.setEmulatedMedia", { media: "" });
     await screen();

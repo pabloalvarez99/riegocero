@@ -981,7 +981,7 @@ function todayForm(d: Data): HTMLElement {
  */
 function isItWet(d: Data): HTMLElement {
   const tr = (k: Key) => t(lang, k);
-  const box = el("div", "", "did");
+  const box = el("div", "", "did wet");
   const soil = (d.plot ?? d.quick)?.irrigation.soil;
   box.append(el("p", tr("wetAsk"), "ask"), el("p", soilWords(lang, soil).has));
   const answers = el("div", "", "ask-days");
