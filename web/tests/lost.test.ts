@@ -18,3 +18,13 @@ test("between two comunas the name decides, and what is not known counts as the 
   assert.equal(mayBeSame(ovalle, { comuna: "Monte Patria:Coquimbo", lat: -30.69, lon: -70.96 }), false);
   assert.equal(mayBeSame(null, ovalle), true);
 });
+
+test("two plots drawn on the map are the same orchard only if their ground may touch", () => {
+  // About 1 ha each. 0.0045 degrees of latitude are 500 m.
+  const one = { ...drawn, radius_km: 0.08 };
+  assert.equal(mayBeSame(one, { ...one, lat: one.lat + 0.0045 }), false);
+  // Drawn again over the same ground, a little off.
+  assert.equal(mayBeSame(one, { ...one, lat: one.lat + 0.001 }), true);
+  // Kept by an older version, without its size.
+  assert.equal(mayBeSame(drawn, one), true);
+});

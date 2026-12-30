@@ -6,6 +6,8 @@ export interface Place {
   comuna: string | null;
   lat: number;
   lon: number;
+  /** How far a drawn plot reaches from its middle. */
+  radius_km?: number;
 }
 
 /** A comuna is told by its seat, and a plot of it can lie far from there. */
@@ -17,5 +19,7 @@ export function mayBeSame(a: Place | null | undefined, b: Place | null | undefin
   if (a.comuna && b.comuna) return a.comuna === b.comuna;
   const north = (a.lat - b.lat) * 111;
   const east = (a.lon - b.lon) * 111 * Math.cos((a.lat * Math.PI) / 180);
-  return !(Math.hypot(north, east) > NEAR_KM);
+  // Two drawn plots are told apart by their own ground: they may be neighbours.
+  const near = a.radius_km !== undefined && b.radius_km !== undefined ? a.radius_km + b.radius_km : NEAR_KM;
+  return !(Math.hypot(north, east) > near);
 }

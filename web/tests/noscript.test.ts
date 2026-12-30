@@ -23,7 +23,10 @@ test("without JavaScript the hand test is told in the same words as on the card"
 
 test("without JavaScript a person in danger is sent to the ambulance, and tonight's frost to the right map", () => {
   // SENAPRED sends a rescue to the fire brigade; 131 is the ambulance.
-  for (const number of ["131", "132"]) assert.equal(shown.match(new RegExp(`href="tel:${number}"`, "g"))?.length, 2, number);
+  for (const [number, times] of [["131", 2], ["132", 4]] as const) assert.equal(shown.match(new RegExp(`href="tel:${number}"`, "g"))?.length, times, number);
+  // SENAPRED, on fires in buildings: get out, then call from outside; whoever cannot get out calls to be rescued.
+  assert.match(t("es", "emergency"), /Si hay fuego, sal primero y llama al 132 desde afuera; si no puedes salir, llama y pide que te rescaten/);
+  assert.match(t("en", "emergency"), /If there is a fire, get out first and call 132 from outside; if you cannot get out, call and ask to be rescued/);
   for (const readme of ["README.md", "README.en.md"]) {
     const page = readFileSync(new URL(`../../${readme}`, import.meta.url), "utf8");
     assert.ok(page.includes(t(readme === "README.md" ? "es" : "en", "emergency")), readme);
@@ -31,6 +34,9 @@ test("without JavaScript a person in danger is sent to the ambulance, and tonigh
   // Each date of the map starts at 20:00 the evening before: before that hour one date is not the whole night.
   assert.match(t("es", "frostDate"), /dos fechas, la de hoy y la de mañana/);
   assert.match(t("en", "frostDate"), /two dates, today's and tomorrow's/);
+  // At half past midnight «the coming night» may be the one that starts at sunset: one date alone would miss its frost.
+  assert.doesNotMatch(t("es", "frostDate"), /medianoche/);
+  assert.doesNotMatch(t("en", "frostDate"), /midnight/);
   for (const lang of ["es", "en"] as const) {
     assert.ok(html.includes(t(lang, "frostDate")), lang);
     assert.ok(shown.replace(/<[^>]+>/g, "").includes(t(lang, "emergency")), lang);

@@ -27,7 +27,7 @@ import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
 import { keepFresh } from "./update.ts";
 import { forecastUrl, readForecast, pastWeather, todayDay, type Forecast } from "./today.ts";
-import { footprint, latitude, longitude, readPlot, type Plot } from "./plot.ts";
+import { footprint, latitude, longitude, radiusKm, readPlot, type Plot } from "./plot.ts";
 import { coldInput, coldShape, type Cold, type Hourly } from "./cold.ts";
 import { coldView } from "./coldview.ts";
 import type { Job } from "./worker.ts";
@@ -309,7 +309,8 @@ function ledgerOf(d: Data): Ledger | null {
 function place(d: Data): Place | null {
   if (!d.plot && !d.quick) return null;
   const { lat, lon } = ground(d);
-  return { comuna: d.quick ? d.quick.comuna.slice(0, 2).join(":") : null, lat, lon };
+  if (d.quick) return { comuna: d.quick.comuna.slice(0, 2).join(":"), lat, lon };
+  return { comuna: null, lat, lon, radius_km: radiusKm(d.plot!.corners, d.scene.grid.cell_m) };
 }
 
 /** A count was deleted today over a bad date, and nothing says it was another orchard's. */
@@ -656,7 +657,11 @@ function todaySection(d: Data): HTMLElement {
       app.querySelector<HTMLElement>(".card")?.scrollIntoView();
     }, glance);
   // Said from the moment it is deleted, before any answer or forecast.
-  if (!mine && owedLost(d)) section.append(el("p", tr("owedLost"), "verdict frost"), soilCheck(lang, null));
+  if (!mine && owedLost(d)) {
+    const lost = el("div", "", "lost");
+    lost.append(el("p", tr("owedLost"), "verdict frost"), soilCheck(lang, null));
+    section.append(lost);
+  }
   // The short way comes first: it is what someone standing in the orchard needs.
   if (!mine && d.comunas) section.append(ask(null));
   if (d.example) {
@@ -1239,7 +1244,7 @@ load().then(
       askExample(data);
     }, undefined, () => (data ? zoneOf(data) : zoneAt(-33, -71)));
   },
-  () => app.replaceChildren(el("p", t(lang, "loadError"))),
+  () => app.replaceChildren(el("p", t(lang, "loadError")), nothingTonight(), official()),
 );
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

@@ -5,7 +5,7 @@
 How long to run the drip irrigation today, without buying sensors.
 
 > **Nobody has tested this card in a real orchard yet.** Try it on one short row first ([field trial](docs/field-trial.md)).
-> **Frost warnings are turned off.** For frost, use the official source: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). If someone does not respond or is badly ill or hurt, call 131 (ambulance). For a rescue or a fire, call the fire brigade, 132.
+> **Frost warnings are turned off.** For frost, use the official source: [Dirección Meteorológica de Chile](https://www.meteochile.gob.cl/). If someone does not respond or is badly ill or hurt, call 131 (ambulance). For a rescue, call the fire brigade, 132. If there is a fire, get out first and call 132 from outside; if you cannot get out, call and ask to be rescued.
 
 ## The problem, and who it is for
 

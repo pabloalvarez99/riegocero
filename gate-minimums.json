@@ -7,9 +7,9 @@
   "rust:terreno-cog": 6,
   "rust:terreno-height": 4,
   "rust:terreno-tiles": 3,
-  "web": 180,
-  "safety": 384,
-  "card-attacks": 36,
+  "web": 181,
+  "safety": 400,
+  "card-attacks": 39,
   "scripts-tests": 30,
   "licences": 1,
   "wasm-build": 1

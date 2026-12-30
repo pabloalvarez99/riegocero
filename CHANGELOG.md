@@ -16,8 +16,8 @@ the comuna whose record was lost, and the hand test on the same card decides.
 ### A person in danger is sent to the ambulance (30 December 2026)
 
 The foot of the page said that in an emergency the weather office rules. It now gives 131 first and keeps the weather
-office for weather and frost. The page also says which date to pick on the office's frost map: the coming night is under
-tomorrow's date.
+office for weather and frost. In a fire it says to get out first and call from
+outside. The page also says to look at two dates on the office's frost map, today's and tomorrow's.
 
 ### Today's water no longer drops when the need grows (29 December 2026)
 

@@ -22,8 +22,13 @@ test("every soil asks for more than a ball before saying it has water", () => {
       assert.match(es.bounce!, /1 a 3 saltos/);
       // It may be sand: a weak ball that wets the palm is not called dry in one line and wet in the next.
       if (group(soil) === "unknown") {
-        assert.match(es.water, /débil y no deja su contorno mojado/);
-        assert.match(en.water, /weak and leaves no wet outline/);
+        assert.match(es.water, /débil y no dejó su contorno mojado/);
+        assert.match(en.water, /weak and left no wet outline/);
+        // Wet sand breaks when bounced: «falls apart» alone must not say to water. The palm is looked at first.
+        assert.match(es.water, /^No se forma bola, o/);
+        assert.match(en.water, /^No ball forms, or/);
+        assert.ok(es.bounce!.indexOf("contorno mojado") < es.bounce!.indexOf("saltos") && es.bounce!.includes("contorno mojado"));
+        assert.ok(en.bounce!.indexOf("wet outline") < en.bounce!.indexOf("bounces") && en.bounce!.includes("wet outline"));
       }
     }
   }

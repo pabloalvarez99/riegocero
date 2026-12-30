@@ -23,11 +23,14 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const BASE = "/riegocero/";
 /** Stands for a new publication: it is written into the page and the offline worker. */
 let release = 1;
+/** The terrain file is not found. */
+let noData = false;
 const server = createServer((request, response) => {
   const asked = new URL(request.url, "http://x").pathname;
   if (!asked.startsWith(BASE)) return response.writeHead(404).end();
   const path = normalize(asked.slice(BASE.length - 1));
   const file = join(root, "dist", path === "/" ? "index.html" : path);
+  if (noData && file.endsWith("dem.bin")) return response.writeHead(404).end();
   if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
   let body = readFileSync(file);
   if (file.endsWith("index.html")) body = String(body).replace("<head>", `<head><meta name="release" content="${release}">`);
@@ -516,6 +519,33 @@ try {
   if (sheets !== 1) failures.push(`the printed card takes ${sheets} sheets`);
   await run("document.body.classList.remove('print-one');document.querySelector('.today .card').classList.remove('printing')");
   await send("Emulation.setEmulatedMedia", { media: "" });
+  // With the count deleted, the paper says there are no hours and how to check the soil: the whole page, or one card.
+  await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
+  await open();
+  await until("!!document.querySelector('.today .minutes')", "the example's minutes");
+  const chile = await run("[new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date())][0]");
+  await run(`localStorage.setItem('owed-lost', JSON.stringify(['${chile}', null]))`);
+  await open();
+  await until("!!document.querySelector('.today .minutes') && document.querySelector('.today').textContent.includes('hoy no te damos horas')", "the notice of a deleted count");
+  await send("Emulation.setEmulatedMedia", { media: "print" });
+  const lost = await run(`(()=>{const missing=()=>{const words=[...document.querySelectorAll('.today p, .today figcaption')].filter((e)=>!e.closest('.card')&&e.checkVisibility()).map((e)=>e.textContent).join(' ');return ['hoy no te damos horas','toca regar','Tiene agua solo si'].filter((w)=>!words.includes(w))};const all=missing();let one;window.print=()=>{one=missing()};document.querySelector('.today .card .buttons button').click();return [...all,...(one??['no print button'])]})()`);
+  checked++;
+  if (lost.length) failures.push(`printed after deleting the count, the page lacks: ${lost.join(' | ')}`);
+  await send("Emulation.setEmulatedMedia", { media: "" });
+  // The page's data may not arrive: what protects people stays.
+  noData = true;
+  await send("Network.setCacheDisabled", { cacheDisabled: true });
+  await run("localStorage.clear()");
+  for (const [code, sorry] of [["es", "No se pudo cargar"], ["en", "Could not load"]]) {
+    await run(`localStorage.setItem('lang', '${code}')`);
+    await open();
+    await until(`document.body.innerText.includes('${sorry}')`, "that it could not load");
+    const left = await run("['a[href*=vistaMonitordeHeladas]','a[href=\"tel:131\"]','a[href=\"tel:132\"]'].filter((q)=>!document.querySelector(q)?.checkVisibility())");
+    checked++;
+    if (left.length) failures.push(`when the data does not load the page loses [${code}]: ${left}`);
+  }
+  noData = false;
+  await send("Network.setCacheDisabled", { cacheDisabled: false });
   // Outside the reviewed area, what is copied says so too.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();

@@ -51,6 +51,19 @@
     "href": "tel:132"
   },
   {
+    "id": "fire-out-first",
+    "why": "in a fire SENAPRED says to get out first and call from outside",
+    "scenes": [
+      "example",
+      "quick",
+      "too-small",
+      "blocked"
+    ],
+    "es": "Si hay fuego, sal primero y llama al 132 desde afuera",
+    "en": "If there is a fire, get out first and call 132 from outside",
+    "href": "tel:132"
+  },
+  {
     "id": "frost-map-date",
     "why": "the weather office's map for tonight is split between today's date and tomorrow's",
     "scenes": [

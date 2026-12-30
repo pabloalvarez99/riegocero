@@ -20,6 +20,13 @@ export function areaHa(corners: Point[], cellM: number): number {
   return (Math.abs(twice) / 2) * (cellM * cellM) * 1e-4;
 }
 
+/** From the middle of the corners to the farthest one, and a cell more: the middle is kept to the cell. */
+export function radiusKm(corners: Point[], cellM: number): number {
+  const mean = (i: 0 | 1) => corners.reduce((s, p) => s + p[i], 0) / corners.length;
+  const [x, y] = [mean(0), mean(1)];
+  return ((Math.max(...corners.map((p) => Math.hypot(p[0] - x, p[1] - y))) + 1) * cellM) / 1000;
+}
+
 function inside(corners: Point[], x: number, y: number): boolean {
   let odd = false;
   corners.forEach(([x1, y1], i) => {
