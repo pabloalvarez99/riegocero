@@ -21,7 +21,7 @@ import { bestTransect } from "./transect.ts";
 import { account } from "./account.ts";
 import { startTimes } from "./start.ts";
 import { chileDay, minutesInDay, wallMinute, watchDay, zoneAt } from "./freshness.ts";
-import { instruction, tooSmall, turnsText, unconfirmed } from "./turns.ts";
+import { instruction, tooSmall, turnsText, unconfirmed, waitTurn } from "./turns.ts";
 import { type Irrigation } from "./water.ts";
 import { newDraft, wizard, type Draft } from "./wizard.ts";
 import { arrived, failed, noForecastSince, readOutage } from "./outage.ts";
@@ -1118,7 +1118,10 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
       box.append(el("p", short, "verdict frost"));
     } else if (order) {
       // Waiting: today nothing is done, and the figure below is tomorrow's.
-      if (w.wait) box.append(el("p", tr("waitHead"), "verdict"), el("p", tr("waitThen")));
+      if (w.wait) {
+        const turn = kind === "example" ? null : waitTurn(lang, w, read("turns"));
+        box.append(el("p", tr("waitHead"), "verdict"), ...(turn ? [el("p", turn, "verdict frost")] : []), el("p", tr("waitThen")));
+      }
       if (w.falls_short) box.append(el("p", tr("fallsShort"), "verdict frost"));
       const p = el("p", "", "minutes");
       p.append(el("span", tr(order.runs > 1 ? "runs" : "run", { n: order.runs }), "lead"), " ", el("span", order.figure, "big"), " ", el("span", order.unit));
@@ -1208,6 +1211,7 @@ function card(verdict: HTMLElement, w: Irrigation | null, night: string, kind: K
   // The warnings that travel with the card, the same whether it is copied or sent.
   const extra = [
     kind === "today" && w && read("turns") === "yes" ? turnsWarning(w) : null,
+    kind !== "example" && w ? waitTurn(lang, w, read("turns")) : null,
     kind === "today" && w ? notReviewed(lang, ground(data!).lat, w.system) : null,
     w?.fits ? (easeUp(lang, w.crop)?.text ?? null) : null,
     w?.fits ? (furrowNote(lang, w.system)?.shared ?? null) : null,

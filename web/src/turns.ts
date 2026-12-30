@@ -51,6 +51,15 @@ export function turnsText(lang: Lang, w: Irrigation): string[] {
   return out;
 }
 
+/** Told to wait for rain: a turn given up does not come back, and the rain may not either. */
+export function waitTurn(lang: Lang, w: Irrigation, turns: string | null): string | null {
+  if (!w.wait || !w.fits || turns === "no" || w.rain_chance_pct == null) return null;
+  const p = Math.round(w.rain_chance_pct);
+  return lang === "es"
+    ? `Si hoy es tu turno de agua y no sabes cuándo viene el otro, no lo pierdas por una lluvia pronosticada: probabilidad ${p} %, puede no llegar.`
+    : `If today is your water turn and you do not know when the next one comes, do not give it up for a forecast rain: ${p}% chance, it may not come.`;
+}
+
 /** What the page says instead of a figure when `days` cards to water went unanswered. */
 export function unconfirmed(lang: Lang, days: number): string | null {
   if (days < 1) return null;

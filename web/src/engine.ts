@@ -145,6 +145,7 @@ export function irrigation(out: number[], day: string, req: WaterRequest): Irrig
     short_mm: out[16]!,
     error_pct: out[17]!,
     wait: out[18] === 1,
+    rain_chance_pct: req.day.rain_chance_pct ?? null,
     falls_short: out[19] === 1,
     holds_days: out[20]!,
     missing: MISSING.filter((_, b) => out[9]! & (1 << b)),

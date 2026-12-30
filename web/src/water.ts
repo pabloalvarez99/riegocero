@@ -45,6 +45,8 @@ export interface Irrigation {
   /** Rain is expected and the soil can stand a day: do nothing today. The
    * figures are then tomorrow's, if it did not rain. */
   wait: boolean;
+  /** The forecast's chance of rain it was asked with, percent. */
+  rain_chance_pct?: number | null;
   /** The real use is more than the system gives in a day: the figure is its
    * most, and the crop goes short. The card must say so. */
   falls_short: boolean;

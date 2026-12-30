@@ -604,6 +604,18 @@ try {
   }
   noData = false;
   await send("Network.setCacheDisabled", { cacheDisabled: false });
+  // Told to wait: what is copied and what is sent carry the word to whoever is on a turn.
+  raining = true;
+  for (const [said, told] of [[null, true], ["yes", true], ["no", false]]) {
+    await run(`localStorage.clear(); localStorage.setItem('lang', 'es')${said ? `; localStorage.setItem('turns', '${said}')` : ""}`);
+    await open();
+    await scenes.wait();
+    const gone = await run("new Promise((done) => { const sent = document.querySelector('.today .card .buttons a').href; navigator.clipboard.writeText = async (text) => done([text, decodeURIComponent(sent)]); document.querySelector('.today .card .buttons button:nth-of-type(2)').click(); })");
+    const card = await run("document.querySelector('.today .card').textContent");
+    checked++;
+    if ([...gone, card].some((text) => text.includes("no lo pierdas por una lluvia pronosticada") !== told)) failures.push(`a turn and a forecast rain, turns=${said}: ${gone[0]}`);
+  }
+  raining = false;
   // Outside the reviewed area, what is copied says so too.
   await run("localStorage.clear(); localStorage.setItem('lang', 'es')");
   await open();

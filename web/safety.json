@@ -527,5 +527,15 @@
     ],
     "es": "si toca regar, riega como acostumbras; si tiene agua, no riegues.",
     "en": "if it is time to water, water as you usually do; if it has water, do not."
+  },
+  {
+    "id": "wait-on-a-turn",
+    "why": "whoever waters by turns may lose the only water of the week to a rain that does not come",
+    "scenes": [
+      "wait"
+    ],
+    "es": "no lo pierdas por una lluvia pronosticada: probabilidad 100 %",
+    "en": "do not give it up for a forecast rain: 100% chance",
+    "before": ".today .minutes"
   }
 ]
